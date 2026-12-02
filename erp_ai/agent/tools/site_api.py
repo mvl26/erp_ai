@@ -28,7 +28,7 @@ ROLE_PROFILE_DOCTYPE = "Role Profile"
 ROLE_DOCTYPE = "Role"
 DOCTYPE_DOCTYPE = "DocType"
 # CHG-020: a Task is created only by create_task, in the run of the approval click; this tool never creates one.
-TASK_CREATE_REASON = "Task chỉ tạo bằng create_task, sau khi người ra lệnh bấm Duyệt hướng xử lý"
+TASK_CREATE_REASON = "Task chỉ tạo bằng create_task, sau khi người ra lệnh bấm Cho bot làm"
 # Changing these grants permissions the way a forbidden role would: denied unless the unrestricted switch is on.
 # Customize Form saves Property Setters, permlevel ones included (R10d).
 PERMISSION_DOCTYPES = frozenset(

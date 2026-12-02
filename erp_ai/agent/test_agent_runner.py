@@ -52,6 +52,7 @@ from erp_ai.agent.prompts import (
 	build_reason_system,
 	build_routing_table,
 	no_instructor_text,
+	steps_tools_text,
 )
 from erp_ai.agent.queue import PENDING_JOB_IDS_FLAG, enqueue_agent_run, requester_reply_key
 from erp_ai.agent.redact import MASK
@@ -1108,7 +1109,13 @@ class TestRunnerReasoning(RunnerTestBase):
 		)
 		self.assertEqual(payload["ticket"]["subject"], f"{PREFIX}runner ticket")
 		# BUG-010: the message has no authority, so the task names the tool an instructor's message would open
-		self.assertTrue(content.endswith(f"{TASK_COMMENT}\n{no_instructor_text(('create_task',))}"), content)
+		# CHG-019: then the line naming what a "Cho bot làm" click opens
+		self.assertTrue(
+			content.endswith(
+				f"{TASK_COMMENT}\n{no_instructor_text(('create_task',))}\n{steps_tools_text(('create_task',))}"
+			),
+			content,
+		)
 
 	def test_initial_message_carries_the_conversation_by_full_name(self):
 		# newest first, as the message reader returns them; the model reads them oldest first
@@ -1181,7 +1188,9 @@ class TestRunnerReasoning(RunnerTestBase):
 		self.assertEqual(
 			(payload["classification"]["category"], payload["classification"]["confidence"]), ("A", "Cao")
 		)
-		self.assertTrue(content.endswith(TASK_NEW_TICKET))
+		# CHG-019: then, when a "Cho bot làm" click would open more tools, the one line naming them
+		tail = content.split(TASK_NEW_TICKET, 1)[1]
+		self.assertRegex(tail, r"^(\nNgười có quyền bấm Cho bot làm thì lượt sau có thêm tool: [^\n]+)?$")
 
 	# tool_result
 

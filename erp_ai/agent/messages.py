@@ -7,7 +7,6 @@ from frappe.utils import format_datetime, get_fullname
 
 from erp_ai.agent import lifecycle
 from erp_ai.agent.prompts import (
-	APPROVE_GUIDANCE_TEXT,
 	APPROVE_STEPS_TEXT,
 	MAX_COMMENTS,
 	RESULT_REJECTED_TEXT,
@@ -88,13 +87,16 @@ def _rows(ticket: str, limit: int) -> list:
 
 
 def is_plan_approval(ticket: str, message_name: str | None) -> bool:
-	"""CHG-020: the one place that says what an approval is; CHG-019 replaces only this test."""
+	"""CHG-020: the one place that says what an approval is. CHG-019: the "Cho bot làm" message of this ticket,
+	`order_text` of its steps: APPROVE_STEPS_TEXT alone on the first line, then at least one "- " line and nothing
+	else (spaces around the whole text aside)."""
 	if not message_name:
 		return False
 	content = frappe.db.get_value(MESSAGE_DOCTYPE, {"name": message_name, "ticket": ticket}, "content")
 	if content is None:
 		return False
-	return content.strip() == APPROVE_GUIDANCE_TEXT
+	first, *steps = content.strip().split("\n")
+	return first == APPROVE_STEPS_TEXT and bool(steps) and all(step.startswith("- ") for step in steps)
 
 
 def stored_steps(raw: str | None) -> list[str]:

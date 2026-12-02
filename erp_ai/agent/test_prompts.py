@@ -1167,13 +1167,17 @@ class TestApprovalInThePanel(FrappeTestCase):
 		rule = prompts.NO_OK_APPROVAL
 		self.assertIn("không bao giờ là duyệt", rule)
 		self.assertIn("nút của nó", rule)
-		self.assertIn(f'"{prompts.APPROVE_GUIDANCE_TEXT}"', rule)
+		# CHG-019: the order is the "Cho bot làm" message, the steps listed in it
+		self.assertIn(
+			f'Riêng tin bắt đầu bằng "{prompts.APPROVE_STEPS_TEXT}" của người ra lệnh là lệnh làm các bước trong tin',
+			rule,
+		)
 
 	def test_approval_text_is_fixed(self):
-		self.assertEqual(
-			prompts.APPROVE_GUIDANCE_TEXT,
-			"Duyệt hướng xử lý: bot làm ngay các bước trong hướng xử lý gần nhất, đúng phạm vi đã nêu.",
-		)
+		# CHG-019: the "Cho bot làm" text replaced the "Duyệt hướng xử lý" sentence and its offer
+		self.assertEqual(prompts.APPROVE_STEPS_TEXT, "Cho bot làm các bước sau, đúng phạm vi đã nêu:")
+		self.assertFalse(hasattr(prompts, "APPROVE_GUIDANCE_TEXT"))
+		self.assertFalse(hasattr(prompts, "APPROVE_GUIDANCE_OFFER"))
 
 
 class TestOwnDecisionsBlock(FrappeTestCase):
@@ -1198,7 +1202,7 @@ class TestOwnDecisionsBlock(FrappeTestCase):
 	def test_rule_6_creates_no_task_before_approval(self):
 		rule = prompts.RULE_6_ACT
 		self.assertNotIn("tạo Task", rule.split("Task chỉ tạo")[0])
-		self.assertIn('Task chỉ tạo sau khi người ra lệnh bấm "Duyệt hướng xử lý"', rule)
+		self.assertIn('Task chỉ tạo sau khi người ra lệnh bấm "Cho bot làm"', rule)  # CHG-019
 		self.assertNotIn("\n", rule)
 
 	def test_task_approval_block_joins_after_own_decisions_only_when_asked(self):
@@ -1219,13 +1223,14 @@ class TestOwnDecisionsBlock(FrappeTestCase):
 			'không viết "cần người quyết định", "nhờ … kiểm tra", "chờ … thống nhất"',
 			'viết "Bot chọn …, vì …"',
 			"soạn sẵn phương án cụ thể (danh sách, giá trị, thứ tự) để họ duyệt",
-			# ADR-050: the plan is approved with one button of the panel, never by a comment
-			f"câu cuối là: {prompts.APPROVE_GUIDANCE_OFFER} <các bước đó>",
-			# CHG-010: no approval wording when only manual work is left
-			"Chỉ còn việc người làm tay (bot không có tool cho việc đó) thì không viết câu này và không nhắc chữ duyệt",
+			# CHG-019: the steps are declared in approval_steps, never as a sentence inviting a click
+			"ghi từng bước vào approval_steps của post_comment",
+			"không viết câu mời bấm nút, không nhắc chữ duyệt trong nội dung",
+			"Chỉ còn việc người làm tay thì không dùng approval_steps",
 			"không để chờ duyệt",
-			f'Tin "{prompts.APPROVE_GUIDANCE_TEXT}" của người ra lệnh (role "chỉ thị") là lệnh làm ngay',
-			"đúng các bước và phạm vi của Hướng xử lý gần nhất của bot",
+			f'Tin bắt đầu bằng "{prompts.APPROVE_STEPS_TEXT}" của người ra lệnh (role "chỉ thị") là lệnh làm ngay',
+			"đúng các bước liệt kê trong tin",
+			"chỉ nói cần người có quyền bấm Cho bot làm",
 			# CHG-020: Tasks listed in the steps are created after the approval
 			"Task đã liệt kê trong các bước thì tạo bằng create_task",
 			"Không bảo người viết comment chỉ thị",
@@ -1276,7 +1281,9 @@ class TestRolesAreCurrentAndMissingAuthority(FrappeTestCase):
 		line = getattr(prompts, "no_instructor_text", lambda tools: "<missing>")(NO_INSTRUCTOR_TOOLS)
 		message = self._message(TRIGGER_COMMENT_MENTION, instructor_tools=NO_INSTRUCTOR_TOOLS)
 		self.assertEqual(message.count(line), 1)
-		self.assertTrue(message.endswith(f"\n\n{prompts.TASK_COMMENT}\n{line}"), message)
+		# CHG-019: then the line naming what a "Cho bot làm" click opens
+		steps = prompts.steps_tools_text(NO_INSTRUCTOR_TOOLS)
+		self.assertTrue(message.endswith(f"\n\n{prompts.TASK_COMMENT}\n{line}\n{steps}"), message)
 
 	def test_no_line_without_locked_tools_or_on_other_triggers(self):
 		line = getattr(prompts, "no_instructor_text", lambda tools: "<missing>")(NO_INSTRUCTOR_TOOLS)
@@ -1292,7 +1299,62 @@ class TestRolesAreCurrentAndMissingAuthority(FrappeTestCase):
 			with self.subTest(trigger=trigger):
 				message = self._message(trigger, instructor_tools=NO_INSTRUCTOR_TOOLS)
 				self.assertNotIn(line, message)
-				self.assertEqual(message, self._message(trigger))
+				# CHG-019: only the steps-tools line is added on the other triggers
+				self.assertEqual(
+					message.replace("\n" + prompts.steps_tools_text(NO_INSTRUCTOR_TOOLS), ""),
+					self._message(trigger),
+				)
+
+
+class TestApprovalSteps(FrappeTestCase):
+	"""CHG-019: the bot declares its steps in approval_steps, "Cho bot làm" is the order, and every run without an
+	instructor is told which tools the click opens."""
+
+	def _message(self, trigger, **extra):
+		return prompts.build_initial_message({"subject": "s"}, [], trigger, None, **extra)
+
+	def test_own_decisions_declares_steps_not_a_sentence(self):
+		block = prompts.OWN_DECISIONS_BLOCK
+		self.assertIn("ghi từng bước vào approval_steps", block)
+		self.assertIn("kể cả tool chỉ mở khi có người ra lệnh", block)
+		self.assertNotIn("Duyệt hướng xử lý", block)
+		for name in ("APPROVE_GUIDANCE_OFFER", "APPROVE_GUIDANCE_TEXT"):
+			self.assertFalse(hasattr(prompts, name), name)
+
+	def test_order_message_is_the_stored_steps(self):
+		self.assertIn(prompts.APPROVE_STEPS_TEXT, prompts.OWN_DECISIONS_BLOCK)
+		self.assertIn(prompts.APPROVE_STEPS_TEXT, prompts.NO_OK_APPROVAL)
+		# CHG-020: the Tasks listed in the steps are created after the click
+		self.assertIn("Task đã liệt kê trong các bước thì tạo bằng create_task", prompts.OWN_DECISIONS_BLOCK)
+
+	def test_task_approval_block_puts_each_task_in_the_steps(self):
+		block = prompts.TASK_APPROVAL_BLOCK
+		self.assertIn('Task chỉ được tạo sau khi người ra lệnh bấm "Cho bot làm"', block)
+		self.assertIn("ghi mỗi Task (tiêu đề, giờ ước lượng) thành một bước trong approval_steps", block)
+		self.assertNotIn("Duyệt hướng xử lý", block)
+
+	def test_no_old_approval_sentence_left_in_any_prompt_text(self):
+		for name in dir(prompts):
+			value = getattr(prompts, name)
+			if isinstance(value, str):
+				with self.subTest(name=name):
+					self.assertNotIn("Duyệt hướng xử lý", value)
+
+	def test_steps_tools_line_on_every_trigger(self):
+		tools = ("propose_bench_command",)
+		line = prompts.steps_tools_text(tools)
+		self.assertEqual(
+			line,
+			"Người có quyền bấm Cho bot làm thì lượt sau có thêm tool: propose_bench_command; bước cần các tool "
+			"này ghi vào approval_steps.",
+		)
+		bug_010 = prompts.no_instructor_text(tools)
+		for trigger in (TRIGGER_TICKET_INSERT, TRIGGER_COMMENT_MENTION, TRIGGER_REQUESTER_REPLY):
+			with self.subTest(trigger=trigger):
+				message = self._message(trigger, instructor_tools=tools)
+				self.assertEqual(message.count(line), 1)
+				self.assertNotIn(line, self._message(trigger, instructor_tools=()))
+				self.assertIs(bug_010 in message, trigger == TRIGGER_COMMENT_MENTION)
 
 
 class TestConciseActFirst(FrappeTestCase):
@@ -1344,7 +1406,7 @@ class TestConciseActFirst(FrappeTestCase):
 			"làm luôn trong lượt này, không mời duyệt",
 			"liệt kê từng bản ghi",
 			"hỏi đúng một câu",
-			"Tạo Task vẫn chờ người bấm Duyệt hướng xử lý",  # CHG-020
+			"Tạo Task vẫn chờ người bấm Cho bot làm",  # CHG-020, CHG-019
 		):
 			self.assertIn(phrase, order)
 		for trigger, is_order, expected in (

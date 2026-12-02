@@ -943,19 +943,16 @@ def make_block_proposal(operations, commands, ticket: str | None = None, **field
 	return frappe.get_doc(values).insert(ignore_permissions=True)
 
 
-def post_bot_guidance(ticket, *, done=("Đã sửa Item A",), pending=(), offer=False) -> str:
+def post_bot_guidance(ticket, *, done=("Đã sửa Item A",), pending=(), steps=()) -> str:
 	"""CHG-017: the bot's guidance message on `ticket`, written through `write_ticket.post_guidance` under the agent
-	account; `offer` ends its plan with the approve offer. Returns the message name; the session user is restored."""
-	from erp_ai.agent.prompts import APPROVE_GUIDANCE_OFFER
+	account; CHG-019: `steps` are held with its analysis, the steps it waits to be approved for. Returns the message
+	name; the session user is restored."""
 	from erp_ai.agent.tools import write_ticket
 
 	run_id = f"ERPAI-TEST-T100-{frappe.generate_hash(length=10)}"
 	write_ticket.open_collector(run_id)
 	try:
-		plan = "**Hướng xử lý:** bot sửa A."
-		if offer:
-			plan += f" {APPROVE_GUIDANCE_OFFER} bước đó."
-		write_ticket.hold_analysis(run_id, f"**Nhận định:** A\n{plan}")
+		write_ticket.hold_analysis(run_id, "**Nhận định:** A\n**Hướng xử lý:** bot sửa A.", list(steps))
 		for section, lines in ((write_ticket.SECTION_DONE, done), (write_ticket.SECTION_PENDING, pending)):
 			for line in lines:
 				write_ticket.collect(run_id, section, line)

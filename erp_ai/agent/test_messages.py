@@ -8,7 +8,7 @@ from helpdesk.test_utils import make_ticket
 
 from erp_ai.agent import lifecycle, messages, prompts, run_log
 from erp_ai.agent.messages import add_message, history, is_plan_approval, thread, typed_by_people
-from erp_ai.agent.prompts import APPROVE_GUIDANCE_TEXT
+from erp_ai.agent.prompts import APPROVE_STEPS_TEXT
 from erp_ai.agent.tools import write_ticket
 from erp_ai.agent.tools.write_ticket import GUIDANCE_MARKER
 from erp_ai.constants import (
@@ -54,18 +54,26 @@ class TestMessages(FrappeTestCase):
 			return add_message(ticket or self.ticket, text, trusted=True)
 
 	def test_is_plan_approval_exact_text_after_strip(self):
+		# CHG-019: the approval is the "Cho bot làm" message: its first line, then one "- " line per step
+		order = messages.order_text(["Tạo Task A (2 giờ)", "Tạo Task B (1 giờ)"])
 		for text, expected in (
-			(APPROVE_GUIDANCE_TEXT, True),
-			(f"  {APPROVE_GUIDANCE_TEXT}\n", True),
-			(f"{APPROVE_GUIDANCE_TEXT} và tạo thêm Task", False),
+			(order, True),
+			(f"  {order}\n", True),
+			(f"{order}\nvà tạo thêm Task", False),
+			(APPROVE_STEPS_TEXT, False),
+			(f"{APPROVE_STEPS_TEXT} - A", False),
 			("ok duyệt", False),
+			(
+				"Duyệt hướng xử lý: bot làm ngay các bước trong hướng xử lý gần nhất, đúng phạm vi đã nêu.",
+				False,
+			),
 		):
 			with self.subTest(text=text):
 				self.assertIs(is_plan_approval(self.ticket, self._person_message(text)), expected)
 
 	def test_is_plan_approval_reads_only_this_tickets_message(self):
 		other = make_ticket().name
-		name = self._person_message(APPROVE_GUIDANCE_TEXT, ticket=other)
+		name = self._person_message(messages.order_text(["A"]), ticket=other)  # CHG-019
 		self.assertFalse(is_plan_approval(self.ticket, name))
 		self.assertFalse(is_plan_approval(self.ticket, None))
 		self.assertFalse(is_plan_approval(self.ticket, "no-such-message"))
@@ -387,6 +395,13 @@ class TestLastMessageActions(ResultCase):
 			"HD Ticket", self.ticket, "status", lifecycle.STATUS_RESOLVED, update_modified=False
 		)
 		self.assertEqual(self._actions(), [""])
+
+	def test_guidance_with_held_steps_gets_the_order_button(self):
+		post_bot_guidance(self.ticket, steps=("Tạo đề xuất lệnh bench",))
+		(guidance,) = thread(self.ticket)
+		self.assertEqual(
+			(guidance["approval_steps"], guidance["actions"]), (["Tạo đề xuất lệnh bench"], "order")
+		)
 
 	def test_old_offer_sentence_gives_no_button(self):
 		old = 'Bấm "Duyệt hướng xử lý" trong ngăn "Trao đổi với bot" thì bot làm ngay'

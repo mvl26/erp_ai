@@ -48,7 +48,7 @@ class ToolContext:
 	# answer, the run still answers there (CHG-003 Amendment 3).
 	in_conversation: bool = False
 	server_script_read: bool = False  # 2026-11-27: the read-only Server Script tools
-	approval_run: bool = False  # CHG-020: the run was started by the "Duyệt hướng xử lý" click
+	approval_run: bool = False  # CHG-020: the run was started by the "Cho bot làm" click (CHG-019)
 
 	def grant_inputs(self) -> GrantInputs:
 		switches = PermissionSwitches(
@@ -152,7 +152,7 @@ def unrestricted_granted(inputs: GrantInputs) -> bool:
 	)
 
 
-# CHG-020: the group of the Task tool, open only in the run the "Duyệt hướng xử lý" click started.
+# CHG-020: the group of the Task tool, open only in the run the "Cho bot làm" click started (CHG-019).
 TASK_GROUP = "task_write"
 
 # ADR-011 QĐ 2, 6, ADR-023 QĐ 4, ADR-030 QĐ 3 and ADR-033 QĐ 3: the only grant table, one row per group, checked

@@ -34,7 +34,7 @@ TASK_DOCTYPE = "Task"
 HINT_FIELD = "ai_resolution_hint"
 # Written by handlers.ticket_validate at creation; erp_ai.agent may not import erp_ai.handlers (LAYER_RULES).
 CREATED_LABELS_FIELD = "ai_created_labels"
-REASON_TASK_NOT_APPROVED = "Task chỉ tạo sau khi người ra lệnh bấm Duyệt hướng xử lý"  # CHG-020
+REASON_TASK_NOT_APPROVED = "Task chỉ tạo sau khi người ra lệnh bấm Cho bot làm"  # CHG-020, CHG-019
 REASON_HUMAN_FILLED = "người đã điền lúc tạo phiếu"
 # A broken record reads fail-closed: every classification field counts as filled by the person.
 _EVERY_FIELD_HUMAN = dict.fromkeys(CLASSIFICATION_FIELDS, True)
@@ -900,7 +900,7 @@ def _max_tasks_per_run() -> int:
 def create_task(args: dict, ctx: ToolContext) -> dict:
 	"""AC-63 (U4b.md:174, w1.md:120): a Task of the ticket with its hour estimate, once per subject, at most
 	`max_tasks_per_run` per run; in a guidance run it becomes a line of "Đã làm", never a comment.
-	CHG-020: only the run the "Duyệt hướng xử lý" click started (`ctx.approval_run`) may create one."""
+	CHG-020: only the run the approval click ("Cho bot làm", CHG-019) started (`ctx.approval_run`) may create one."""
 	if not ctx.instructor:
 		return _fail("không có người ra lệnh")
 	if not ctx.approval_run:

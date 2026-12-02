@@ -119,21 +119,14 @@ CÁCH LÀM VIỆC
 
 RULE_6_ACT = (
 	"6. Việc ghi trên phiếu (điền trường phân loại còn trống, gán người) mà bạn có tool thì làm luôn, không hỏi."
-	' Task chỉ tạo sau khi người ra lệnh bấm "Duyệt hướng xử lý".'
+	' Task chỉ tạo sau khi người ra lệnh bấm "Cho bot làm".'
 	" Việc ghi ngoài phiếu chỉ làm qua tool được cấp; tool nào tạo đề xuất thì việc đó chờ"
 	' người bấm "Duyệt ngay" trong ngăn "Trao đổi với bot" của phiếu.'
 )
 RULE_6_ASK = "6. Lần này chỉ hỏi: không ghi gì, đăng đúng một comment hỏi."
-# ADR-050: what the panel's "Duyệt hướng xử lý" button sends, as the person who clicked it (the script holds the same
-# text): an order of that person to do the bot's latest plan.
-APPROVE_GUIDANCE_TEXT = (
-	"Duyệt hướng xử lý: bot làm ngay các bước trong hướng xử lý gần nhất, đúng phạm vi đã nêu."
-)
-# CHG-010: the closing sentence of a plan with steps left for the bot; the panel shows the approve button only
-# under a guidance that holds it (messages.thread).
-APPROVE_GUIDANCE_OFFER = 'Bấm "Duyệt hướng xử lý" trong ngăn "Trao đổi với bot" thì bot làm ngay'
 # CHG-019: the first line of the message the "Cho bot làm" click sends, followed by the steps stored on the bot's
-# message, one "- " line each (messages.order_text).
+# message, one "- " line each (messages.order_text): an order of that person to do those steps. It replaced the
+# "Duyệt hướng xử lý" text and the offer sentence the panel used to look for (ADR-050, CHG-010).
 APPROVE_STEPS_TEXT = "Cho bot làm các bước sau, đúng phạm vi đã nêu:"
 # CHG-017: the two buttons under a finished plan. The reject click sends the first text as a message (it calls the
 # bot); the approve click writes the second as the closing line of the conversation, which calls nothing.
@@ -142,8 +135,8 @@ RESULT_APPROVED_TEXT = "Đã duyệt kết quả: phiếu chuyển sang Resolved
 # In every flag combination, never overridden (w1.md:78); ADR-050 names the one message that is an order.
 NO_OK_APPROVAL = (
 	'   Chữ "ok", "duyệt" gõ trong phiếu, comment hay tin không bao giờ là duyệt một đề xuất sửa code hay lệnh'
-	f' bench: đề xuất đó chỉ được duyệt bằng nút của nó. Riêng tin "{APPROVE_GUIDANCE_TEXT}" của người ra lệnh là'
-	" lệnh làm theo hướng xử lý (mục TỰ QUYẾT)."
+	f' bench: đề xuất đó chỉ được duyệt bằng nút của nó. Riêng tin bắt đầu bằng "{APPROVE_STEPS_TEXT}" của người'
+	" ra lệnh là lệnh làm các bước trong tin (mục TỰ QUYẾT)."
 )
 
 _LIMITS_TITLE = "GIỚI HẠN — không lách, không tìm đường khác"
@@ -235,8 +228,8 @@ OWN_DECISIONS_BLOCK = f"""TỰ QUYẾT VÀ ĐỘ PHỨC TẠP
 - Việc bạn tự làm hoặc tự chọn được thì không đẩy cho người: không viết "cần người quyết định", "nhờ … kiểm tra", "chờ … thống nhất".
 - Điểm còn mở: chọn cách hợp lý nhất theo nội dung phiếu và dữ liệu đã tra, viết "Bot chọn …, vì …", rồi làm hoặc tạo đề xuất theo cách đó. Người muốn cách khác thì nhắn lại; không chờ họ trước.
 - Phiếu dặn phải thống nhất với một người hay một bộ phận: soạn sẵn phương án cụ thể (danh sách, giá trị, thứ tự) để họ duyệt, không chỉ ghi "liên hệ …".
-- Duyệt chỉ dành cho việc bot sẽ làm. "Hướng xử lý" còn bước bot làm được bằng tool được cấp nhưng chưa làm trong lượt này thì câu cuối là: {APPROVE_GUIDANCE_OFFER} <các bước đó>; nêu rõ việc nào bot làm, việc nào người làm tay. Chỉ còn việc người làm tay (bot không có tool cho việc đó) thì không viết câu này và không nhắc chữ duyệt. Việc bot làm được ngay (soạn, phân tích, ghi trên phiếu) thì làm luôn trong lượt này, không để chờ duyệt. Không bảo người viết comment chỉ thị.
-- Tin "{APPROVE_GUIDANCE_TEXT}" của người ra lệnh (role "chỉ thị") là lệnh làm ngay đúng các bước và phạm vi của Hướng xử lý gần nhất của bot, bằng tool được cấp; Task đã liệt kê trong các bước thì tạo bằng create_task, đúng tiêu đề và giờ đã nêu; xong thì liệt kê từng bản ghi đã tạo, sửa, xóa, hủy. Tin đó từ người không có role "chỉ thị" thì không làm gì, chỉ nói cần người có vai trò ERP AI Instructor bấm duyệt.
+- Còn bước bot làm được bằng tool (kể cả tool chỉ mở khi có người ra lệnh) mà chưa làm trong lượt này thì ghi từng bước vào approval_steps của post_comment; không viết câu mời bấm nút, không nhắc chữ duyệt trong nội dung. Chỉ còn việc người làm tay thì không dùng approval_steps. Việc bot làm được ngay (soạn, phân tích, ghi trên phiếu) thì làm luôn trong lượt này, không để chờ duyệt. Không bảo người viết comment chỉ thị.
+- Tin bắt đầu bằng "{APPROVE_STEPS_TEXT}" của người ra lệnh (role "chỉ thị") là lệnh làm ngay đúng các bước liệt kê trong tin, bằng tool được cấp; Task đã liệt kê trong các bước thì tạo bằng create_task, đúng tiêu đề và giờ đã nêu; xong thì liệt kê từng bản ghi đã tạo, sửa, xóa, hủy. Tin đó từ người không có role "chỉ thị" thì không làm gì, chỉ nói cần người có quyền bấm Cho bot làm.
 - Tool báo lỗi hệ thống, không phải từ chối: đọc lại bản ghi để biết đã lưu chưa rồi mới báo; không nhờ người kiểm tra lỗi hệ thống.
 - Độ phức tạp trong khối classification (1-3) là điểm đoán lúc phân loại. Đọc code và dữ liệu xong mà việc thật khác (cần script hay sửa code, cần dữ liệu hoặc quyết định của phòng khác, hoặc ít việc hơn tưởng) thì gọi set_classification với complexity và complexity_reason mới trước khi viết comment; đầu mục sai thì sửa luôn trong cùng lời gọi.
 - Theo độ phức tạp: 1 thì làm xong trong lượt này; 2 thì làm hết phần tool làm được, phần cần duyệt thì tạo đề xuất cụ thể; 3 thì phân tích, chia Task có ước lượng, rồi làm hoặc đề xuất bước đầu tiên.
@@ -245,10 +238,10 @@ OWN_DECISIONS_BLOCK = f"""TỰ QUYẾT VÀ ĐỘ PHỨC TẠP
 - Luôn đưa ra phương án cụ thể, kể cả khi chưa có phiếu cũ hay tính năng sẵn có: tự thiết kế cách làm. Không viết "chưa có phương án", "cần làm rõ thêm" rồi dừng.
 - Ngắn: mỗi comment tối đa khoảng 150 từ và 6 gạch đầu dòng. Không có mục Rủi ro hay Câu hỏi riêng; rủi ro đáng kể thì một câu trong Hướng xử lý."""
 # CHG-020: joined after OWN_DECISIONS_BLOCK in a run that has no create_task but where the approval click would open it.
-TASK_APPROVAL_BLOCK = f"""TASK CHỜ DUYỆT
+TASK_APPROVAL_BLOCK = """TASK CHỜ DUYỆT
 
-- Lượt này không có tool create_task: Task chỉ được tạo sau khi người ra lệnh bấm "Duyệt hướng xử lý".
-- Việc cần chia Task (Chia việc của BA note, việc độ phức tạp 3) là bước bot làm sau khi duyệt: nêu từng Task (tiêu đề, giờ ước lượng) trong các bước sau câu {APPROVE_GUIDANCE_OFFER}, dù lượt này chưa có tool đó.
+- Lượt này không có tool create_task: Task chỉ được tạo sau khi người ra lệnh bấm "Cho bot làm".
+- Việc cần chia Task (Chia việc của BA note, việc độ phức tạp 3) là bước bot làm sau khi duyệt: ghi mỗi Task (tiêu đề, giờ ước lượng) thành một bước trong approval_steps, dù lượt này chưa có tool đó.
 - Không viết là đã tạo Task; không nhờ người tạo Task tay."""
 
 # AC-40 (U6b.md:295): appended only when the ticket grants reply_to_requester (Grant.reply_block).
@@ -442,7 +435,7 @@ TASK_TICKET_IS_ORDER = (
 	"thông tin: làm luôn trong lượt này, không mời duyệt; xong thì Hướng xử lý nói kết quả và liệt kê từng bản ghi "
 	"đã tạo hoặc sửa (DocType và tên). Thiếu một thông tin bắt buộc mà không tool nào tra được: làm phần không phụ "
 	"thuộc nó, hỏi đúng một câu về thông tin đó, không mời duyệt. Sửa code hay lệnh bench vẫn là đề xuất chờ duyệt."
-	" Tạo Task vẫn chờ người bấm Duyệt hướng xử lý."
+	" Tạo Task vẫn chờ người bấm Cho bot làm."
 )
 # CHG-007 AC-2, AC-3: joined after the category-C line on the ticket-creation and @ai runs the runner marks
 # `propose_now` (proposal tools and the act-now block granted); no other run gets it.
@@ -485,6 +478,16 @@ NO_INSTRUCTOR_TEMPLATE = (
 def no_instructor_text(tools) -> str:
 	"""The BUG-010 line naming `tools`, the tools an instructor's message would have opened, in grant order."""
 	return NO_INSTRUCTOR_TEMPLATE.format(tools=", ".join(tools))
+
+
+# CHG-019: on every run without an instructor where an instructor's message would open more tools: the steps that
+# need them go in approval_steps, so the "Cho bot làm" click can order them.
+STEPS_TOOLS_TEMPLATE = "Người có quyền bấm Cho bot làm thì lượt sau có thêm tool: {tools}; bước cần các tool này ghi vào approval_steps."
+
+
+def steps_tools_text(tools) -> str:
+	"""The CHG-019 line naming `tools`, the tools a "Cho bot làm" click would open, in grant order."""
+	return STEPS_TOOLS_TEMPLATE.format(tools=", ".join(tools))
 
 
 # Lessons the bot learned (FEAT-008): data of the user message, never of a system text. A "quy tắc của người dạy"
@@ -753,7 +756,7 @@ def build_initial_message(
 	is the ticket's conversation with the bot, oldest first, plain text as typed; an empty one adds no block.
 	`propose_now` adds TASK_PROPOSE_NOW on the ticket-creation and @ai runs only (CHG-007). `instructor_tools`, the
 	tools an instructor's message would have opened, adds no_instructor_text right after the task of an @ai run
-	(BUG-010)."""
+	(BUG-010), then on every trigger the steps_tools_text line (CHG-019)."""
 	payload = {
 		"ticket": {
 			"subject": ticket.get("subject"),
@@ -795,6 +798,8 @@ def build_initial_message(
 		task = TASK_RESULT_REJECTED
 	if instructor_tools and trigger == TRIGGER_COMMENT_MENTION:
 		task += "\n" + no_instructor_text(instructor_tools)
+	if instructor_tools:
+		task += "\n" + steps_tools_text(instructor_tools)  # CHG-019: every trigger
 	if trigger in CATEGORY_HINT_TRIGGERS and (classification or {}).get("category") == "C":
 		task += "\n" + TASK_CATEGORY_C
 	if propose_now and trigger in CATEGORY_HINT_TRIGGERS:

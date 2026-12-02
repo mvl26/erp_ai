@@ -561,7 +561,7 @@ def _ticket_field_values(ticket_name: str, field_map: dict[str, str]) -> dict[st
 
 
 def _approval_run(ticket_name: str, trigger: str, message_name: str | None) -> bool:
-	"""CHG-020: the run was started by the "Duyệt hướng xử lý" click."""
+	"""CHG-020: the run was started by the approval click ("Cho bot làm" since CHG-019)."""
 	return trigger == TRIGGER_COMMENT_MENTION and is_plan_approval(ticket_name, message_name)
 
 

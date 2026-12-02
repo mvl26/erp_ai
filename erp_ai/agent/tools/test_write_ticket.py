@@ -443,6 +443,7 @@ class TestWriteTicketTools(FrappeTestCase):
 		ctx = dataclasses.replace(self._ctx(), approval_run=False)
 		result = write_ticket.create_task({"subject": "S", "description": "D", "expected_hours": 1}, ctx)
 		self.assertEqual(result, {"ok": False, "reason": write_ticket.REASON_TASK_NOT_APPROVED})
+		self.assertIn("bấm Cho bot làm", write_ticket.REASON_TASK_NOT_APPROVED)  # CHG-019
 		self.assertEqual(frappe.db.count("Task", {"ai_ticket": ctx.ticket_name}), 0)
 
 	def test_create_task_without_task_doctype_returns_ok_false(self):

@@ -502,17 +502,31 @@ class TestWriteTicketTools(FrappeTestCase):
 				write_ticket.create_task,
 			),
 		}
+		optional = {
+			"post_comment": {"approval_steps"}
+		}  # CHG-019: the steps waiting for approval, not required
 		for name, (group, properties, handler) in expected.items():
 			with self.subTest(tool=name):
 				spec = specs[name]
 				self.assertEqual(spec.group, group)
 				self.assertIs(spec.handler, handler)
 				input_schema = spec.schema["input_schema"]
-				self.assertEqual(set(input_schema["properties"]), properties)
+				# CHG-019: + the optional properties
+				self.assertEqual(set(input_schema["properties"]), properties | optional.get(name, set()))
 				self.assertEqual(set(input_schema["required"]), properties)
 				for key, rule in input_schema["properties"].items():
 					if key == "expected_hours":
 						self.assertEqual(rule, {"type": "number", "exclusiveMinimum": 0})
+						continue
+					if key == "approval_steps":  # CHG-019: up to 8 one-line steps of 1-200 characters
+						self.assertEqual(
+							rule,
+							{
+								"type": "array",
+								"maxItems": 8,
+								"items": {"type": "string", "minLength": 1, "maxLength": 200},
+							},
+						)
 						continue
 					self.assertEqual(rule["type"], "string")
 					if key == "kind":
@@ -2856,6 +2870,135 @@ class TestBotSpeaksInConversation(ConversationCase):
 		(guidance,) = messages.thread(self.ticket)
 
 		self.assertEqual((guidance["kind"], guidance["approvable"]), (messages.KIND_GUIDANCE, True))
+
+
+class TestApprovalSteps(TicketCommentCase):
+	"""CHG-019: post_comment declares the steps the bot waits to be approved for; the system stores them on the
+	message it posts, with the kind of the reply."""
+
+	PROPOSAL = f"**Nhận định:** A\n{EVIDENCE}\nĐộ tin cậy: 90%"
+
+	def _ctx(self, below_threshold=False, run_id=None, act_now=False):
+		run_id = run_id or f"{T100_PREFIX}-{frappe.generate_hash(length=10)}"
+		self.addCleanup(lambda: frappe.flags.get("erp_ai_asked_runs", set()).discard(run_id))
+		return ToolContext(
+			ticket_name=self.ticket,
+			effective_level="L1",
+			instructor=None,
+			run_id=run_id,
+			category_mapping={},
+			agent_user=AGENT_USER,
+			below_threshold=below_threshold,
+			act_now=act_now,
+		)
+
+	def _work_only_ctx(self):
+		ctx = self._ctx()
+		write_ticket.mark_work_only(ctx.run_id)
+		return ctx
+
+	def _post(self, kind, content, steps, ctx):
+		return write_ticket.post_comment_tool(
+			{"kind": kind, "content": content, "approval_steps": steps}, ctx
+		)
+
+	def _rows(self):
+		return frappe.get_all(
+			MESSAGE_DOCTYPE,
+			filters={"ticket": self.ticket},
+			fields=["approval_steps", "reply_kind"],
+			order_by="creation asc",
+		)
+
+	def test_approval_steps_shape_is_checked(self):
+		ctx = self._work_only_ctx()
+		for steps in ([], ["a\nb"], ["a\rb"], ["x" * 201], ["  "], ["a"] * 9, "a", [1], None):
+			with self.subTest(steps=steps):
+				self.assertEqual(
+					self._post("de_xuat", self.PROPOSAL, steps, ctx),
+					{"ok": False, "reason": write_ticket.REASON_STEPS_SHAPE},
+				)
+		self.assertEqual(self._said(), [])
+
+	def test_approval_steps_only_with_de_xuat(self):
+		ctx = self._work_only_ctx()
+		for kind in ("hoi", "ba_note"):
+			with self.subTest(kind=kind):
+				self.assertEqual(
+					self._post(kind, QUESTION, ["Bước A"], ctx),
+					{"ok": False, "reason": write_ticket.REASON_STEPS_KIND},
+				)
+		self.assertEqual(self._said(), [])
+		self.assertEqual(self._comments(), [])
+
+	def test_approval_steps_refused_below_threshold(self):
+		ctx = self._ctx(below_threshold=True)
+		self.assertEqual(
+			self._post("hoi", QUESTION, ["Bước A"], ctx),
+			{"ok": False, "reason": write_ticket.REASON_STEPS_BELOW},
+		)
+		self.assertEqual(self._said(), [])
+		self.assertFalse(write_ticket.asked_in_run(ctx.run_id))
+
+	def test_work_only_reply_stores_steps(self):
+		result = self._post(
+			"de_xuat",
+			self.PROPOSAL,
+			["Tạo đề xuất lệnh bench cho 00044, 00052", "  " + "x" * 200 + " "],
+			self._work_only_ctx(),
+		)
+		self.assertTrue(result["ok"], result)
+		(row,) = self._rows()
+		self.assertEqual(
+			json.loads(row.approval_steps), ["Tạo đề xuất lệnh bench cho 00044, 00052", "x" * 200]
+		)
+		self.assertEqual(row.reply_kind, "de_xuat")
+
+	def test_reply_without_steps_is_stored_as_de_xuat(self):
+		result = write_ticket.post_comment_tool(
+			{"kind": "de_xuat", "content": self.PROPOSAL}, self._work_only_ctx()
+		)
+		self.assertTrue(result["ok"], result)
+		(row,) = self._rows()
+		self.assertEqual((row.approval_steps, row.reply_kind), (None, "de_xuat"))
+
+	def test_guidance_run_keeps_the_latest_held_steps(self):
+		ctx = self._ctx()
+		self.addCleanup(write_ticket.close_collector, ctx.run_id)
+		write_ticket.open_collector(ctx.run_id)
+		self.assertTrue(self._post("de_xuat", self.PROPOSAL, ["A"], ctx)["held"])
+		self.assertTrue(self._post("de_xuat", self.PROPOSAL, ["B", "C"], ctx)["held"])
+		self.assertEqual(write_ticket.held_steps(ctx.run_id), ["B", "C"])
+
+		result = write_ticket.post_guidance(self.ticket, ctx.run_id)
+
+		self.assertTrue(result["ok"], result)
+		(row,) = self._rows()
+		self.assertEqual(json.loads(row.approval_steps), ["B", "C"])
+		self.assertEqual(row.reply_kind, "guidance")
+
+	def test_a_later_hold_without_steps_clears_them(self):
+		ctx = self._ctx()
+		self.addCleanup(write_ticket.close_collector, ctx.run_id)
+		write_ticket.open_collector(ctx.run_id)
+		self._post("de_xuat", self.PROPOSAL, ["A"], ctx)
+		write_ticket.post_comment_tool({"kind": "de_xuat", "content": self.PROPOSAL}, ctx)
+		self.assertEqual(write_ticket.held_steps(ctx.run_id), [])
+		self.assertEqual(write_ticket.held_steps("no-such-run"), [])
+
+	def test_question_is_stored_as_hoi(self):
+		for ctx in (self._ctx(below_threshold=True), self._ctx()):
+			with self.subTest(below=ctx.below_threshold):
+				result = write_ticket.post_comment_tool({"kind": "hoi", "content": QUESTION}, ctx)
+				self.assertTrue(result["ok"], result)
+		self.assertEqual([(row.approval_steps, row.reply_kind) for row in self._rows()], [(None, "hoi")] * 2)
+
+	def test_notice_and_route_lines_have_no_reply_kind(self):
+		write_ticket.post_comment({"content": "Phân tuyến: X"}, self._ctx())
+		# an empty Select reads back as ""
+		self.assertEqual(
+			[(row.approval_steps, row.reply_kind or None) for row in self._rows()], [(None, None)]
+		)
 
 
 class TestLevelNotRecomputed(FrappeTestCase):

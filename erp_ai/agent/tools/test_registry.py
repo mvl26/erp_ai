@@ -22,7 +22,7 @@ from erp_ai.agent.tools.registry import (
 	get_tool_schemas,
 )
 from erp_ai.agent.tools.source import GIT_SUBCOMMANDS
-from erp_ai.constants import MESSAGE_DOCTYPE, PROPOSAL_DOCTYPE, ROLE_AGENT
+from erp_ai.constants import AGENT_USER, MESSAGE_DOCTYPE, PROPOSAL_DOCTYPE, ROLE_AGENT
 from erp_ai.test_utils import GitSandbox, keep_agent_settings
 
 REAL_ALL_SPECS = registry._all_specs
@@ -814,6 +814,8 @@ class TestRealToolsRunWithoutCommit(FrappeTestCase):
 				frappe.db.set_value(
 					"HD Ticket", self.ticket, {"status": "Resolved", "status_category": "Resolved"}
 				)
+			# CHG-019: a message with a reply kind is the agent account's only, as in a real run
+			frappe.set_user(AGENT_USER if spec.name == "post_comment" else AGENT_EMAIL)
 			results[spec.name] = execute_tool(spec.name, call_arguments, contexts.get(spec.name, context))
 		# The note is deleted before the submit call, so that handler ends at its own "missing record" refusal.
 		self.assertEqual(results.pop("api_submit_record")["reason"], "không tìm thấy bản ghi")

@@ -10,7 +10,7 @@ from decimal import Decimal
 import frappe
 from frappe.utils import escape_html, now_datetime, strip_html
 
-from erp_ai.agent import policy, site_facts
+from erp_ai.agent import messages, policy, site_facts
 from erp_ai.agent.classification import CONFIDENCE_PCT_MAX, Classification
 from erp_ai.agent.messages import add_message
 from erp_ai.agent.ops_data import BA_NOTE_MARKER
@@ -53,6 +53,15 @@ COMPLEXITY_REASON_MAX = 300
 REASON_COMPLEXITY_NO_REASON = "độ phức tạp mới cần lý do (complexity_reason)"
 # The kinds of the post_comment tool (AC-22, U4b.md:126-133); U8 appends "ba_note" (AC-62).
 COMMENT_KINDS = ("de_xuat", "hoi", "ba_note")
+# CHG-019: the steps the bot waits to be approved for, declared with a kind=de_xuat comment.
+MAX_APPROVAL_STEPS = 8
+APPROVAL_STEP_MAX_CHARS = 200
+REASON_STEPS_KIND = "approval_steps chỉ đi với kind=de_xuat"
+REASON_STEPS_BELOW = "độ tin cậy dưới ngưỡng: không khai được approval_steps"
+REASON_STEPS_SHAPE = (
+	f"approval_steps phải có từ 1 đến {MAX_APPROVAL_STEPS} bước, mỗi bước một dòng"
+	f" từ 1 đến {APPROVAL_STEP_MAX_CHARS} ký tự"
+)
 CONFIDENCE_LINE = re.compile(r"Độ tin cậy:\s*(\d{1,3})\s*%")
 EVIDENCE_HEADER = "Căn cứ"
 ASK_FOOTER = "Độ tin cậy phân loại: {pct} (ngưỡng {threshold}%). Bot chỉ hỏi, chưa ghi gì trên phiếu."
@@ -114,6 +123,7 @@ RUN_INFO_SAVEPOINT = "erp_ai_run_info"
 _GUIDANCE_FLAG = "erp_ai_guidance"
 _ANALYSIS_KEY = "analysis"
 _HINT_KEY = "hint"
+_STEPS_KEY = "steps"  # CHG-019
 # Runs on a ticket that already has its guidance comment.
 _WORK_ONLY_FLAG = "erp_ai_work_only_runs"
 # The body when the model wrote no analysis (design-w1-fixes-20 Điểm 1.3): the plan line is last, so the work left
@@ -331,13 +341,23 @@ def _post(ticket_name: str, content: str) -> dict:
 	return {"ok": True, "comment": name}
 
 
-def _say(ticket_name: str, content: str, run_id: str | None = None) -> dict:
+def _say(
+	ticket_name: str,
+	content: str,
+	run_id: str | None = None,
+	*,
+	approval_steps: list[str] | None = None,
+	reply_kind: str | None = None,
+) -> dict:
 	"""One message of the bot in the ticket's conversation, as given, under the session user's permissions (ADR-050):
-	the system's own sentences (route, notices, guidance), never the model's text unchecked."""
+	the system's own sentences (route, notices, guidance), never the model's text unchecked. Only the guidance passes
+	a `reply_kind` and steps (CHG-019); a route line or a notice has neither."""
 	if not frappe.get_doc(TICKET_DOCTYPE, ticket_name).has_permission("read"):
 		return _fail("thiếu quyền đọc phiếu")
 	try:
-		name = add_message(ticket_name, content, run_id=run_id)
+		name = add_message(
+			ticket_name, content, run_id=run_id, approval_steps=approval_steps, reply_kind=reply_kind
+		)
 	except frappe.PermissionError:
 		return _fail("không được phép thêm tin vào ngăn trao đổi")
 	return {"ok": True, "message": name}
@@ -349,14 +369,23 @@ def post_comment(args: dict, ctx: ToolContext) -> dict:
 	return _say(ctx.ticket_name, args["content"], ctx.run_id)
 
 
-def _post_message(content: str, ctx: ToolContext) -> dict:
-	"""One message of the bot in the ticket's conversation, as written, under the session user's permissions."""
+def _post_message(
+	content: str,
+	ctx: ToolContext,
+	*,
+	approval_steps: list[str] | None = None,
+	reply_kind: str | None = None,
+) -> dict:
+	"""One message of the bot in the ticket's conversation, as written, under the session user's permissions; with
+	the kind of the reply and the steps it waits to be approved for (CHG-019)."""
 	if not content.strip():
 		return _fail(REASON_NO_CONTENT)
 	if not frappe.get_doc(TICKET_DOCTYPE, ctx.ticket_name).has_permission("read"):
 		return _fail("thiếu quyền đọc phiếu")
 	try:
-		name = add_message(ctx.ticket_name, content, run_id=ctx.run_id)
+		name = add_message(
+			ctx.ticket_name, content, run_id=ctx.run_id, approval_steps=approval_steps, reply_kind=reply_kind
+		)
 	except frappe.PermissionError:
 		return _fail("không được phép thêm tin vào ngăn trao đổi")
 	return {"ok": True, "message": name}
@@ -433,7 +462,7 @@ def _ask_below_threshold(kind: str, content: str, ctx: ToolContext) -> dict:
 		return _fail(REASON_ONE_ASK)
 	if not section_text(content, EVIDENCE_HEADER):
 		return _fail(REASON_NO_EVIDENCE)
-	result = _post_message(f"{content}\n\n{_ask_footer(ctx.ticket_name)}", ctx)
+	result = _post_message(f"{content}\n\n{_ask_footer(ctx.ticket_name)}", ctx, reply_kind="hoi")
 	if result["ok"]:
 		mark_asked(ctx.run_id)
 	return result
@@ -447,11 +476,12 @@ def _confidence_refusal(content: str) -> dict | None:
 	return None
 
 
-def _hold_or_refuse(content: str, ctx: ToolContext) -> dict | None:
+def _hold_or_refuse(content: str, ctx: ToolContext, steps: list[str] | None = None) -> dict | None:
 	"""Steps (3c), (3d) of a kind=de_xuat comment (design-w1-fixes-20 Điểm 1.4): in a guidance run it is held as the
-	analysis of the guidance comment, no grounds needed; outside one it needs non-empty grounds (AC-22)."""
+	analysis of the guidance comment, with its steps (CHG-019), no grounds needed; outside one it needs non-empty
+	grounds (AC-22)."""
 	if collecting(ctx.run_id):
-		hold_analysis(ctx.run_id, content)
+		hold_analysis(ctx.run_id, content, steps)
 		return {"ok": True, "held": True, "note": HELD_NOTE}
 	if not section_text(content, EVIDENCE_HEADER):
 		return _fail(REASON_NO_EVIDENCE)
@@ -556,10 +586,18 @@ def collect(run_id: str, section: str, line: str) -> None:
 		lines.append(line)
 
 
-def hold_analysis(run_id: str, content: str) -> None:
-	"""Keep the model's analysis for the guidance comment; a later hold replaces an earlier one; no collector → nothing."""
+def hold_analysis(run_id: str, content: str, steps: list[str] | None = None) -> None:
+	"""Keep the model's analysis for the guidance comment, with the steps it waits to be approved for (CHG-019); a
+	later hold replaces an earlier one, steps too; no collector → nothing."""
 	if collecting(run_id):
-		frappe.flags.get(_GUIDANCE_FLAG)[run_id][_ANALYSIS_KEY] = content
+		collector = frappe.flags.get(_GUIDANCE_FLAG)[run_id]
+		collector[_ANALYSIS_KEY] = content
+		collector[_STEPS_KEY] = list(steps or ())
+
+
+def held_steps(run_id: str) -> list[str]:
+	"""CHG-019: the steps held with the run's analysis; none held or no collector → []."""
+	return list(frappe.flags.get(_GUIDANCE_FLAG, {}).get(run_id, {}).get(_STEPS_KEY) or ())
 
 
 def hold_hint(run_id: str, text: str) -> None:
@@ -681,7 +719,13 @@ def post_guidance(ticket_name: str, run_id: str) -> dict:
 		if sections[section]:
 			note = f" {PENDING_NOTE}" if section == SECTION_PENDING else ""
 			parts.append(f"<p><strong>{section}:</strong>{note}</p>{_items(sections[section])}")
-	result = _say(ticket_name, "\n".join(parts), run_id)
+	result = _say(
+		ticket_name,
+		"\n".join(parts),
+		run_id,
+		approval_steps=held_steps(run_id),
+		reply_kind=messages.KIND_GUIDANCE,
+	)
 	if not result["ok"]:
 		return result
 	return {
@@ -773,6 +817,11 @@ def post_comment_tool(args: dict, ctx: ToolContext) -> dict:
 		return _fail(REASON_SYSTEM_SECTION)
 	if kind not in COMMENT_KINDS:
 		return _fail(_REASON_BAD_KIND)
+	steps = None
+	if "approval_steps" in args:
+		steps, refusal = _approval_steps(args["approval_steps"], kind, ctx)
+		if refusal:
+			return refusal
 	if ctx.below_threshold:
 		return _ask_below_threshold(kind, content, ctx)
 	if kind == "de_xuat" and (refusal := _confidence_refusal(content)):
@@ -788,10 +837,30 @@ def post_comment_tool(args: dict, ctx: ToolContext) -> dict:
 		if locked_count(ctx.ticket_name, "Comment", _ba_note_filters(ctx.ticket_name)):
 			return _fail(REASON_BA_NOTE_EXISTS)
 		return _post(ctx.ticket_name, _ba_note_content(content))
-	if kind == "de_xuat" and (outcome := _hold_or_refuse(content, ctx)):
+	if kind == "de_xuat" and (outcome := _hold_or_refuse(content, ctx, steps)):
 		return outcome
 	# Steps (4), (5): a question above the threshold needs nothing more.
-	return _post_message(content, ctx)
+	return _post_message(content, ctx, approval_steps=steps, reply_kind=kind)
+
+
+def _approval_steps(raw, kind: str, ctx: ToolContext) -> tuple[list[str] | None, dict | None]:
+	"""CHG-019: (the declared steps, stripped; or the refusal). Not below the threshold, only with kind=de_xuat, and
+	the whole shape checked here: a direct call never passes the registry's schema check."""
+	if ctx.below_threshold:
+		return None, _fail(REASON_STEPS_BELOW)
+	if kind != "de_xuat":
+		return None, _fail(REASON_STEPS_KIND)
+	if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_APPROVAL_STEPS:
+		return None, _fail(REASON_STEPS_SHAPE)
+	steps = []
+	for step in raw:
+		if not isinstance(step, str) or "\n" in step or "\r" in step:
+			return None, _fail(REASON_STEPS_SHAPE)
+		step = step.strip()
+		if not 1 <= len(step) <= APPROVAL_STEP_MAX_CHARS:
+			return None, _fail(REASON_STEPS_SHAPE)
+		steps.append(step)
+	return steps, None
 
 
 def _ticket_link_html(name: str) -> str:
@@ -925,13 +994,20 @@ TOOLS: list[ToolSpec] = [
 				"và dòng 'Độ tin cậy: NN%'; không có mục Câu hỏi mở. "
 				"Không tự liệt kê việc đã làm, đề xuất đang chờ hay việc hệ thống từ chối: "
 				"hệ thống tự thêm chúng vào comment. "
-				"Khi phiếu đã có hướng xử lý: chỉ báo kết quả việc vừa làm."
+				"Khi phiếu đã có hướng xử lý: chỉ báo kết quả việc vừa làm. "
+				"approval_steps (chỉ với kind de_xuat): các bước bot sẽ làm bằng tool khi người có quyền ra lệnh bấm "
+				"Cho bot làm, mỗi bước một dòng; việc người làm tay không ghi vào đây."
 			),
 			"input_schema": {
 				"type": "object",
 				"properties": {
 					"content": {"type": "string", "minLength": 1, "maxLength": 5000},
 					"kind": {"type": "string", "enum": list(COMMENT_KINDS)},
+					"approval_steps": {
+						"type": "array",
+						"maxItems": MAX_APPROVAL_STEPS,
+						"items": {"type": "string", "minLength": 1, "maxLength": APPROVAL_STEP_MAX_CHARS},
+					},
 				},
 				"required": ["content", "kind"],
 			},

@@ -38,6 +38,7 @@ FAKE_SECRET = "SITEAPI-FAKE-SECRET-7f3a"
 FAKE_PASSWORD = "SITEAPI-FAKE-PASSWORD-91c2"
 FAKE_API_SECRET = "SITEAPI-FAKE-API-SECRET-4d8e"
 HIDDEN = "[đã ẩn]"
+TASK_CREATE_REASON = "Task chỉ tạo bằng create_task, sau khi người ra lệnh bấm Duyệt hướng xử lý"
 SECRET_METHOD_REFUSED = "hàm này trả khóa API hoặc mật khẩu, không gọi qua công cụ"
 SECRET_ARGUMENT_REFUSED = "tham số nhắc tới trường khóa API hoặc mật khẩu, không gọi qua công cụ"
 COLUMN_SELECTOR_REFUSED = "tham số chọn mọi cột bằng *, hãy liệt kê tên trường cần lấy"
@@ -186,6 +187,14 @@ class TestSiteApi(FrappeTestCase):
 		roles = {row.role for row in frappe.get_doc("User", user).roles}
 		frappe.set_user(AGENT)
 		return roles
+
+	def test_create_task_record_refused_in_any_spelling_and_power(self):
+		for doctype in ("Task", "task"):
+			for context in (_context(), _context(level="L1", change_enabled=False, unrestricted=True)):
+				with self.subTest(doctype=doctype, unrestricted=context.unrestricted):
+					result = self.create(doctype, {"subject": "CHG-020 probe"}, context)
+					self.assertEqual(result, {"ok": False, "reason": TASK_CREATE_REASON, "doctype": "Task"})
+		self.assertFalse(frappe.db.exists("Task", {"subject": "CHG-020 probe"}))
 
 	def test_creates_user_with_an_allowed_role(self):
 		result = self.create("User", self.user_values(roles=[{"role": ALLOWED_ROLE}]))
@@ -2317,7 +2326,7 @@ class TestExcludedTicketWrites(_ExcludedTicketCase):
 			),
 			("Communication", {**communication, "reference_name": excluded}, "content"),
 			(LEGACY_NOTE_DOCTYPE, {"reference_ticket": excluded, "content": self.seed}, "content"),
-			("Task", {"subject": self.seed, "ai_ticket": excluded}, "subject"),
+			# CHG-020: a Task is refused by create_record before this check (test_create_task_record_refused_*).
 		)
 		for unrestricted in (False, True):
 			context = _context(unrestricted=unrestricted)

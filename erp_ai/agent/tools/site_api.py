@@ -16,6 +16,7 @@ from frappe.utils import cint, strip_html
 from erp_ai.agent import policy
 from erp_ai.agent.tools import read
 from erp_ai.agent.tools.registry import ToolContext, ToolSpec, release_savepoint, rollback_to_savepoint
+from erp_ai.agent.tools.write_ticket import TASK_DOCTYPE
 from erp_ai.constants import AGENT_USER, ROLE_AGENT, ROLE_INSTRUCTOR
 
 GROUP = "site_admin"
@@ -26,6 +27,8 @@ USER_DOCTYPE = "User"
 ROLE_PROFILE_DOCTYPE = "Role Profile"
 ROLE_DOCTYPE = "Role"
 DOCTYPE_DOCTYPE = "DocType"
+# CHG-020: a Task is created only by create_task, in the run of the approval click; this tool never creates one.
+TASK_CREATE_REASON = "Task chỉ tạo bằng create_task, sau khi người ra lệnh bấm Duyệt hướng xử lý"
 # Changing these grants permissions the way a forbidden role would: denied unless the unrestricted switch is on.
 # Customize Form saves Property Setters, permlevel ones included (R10d).
 PERMISSION_DOCTYPES = frozenset(
@@ -488,6 +491,8 @@ def _link_refusal(doctype: str, values: dict, name=None) -> dict | None:
 
 def create_record(args: dict, ctx: ToolContext) -> dict:
 	doctype, values = _stored_name(DOCTYPE_DOCTYPE, args["doctype"]), args["values"]
+	if doctype == TASK_DOCTYPE:
+		return _fail(TASK_CREATE_REASON, doctype)
 	if refusal := (
 		_doctype_refusal(doctype, ctx)
 		or _values_refusal(doctype, values, ctx)

@@ -62,3 +62,9 @@ class TestApprovalRun(GuidanceTestBase):
 		call = self._comment_run(self._message(APPROVE_GUIDANCE_TEXT, "someone@example.com"), None)
 		self.assertNotIn("create_task", {tool["name"] for tool in call["tools"]})
 		self.assertIn("create_task", self.build.call_args.kwargs["instructor_tools"])
+
+	def test_plain_message_run_carries_the_waiting_block_approval_run_does_not(self):
+		for text, expected in (("Bot làm giúp", True), (APPROVE_GUIDANCE_TEXT, False)):
+			with self.subTest(text=text):
+				call = self._comment_run(self._message(text, INSTRUCTOR), INSTRUCTOR)
+				self.assertIs(prompts.TASK_APPROVAL_BLOCK in call["system"][0]["text"], expected)

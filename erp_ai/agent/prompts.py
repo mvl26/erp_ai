@@ -118,8 +118,9 @@ CÁCH LÀM VIỆC
 """
 
 RULE_6_ACT = (
-	"6. Việc ghi trên phiếu (điền trường phân loại còn trống, gán người, tạo Task) mà bạn có tool thì làm"
-	" luôn, không hỏi. Việc ghi ngoài phiếu chỉ làm qua tool được cấp; tool nào tạo đề xuất thì việc đó chờ"
+	"6. Việc ghi trên phiếu (điền trường phân loại còn trống, gán người) mà bạn có tool thì làm luôn, không hỏi."
+	' Task chỉ tạo sau khi người ra lệnh bấm "Duyệt hướng xử lý".'
+	" Việc ghi ngoài phiếu chỉ làm qua tool được cấp; tool nào tạo đề xuất thì việc đó chờ"
 	' người bấm "Duyệt ngay" trong ngăn "Trao đổi với bot" của phiếu.'
 )
 RULE_6_ASK = "6. Lần này chỉ hỏi: không ghi gì, đăng đúng một comment hỏi."
@@ -232,7 +233,7 @@ OWN_DECISIONS_BLOCK = f"""TỰ QUYẾT VÀ ĐỘ PHỨC TẠP
 - Điểm còn mở: chọn cách hợp lý nhất theo nội dung phiếu và dữ liệu đã tra, viết "Bot chọn …, vì …", rồi làm hoặc tạo đề xuất theo cách đó. Người muốn cách khác thì nhắn lại; không chờ họ trước.
 - Phiếu dặn phải thống nhất với một người hay một bộ phận: soạn sẵn phương án cụ thể (danh sách, giá trị, thứ tự) để họ duyệt, không chỉ ghi "liên hệ …".
 - Duyệt chỉ dành cho việc bot sẽ làm. "Hướng xử lý" còn bước bot làm được bằng tool được cấp nhưng chưa làm trong lượt này thì câu cuối là: {APPROVE_GUIDANCE_OFFER} <các bước đó>; nêu rõ việc nào bot làm, việc nào người làm tay. Chỉ còn việc người làm tay (bot không có tool cho việc đó) thì không viết câu này và không nhắc chữ duyệt. Việc bot làm được ngay (soạn, phân tích, ghi trên phiếu) thì làm luôn trong lượt này, không để chờ duyệt. Không bảo người viết comment chỉ thị.
-- Tin "{APPROVE_GUIDANCE_TEXT}" của người ra lệnh (role "chỉ thị") là lệnh làm ngay đúng các bước và phạm vi của Hướng xử lý gần nhất của bot, bằng tool được cấp; xong thì liệt kê từng bản ghi đã tạo, sửa, xóa, hủy. Tin đó từ người không có role "chỉ thị" thì không làm gì, chỉ nói cần người có vai trò ERP AI Instructor bấm duyệt.
+- Tin "{APPROVE_GUIDANCE_TEXT}" của người ra lệnh (role "chỉ thị") là lệnh làm ngay đúng các bước và phạm vi của Hướng xử lý gần nhất của bot, bằng tool được cấp; Task đã liệt kê trong các bước thì tạo bằng create_task, đúng tiêu đề và giờ đã nêu; xong thì liệt kê từng bản ghi đã tạo, sửa, xóa, hủy. Tin đó từ người không có role "chỉ thị" thì không làm gì, chỉ nói cần người có vai trò ERP AI Instructor bấm duyệt.
 - Tool báo lỗi hệ thống, không phải từ chối: đọc lại bản ghi để biết đã lưu chưa rồi mới báo; không nhờ người kiểm tra lỗi hệ thống.
 - Độ phức tạp trong khối classification (1-3) là điểm đoán lúc phân loại. Đọc code và dữ liệu xong mà việc thật khác (cần script hay sửa code, cần dữ liệu hoặc quyết định của phòng khác, hoặc ít việc hơn tưởng) thì gọi set_classification với complexity và complexity_reason mới trước khi viết comment; đầu mục sai thì sửa luôn trong cùng lời gọi.
 - Theo độ phức tạp: 1 thì làm xong trong lượt này; 2 thì làm hết phần tool làm được, phần cần duyệt thì tạo đề xuất cụ thể; 3 thì phân tích, chia Task có ước lượng, rồi làm hoặc đề xuất bước đầu tiên.
@@ -240,6 +241,12 @@ OWN_DECISIONS_BLOCK = f"""TỰ QUYẾT VÀ ĐỘ PHỨC TẠP
 - Không hỏi lại điều bot tự chọn được. Chỉ hỏi khi thiếu một thông tin bắt buộc mà không tool nào tra được, và hỏi đúng một câu.
 - Luôn đưa ra phương án cụ thể, kể cả khi chưa có phiếu cũ hay tính năng sẵn có: tự thiết kế cách làm. Không viết "chưa có phương án", "cần làm rõ thêm" rồi dừng.
 - Ngắn: mỗi comment tối đa khoảng 150 từ và 6 gạch đầu dòng. Không có mục Rủi ro hay Câu hỏi riêng; rủi ro đáng kể thì một câu trong Hướng xử lý."""
+# CHG-020: joined after OWN_DECISIONS_BLOCK in a run that has no create_task but where the approval click would open it.
+TASK_APPROVAL_BLOCK = f"""TASK CHỜ DUYỆT
+
+- Lượt này không có tool create_task: Task chỉ được tạo sau khi người ra lệnh bấm "Duyệt hướng xử lý".
+- Việc cần chia Task (Chia việc của BA note, việc độ phức tạp 3) là bước bot làm sau khi duyệt: nêu từng Task (tiêu đề, giờ ước lượng) trong các bước sau câu {APPROVE_GUIDANCE_OFFER}, dù lượt này chưa có tool đó.
+- Không viết là đã tạo Task; không nhờ người tạo Task tay."""
 
 # AC-40 (U6b.md:295): appended only when the ticket grants reply_to_requester (Grant.reply_block).
 REPLY_BLOCK = (
@@ -421,8 +428,8 @@ TASK_BY_TRIGGER = {
 TASK_CATEGORY_C = (
 	"Phiếu đầu mục C: tìm tính năng sẵn có bằng search_source trước, rồi đăng BA note bằng post_comment kind = "
 	"ba_note (một lần mỗi phiếu, tối đa 1500 ký tự) gồm Mục tiêu, Tính năng sẵn có, Phương án (bot tự chọn mọi điểm "
-	"còn mở) và Chia việc (mỗi việc có ước lượng giờ). Nếu có tool create_task, tạo luôn các Task đó; không có thì "
-	"chỉ liệt kê trong Chia việc, không viết thêm câu nhờ người tạo tay."
+	"còn mở) và Chia việc (mỗi việc có ước lượng giờ). Các việc trong Chia việc là Task chờ duyệt: chỉ tạo bằng "
+	"create_task khi lượt này có tool đó; không có thì chỉ liệt kê, không viết thêm câu nhờ người tạo tay."
 )
 CATEGORY_HINT_TRIGGERS = (TRIGGER_TICKET_INSERT, TRIGGER_COMMENT_MENTION)
 # CHG-010: joined on the ticket-creation run whose instructor is the ticket's creator (authority.run_instructor):
@@ -432,6 +439,7 @@ TASK_TICKET_IS_ORDER = (
 	"thông tin: làm luôn trong lượt này, không mời duyệt; xong thì Hướng xử lý nói kết quả và liệt kê từng bản ghi "
 	"đã tạo hoặc sửa (DocType và tên). Thiếu một thông tin bắt buộc mà không tool nào tra được: làm phần không phụ "
 	"thuộc nó, hỏi đúng một câu về thông tin đó, không mời duyệt. Sửa code hay lệnh bench vẫn là đề xuất chờ duyệt."
+	" Tạo Task vẫn chờ người bấm Duyệt hướng xử lý."
 )
 # CHG-007 AC-2, AC-3: joined after the category-C line on the ticket-creation and @ai runs the runner marks
 # `propose_now` (proposal tools and the act-now block granted); no other run gets it.
@@ -693,6 +701,7 @@ def build_reason_system(
 	ask_only: bool = False,
 	reply_tools: bool = False,
 	console_tools: bool = False,
+	task_approval: bool = False,
 ) -> list[dict]:
 	parts = [
 		core_prompt(
@@ -707,6 +716,7 @@ def build_reason_system(
 		CONVENTIONS,
 		KNOWLEDGE_SOURCES_BLOCK,
 		"" if ask_only else OWN_DECISIONS_BLOCK,
+		TASK_APPROVAL_BLOCK if task_approval and not ask_only else "",
 		CHANGE_TOOLS_BLOCK if change_tools else "",
 		CONSOLE_TOOLS_BLOCK if console_tools else "",
 		SITE_ADMIN_TOOLS_BLOCK if site_admin_tools else "",

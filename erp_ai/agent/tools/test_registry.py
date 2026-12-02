@@ -900,6 +900,22 @@ NOT_GRANTED = {"ok": False, "reason": "tool không được cấp ở mức/th�
 
 
 class TestGrantTable(FrappeTestCase):
+	def test_task_approval_block_only_where_an_approval_would_open_create_task(self):
+		# CHG-020: `_inputs` builds an approval run, so the non-approval cases switch it off
+		plain = dataclasses.replace
+		cases = (
+			(plain(_inputs("L3"), approval_run=False), True),
+			(plain(_inputs("L1", has_instructor=False), approval_run=False), True),
+			(plain(_inputs("L3"), approval_run=True), False),
+			(plain(_inputs("L3", main_path_level="L0"), approval_run=False), False),
+			(plain(_inputs("L3"), approval_run=False, below_threshold=True), False),
+			(plain(_inputs("L3"), approval_run=False, kb_draft_run=True), False),
+			(plain(_inputs("L0"), approval_run=False), False),
+		)
+		for inputs, expected in cases:
+			with self.subTest(inputs=inputs):
+				self.assertIs(registry.grant(inputs).task_approval_block, expected)
+
 	"""M4 (ADR-023 QĐ 4): one grant function, one GRANT_TABLE, `unrestricted` is its fourth input."""
 
 	def setUp(self):

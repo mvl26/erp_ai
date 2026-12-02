@@ -870,8 +870,9 @@ class TestCategoryC(FrappeTestCase):
 			prompts.TASK_CATEGORY_C,
 			"Phiếu đầu mục C: tìm tính năng sẵn có bằng search_source trước, rồi đăng BA note bằng post_comment kind "
 			"= ba_note (một lần mỗi phiếu, tối đa 1500 ký tự) gồm Mục tiêu, Tính năng sẵn có, Phương án (bot tự chọn "
-			"mọi điểm còn mở) và Chia việc (mỗi việc có ước lượng giờ). Nếu có tool create_task, tạo luôn các Task đó; "
-			"không có thì chỉ liệt kê trong Chia việc, không viết thêm câu nhờ người tạo tay.",
+			"mọi điểm còn mở) và Chia việc (mỗi việc có ước lượng giờ). Các việc trong Chia việc là Task chờ duyệt: chỉ "
+			"tạo bằng create_task khi lượt này có tool đó; không có thì chỉ liệt kê, không viết thêm câu nhờ người tạo "
+			"tay.",  # CHG-020: Tasks wait for the approval click
 		)
 		self.assertEqual(prompts.CATEGORY_HINT_TRIGGERS, (TRIGGER_TICKET_INSERT, TRIGGER_COMMENT_MENTION))
 		for trigger in prompts.CATEGORY_HINT_TRIGGERS:
@@ -1194,6 +1195,23 @@ class TestOwnDecisionsBlock(FrappeTestCase):
 						prompts.KNOWLEDGE_SOURCES_BLOCK + "\n\n" + prompts.OWN_DECISIONS_BLOCK, text
 					)
 
+	def test_rule_6_creates_no_task_before_approval(self):
+		rule = prompts.RULE_6_ACT
+		self.assertNotIn("tạo Task", rule.split("Task chỉ tạo")[0])
+		self.assertIn('Task chỉ tạo sau khi người ra lệnh bấm "Duyệt hướng xử lý"', rule)
+		self.assertNotIn("\n", rule)
+
+	def test_task_approval_block_joins_after_own_decisions_only_when_asked(self):
+		joined = prompts.OWN_DECISIONS_BLOCK + "\n\n" + prompts.TASK_APPROVAL_BLOCK
+		self.assertIn(joined, prompts.build_reason_system("", task_approval=True)[0]["text"])
+		self.assertNotIn(
+			prompts.TASK_APPROVAL_BLOCK, prompts.build_reason_system("", task_approval=False)[0]["text"]
+		)
+		self.assertNotIn(
+			prompts.TASK_APPROVAL_BLOCK,
+			prompts.build_reason_system("", ask_only=True, task_approval=True)[0]["text"],
+		)
+
 	def test_block_says_the_bot_chooses_and_how_to_approve(self):
 		block = prompts.OWN_DECISIONS_BLOCK
 		self.assertTrue(block.startswith("TỰ QUYẾT VÀ ĐỘ PHỨC TẠP\n\n"), block)
@@ -1208,6 +1226,8 @@ class TestOwnDecisionsBlock(FrappeTestCase):
 			"không để chờ duyệt",
 			f'Tin "{prompts.APPROVE_GUIDANCE_TEXT}" của người ra lệnh (role "chỉ thị") là lệnh làm ngay',
 			"đúng các bước và phạm vi của Hướng xử lý gần nhất của bot",
+			# CHG-020: Tasks listed in the steps are created after the approval
+			"Task đã liệt kê trong các bước thì tạo bằng create_task",
 			"Không bảo người viết comment chỉ thị",
 			"đọc lại bản ghi để biết đã lưu chưa rồi mới báo",
 			"gọi set_classification với complexity và complexity_reason mới",
@@ -1324,6 +1344,7 @@ class TestConciseActFirst(FrappeTestCase):
 			"làm luôn trong lượt này, không mời duyệt",
 			"liệt kê từng bản ghi",
 			"hỏi đúng một câu",
+			"Tạo Task vẫn chờ người bấm Duyệt hướng xử lý",  # CHG-020
 		):
 			self.assertIn(phrase, order)
 		for trigger, is_order, expected in (

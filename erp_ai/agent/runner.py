@@ -1688,6 +1688,7 @@ def _reason(
 		ask_only=granted.ask_only_block,
 		reply_tools=granted.reply_block,
 		console_tools=granted.console_block,
+		task_approval=granted.task_approval_block,
 	)
 	fields = _ticket_field_values(ticket_name, field_map or {})
 	lessons = _lessons(settings, ticket.subject, ticket.description)

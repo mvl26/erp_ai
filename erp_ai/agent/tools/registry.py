@@ -102,6 +102,7 @@ class Grant:
 	ask_only_block: bool = False
 	reply_block: bool = False
 	console_block: bool = False
+	task_approval_block: bool = False
 
 	def schemas(self) -> list[dict]:
 		return [copy.deepcopy(spec.schema) for spec in self.specs]
@@ -239,6 +240,11 @@ def grant(inputs: GrantInputs) -> Grant:
 	unrestricted_block = UNRESTRICTED_GROUP in groups
 	# U1.md:181-187: the full-power block replaces the record block; act-now needs a power group. The reply block
 	# goes with a granted tool of the reply group (U6b.md:159).
+	# CHG-020: no create_task here, but the approval click would open it: the prompt lists the Tasks for approval.
+	task_row = next(condition for group, condition in GRANT_TABLE if group == TASK_GROUP)
+	task_approval_block = not inputs.approval_run and task_row(
+		replace(inputs, approval_run=True, has_instructor=True)
+	)
 	return Grant(
 		specs=specs,
 		change_block=CHANGE_GROUP in groups,
@@ -249,6 +255,7 @@ def grant(inputs: GrantInputs) -> Grant:
 		ask_only_block=inputs.below_threshold and not inputs.kb_draft_run,
 		reply_block=any(spec.group == REPLY_GROUP for spec in specs),
 		console_block=CONSOLE_GROUP in groups,
+		task_approval_block=task_approval_block,
 	)
 
 

@@ -1027,7 +1027,8 @@ class TestRunnerReasoning(RunnerTestBase):
 		self.assertEqual(call["max_tokens"], 16000)
 		self.assertGreater(call["deadline"], time.monotonic())
 		table = build_routing_table(DEFAULT_CATEGORY_MAPPING, json.loads(make_routing_rules()), {})
-		self.assertEqual(call["system"], build_reason_system(f"{PREFIX}digest", table))
+		# CHG-020: the Tasks-wait-for-approval block is part of the run's system text
+		self.assertEqual(call["system"], build_reason_system(f"{PREFIX}digest", table, task_approval=True))
 		names = [tool["name"] for tool in call["tools"]]
 		self.assertIn("set_resolution_hint", names)
 		self.assertNotIn("create_task", names)
@@ -3740,7 +3741,11 @@ class TestRunnerGrant(RunnerTestBase):
 			self._run("comment_mention")
 
 		(call,) = self.gateway.calls
-		self.assertEqual(call["system"], build_reason_system(f"{PREFIX}digest", table, site_admin_tools=True))
+		# CHG-020: a plain comment run carries the Tasks-wait-for-approval block
+		self.assertEqual(
+			call["system"],
+			build_reason_system(f"{PREFIX}digest", table, site_admin_tools=True, task_approval=True),
+		)
 		system = call["system"][0]["text"]
 		self.assertIn(SITE_ADMIN_TOOLS_BLOCK, system)
 		self.assertNotIn(ACT_NOW_BLOCK, system)
@@ -3754,7 +3759,10 @@ class TestRunnerGrant(RunnerTestBase):
 		(call,) = self.gateway.calls
 		self.assertEqual(
 			call["system"],
-			build_reason_system(f"{PREFIX}digest", table, site_admin_tools=True, act_now=True),
+			# CHG-020: plus the Tasks-wait-for-approval block
+			build_reason_system(
+				f"{PREFIX}digest", table, site_admin_tools=True, act_now=True, task_approval=True
+			),
 		)
 
 	def test_over_budget_run_offers_l1_tool_set(self):

@@ -7,7 +7,7 @@ Phạm vi mặc định: mức `L0` và `L1`. Mức `L2`/`L3` chọn được tr
 | Mức | Agent làm gì |
 |---|---|
 | `L0` (shadow) | Chỉ chạy bước phân loại, ghi dự đoán (đầu mục, nhóm, ưu tiên, hai điểm, người dự kiến) vào `ERP AI Log`, không đổi phiếu. Comment có từ khóa được ghi nhật ký "bỏ qua do L0", không gọi API |
-| `L1` | Ghi loại phiếu, nhóm, ưu tiên (tính từ hai điểm, xem mục "Định tuyến theo điểm"), độ tin cậy, hai điểm và lý do chấm, hướng giải quyết, comment; tạo Task chỉ sau khi người có quyền ra lệnh (role `ERP AI Instructor`) bấm "Duyệt hướng xử lý". Khi công tắc `auto_assign_enabled` ("Tự gán người") bật (tắt sẵn): gán người phụ trách cho đầu mục C/D, không tạo Task. Không đổi `status`, không ghi đè phân loại do người đã đặt, không giành phiếu đã có người được gán |
+| `L1` | Ghi loại phiếu, nhóm, ưu tiên (tính từ hai điểm, xem mục "Định tuyến theo điểm"), độ tin cậy, hai điểm và lý do chấm, hướng giải quyết, comment; tạo Task chỉ sau khi người có quyền ra lệnh (role `ERP AI Instructor`) bấm "Duyệt hướng xử lý". Khi công tắc `auto_assign_enabled` ("Tự gán người") bật (tắt sẵn): gán người phụ trách; định tuyến không tạo Task. Không đổi `status`, không ghi đè phân loại do người đã đặt, không giành phiếu đã có người được gán |
 
 Khi vượt ngân sách tháng, mức hiệu lực lui về `L1` (không bao giờ nâng `L0` lên `L1`).
 

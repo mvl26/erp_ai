@@ -1074,7 +1074,7 @@ class TestRunnerReasoning(RunnerTestBase):
 		self.assertIn("create_task", [tool["name"] for tool in self.gateway.calls[0]["tools"]])
 
 	def test_initial_message_carries_comments_by_full_name_and_classification(self):
-		# every power switch off, never read from the shared site: at L1 an instructor's message opens create_task only
+		# every power switch off, never read from the shared site: at L1 only the instructor's approval click opens create_task (CHG-020)
 		set_agent_settings(
 			record_tools_enabled=0, unrestricted_enabled=0, code_change_enabled=0, console_enabled=0
 		)
@@ -5609,7 +5609,8 @@ class TestDoneInGuidance(GuidanceTestBase):
 		)
 		return person, team
 
-	def test_l1_ticket_only_ticket_fields_and_task(self):
+	def test_l1_ticket_only_ticket_fields_and_no_task(self):
+		# CHG-020: renamed, routing creates no Task any more
 		# AC-66, AC-32 [changed]: at L1 the run writes on the ticket only; fields and the person are in "Đã làm"
 		person, team = self._route_c_to_a_person()
 		self.gateway.results = [classify_c(), make_model_result()]

@@ -36,7 +36,7 @@
    "reqd": 1
   },
   {
-   "description": "HD Agent nhận phiếu mang tag này và Task C/D của phiếu. Không được là tài khoản agent; người không còn là HD Agent đang hoạt động thì bot bỏ qua dòng này. Để trống: tag chưa có người nhận, phiếu đi tiếp theo routing_rules rồi Người nhận mặc định. Dòng bot tự thêm (tag mới) luôn để trống ô này.",
+   "description": "HD Agent nhận phiếu mang tag này. Không được là tài khoản agent; người không còn là HD Agent đang hoạt động thì bot bỏ qua dòng này. Để trống: tag chưa có người nhận, phiếu đi tiếp theo routing_rules rồi Người nhận mặc định. Dòng bot tự thêm (tag mới) luôn để trống ô này.",
    "fieldname": "assignee",
    "fieldtype": "Link",
    "in_list_view": 1,

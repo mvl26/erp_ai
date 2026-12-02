@@ -21,7 +21,9 @@ Trên site miyano, phiếu 43454 có 4 Task (1 Task phân tuyến 0 giờ, 3 Tas
 - Mục tiêu: bot không tạo Task nào trước khi người có quyền ra lệnh bấm "Duyệt hướng xử lý". Khi người đó bấm, bot
   tạo đúng các Task đã liệt kê trong hướng xử lý, mỗi Task có ước lượng giờ.
 - Không làm: gỡ việc khi "Không duyệt" (thay đổi sau); CHG-019; xóa hay sửa Task đã có; đổi ai có quyền duyệt; ghi
-  bản ghi khác qua `api_create_record` (DocType khác Task giữ nguyên).
+  bản ghi khác qua `api_create_record` (DocType khác Task giữ nguyên). Nút "Duyệt hướng xử lý" chỉ hiện dưới hướng xử lý
+  mới nhất, nên Task bot mới nêu trong trả lời `@ai` sau đó chưa có nút; CHG-019 lo phần này (quyết định khi rà soát
+  cuối 2026-12-02).
 - Thất bại dù chạy đúng code: bot không còn mời duyệt Task, nên không còn cách nào để bot tạo Task; hoặc Task vẫn ra
   bằng đường vòng (`api_create_record` với DocType Task).
 

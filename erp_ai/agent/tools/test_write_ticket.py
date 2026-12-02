@@ -286,6 +286,7 @@ class TestWriteTicketTools(FrappeTestCase):
 			run_id="run-t26",
 			category_mapping={},
 			agent_user=AGENT_USER,
+			approval_run=True,  # CHG-020: create_task only in the approval run
 		)
 
 	def _hint(self):
@@ -438,6 +439,12 @@ class TestWriteTicketTools(FrappeTestCase):
 		self._assert_refused(result)
 		self.assertEqual(frappe.db.count("Task"), before)
 
+	def test_create_task_refused_outside_the_approval_run(self):  # CHG-020
+		ctx = dataclasses.replace(self._ctx(), approval_run=False)
+		result = write_ticket.create_task({"subject": "S", "description": "D", "expected_hours": 1}, ctx)
+		self.assertEqual(result, {"ok": False, "reason": write_ticket.REASON_TASK_NOT_APPROVED})
+		self.assertEqual(frappe.db.count("Task", {"ai_ticket": ctx.ticket_name}), 0)
+
 	def test_create_task_without_task_doctype_returns_ok_false(self):
 		real = frappe.db.exists
 
@@ -554,6 +561,7 @@ class TestCreateTask(FrappeTestCase):
 			run_id="run-t16",
 			category_mapping={},
 			agent_user=AGENT_USER,
+			approval_run=True,  # CHG-020: create_task only in the approval run
 		)
 		frappe.set_user(T26_AGENT)
 		args = {"subject": "ERPAI-TEST-T16 việc", "description": "mô tả", "expected_hours": 1}
@@ -592,6 +600,7 @@ class TestCreateTaskEstimate(FrappeTestCase):
 			run_id=run_id,
 			category_mapping={},
 			agent_user=AGENT_USER,
+			approval_run=True,  # CHG-020: create_task only in the approval run
 		)
 
 	def _args(self, subject, **extra):

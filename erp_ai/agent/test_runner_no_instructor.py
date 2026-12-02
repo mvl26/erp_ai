@@ -39,7 +39,9 @@ class TestNoInstructorLine(GuidanceTestBase):
 		self.assertFalse(names & set(RECORD_TOOLS))
 		locked = self.build.call_args.kwargs.get("instructor_tools")
 		self.assertTrue(set(RECORD_TOOLS) <= set(locked or ()), locked)
-		self.assertIn("create_task", locked)
+		self.assertNotIn(
+			"create_task", locked
+		)  # CHG-020: a plain @ai message opens no Task tool, even an instructor's
 		self.assertFalse(set(locked) & names)
 		message = call["messages"][0]["content"]
 		self.assertEqual(message.count(prompts.no_instructor_text(locked)), 1)

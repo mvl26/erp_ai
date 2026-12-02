@@ -109,6 +109,7 @@ def _context(level="L1", instructor=None, change_enabled=False, unrestricted=Fal
 		agent_user="ai.agent@miyano.com.vn",
 		change_enabled=change_enabled,
 		unrestricted=unrestricted,
+		approval_run=True,  # CHG-020: Task tools only in the approval run
 	)
 
 
@@ -139,7 +140,9 @@ class TestRegistry(FrappeTestCase):
 		return [
 			s["name"]
 			for s in get_tool_schemas(
-				registry.GrantInputs(level, level, has_instructor, PermissionSwitches())
+				registry.GrantInputs(
+					level, level, has_instructor, PermissionSwitches(), approval_run=True
+				)  # CHG-020: Task tools only in the approval run
 			)
 		]
 
@@ -422,6 +425,7 @@ class TestRegistry(FrappeTestCase):
 					level,
 					has_instructor,
 					PermissionSwitches(record_tools=change_enabled, code_change=change_enabled),
+					approval_run=True,  # CHG-020: Task tools only in the approval run
 				)
 				key = (level, has_instructor, change_enabled)
 				schemas = get_tool_schemas(inputs)
@@ -520,7 +524,9 @@ class TestRealToolSet(FrappeTestCase):
 		return [
 			s["name"]
 			for s in get_tool_schemas(
-				registry.GrantInputs(level, level, has_instructor, PermissionSwitches())
+				registry.GrantInputs(
+					level, level, has_instructor, PermissionSwitches(), approval_run=True
+				)  # CHG-020: Task tools only in the approval run
 			)
 		]
 
@@ -559,7 +565,11 @@ class TestRealToolSet(FrappeTestCase):
 		for (level, has_instructor), names in expected.items():
 			schemas = get_tool_schemas(
 				registry.GrantInputs(
-					level, level, has_instructor, PermissionSwitches(record_tools=True, code_change=True)
+					level,
+					level,
+					has_instructor,
+					PermissionSwitches(record_tools=True, code_change=True),
+					approval_run=True,  # CHG-020: Task tools only in the approval run
 				)
 			)
 			self.assertEqual(
@@ -633,7 +643,9 @@ class TestRealToolSet(FrappeTestCase):
 			("L3", True): [*base, "create_task"],
 		}
 		for (level, has_instructor), names in expected.items():
-			inputs = registry.GrantInputs(level, level, has_instructor, PermissionSwitches())
+			inputs = registry.GrantInputs(
+				level, level, has_instructor, PermissionSwitches(), approval_run=True
+			)  # CHG-020: Task tools only in the approval run
 			schemas = get_tool_schemas(inputs)
 			self.assertEqual(_without_knowledge(s["name"] for s in schemas), names, (level, has_instructor))
 			self.assertFalse(registry.grant(inputs).change_block, (level, has_instructor))
@@ -778,6 +790,7 @@ class TestRealToolsRunWithoutCommit(FrappeTestCase):
 			unrestricted=True,
 			console=True,  # CHG-010
 			server_script_read=True,  # 2026-11-27
+			approval_run=True,  # CHG-020: Task tools only in the approval run
 		)
 		# FEAT-007 T155: the reply tool runs with its switch on, the KB-draft tool in its fixed row (read + kb_draft
 		# only); the knowledge read tools need seeded site settings and run in test_knowledge_read, so the real
@@ -906,6 +919,7 @@ class TestGrantTable(FrappeTestCase):
 				PermissionSwitches(
 					unrestricted=unrestricted, record_tools=change_enabled, code_change=change_enabled
 				),
+				approval_run=True,  # CHG-020: Task tools only in the approval run
 			)
 			switches = PermissionSwitches(
 				unrestricted=unrestricted,
@@ -916,7 +930,9 @@ class TestGrantTable(FrappeTestCase):
 			)
 			with self.subTest(key):
 				# FEAT-007 T155 (U6b.md:451): compared on names - KNOWLEDGE_TOOL_NAMES; AC-46..AC-50 add read tools.
-				granted = registry.grant(registry.GrantInputs(level, level, has_instructor, switches))
+				granted = registry.grant(
+					registry.GrantInputs(level, level, has_instructor, switches, approval_run=True)
+				)  # CHG-020: Task tools only in the approval run
 				self.assertEqual(_without_knowledge(s.name for s in granted.specs), names)
 				self.assertEqual(_without_knowledge(s["name"] for s in granted.schemas()), names)
 				self.assertEqual(granted.names() - KNOWLEDGE_TOOL_NAMES, frozenset(names))
@@ -935,6 +951,29 @@ class TestGrantTable(FrappeTestCase):
 				)
 				self.assertIs(granted.ask_only_block, False)
 				self.assertEqual(_without_knowledge(s["name"] for s in get_tool_schemas(legacy)), names)
+
+	def test_task_write_needs_the_approval_run(self):  # CHG-020
+		for level in ("L1", "L2", "L3"):
+			for approval_run in (False, True):
+				with self.subTest(level=level, approval_run=approval_run):
+					names = _granted_names(dataclasses.replace(_inputs(level), approval_run=approval_run))
+					self.assertIs("create_task" in names, approval_run)
+		no_instructor = dataclasses.replace(_inputs("L3", has_instructor=False), approval_run=True)
+		self.assertNotIn("create_task", _granted_names(no_instructor))
+
+	def test_grant_matrix_without_approval_drops_only_create_task(self):  # CHG-020
+		for key, names in GRANT_SNAPSHOT.items():
+			change_enabled, unrestricted, level, has_instructor = key
+			switches = PermissionSwitches(
+				unrestricted=unrestricted,
+				record_tools=change_enabled,
+				act_now=True,
+				code_change=change_enabled,
+				one_click_approval=True,
+			)
+			inputs = registry.GrantInputs(level, level, has_instructor, switches, approval_run=False)
+			with self.subTest(key):
+				self.assertEqual(_granted_names(inputs), [n for n in names if n != "create_task"])
 
 	def test_unknown_level_grants_like_l0(self):
 		for change_enabled in (False, True):
@@ -1035,7 +1074,10 @@ class TestGrantTable(FrappeTestCase):
 
 def _inputs(level="L3", has_instructor=True, main_path_level=None, **switches):
 	main_path = level if main_path_level is None else main_path_level
-	return registry.GrantInputs(level, main_path, has_instructor, PermissionSwitches(**switches))
+	# CHG-020: approval_run=True, the Task tools only open in the approval run
+	return registry.GrantInputs(
+		level, main_path, has_instructor, PermissionSwitches(**switches), approval_run=True
+	)
 
 
 def _granted_names(inputs):
@@ -1050,7 +1092,8 @@ class TestGrantInputs(FrappeTestCase):
 		self.addCleanup(frappe.db.rollback)
 
 	def test_grant_inputs_maps_context_fields(self):
-		base = _context("L3", "boss@x.com")
+		# CHG-020: the `_context` helper is an approval run; this test starts from the default (not one)
+		base = dataclasses.replace(_context("L3", "boss@x.com"), approval_run=False)
 		self.assertEqual(
 			base.grant_inputs(), registry.GrantInputs("L3", "L3", True, PermissionSwitches(), False, False)
 		)

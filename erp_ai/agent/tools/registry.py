@@ -151,14 +151,18 @@ def unrestricted_granted(inputs: GrantInputs) -> bool:
 	)
 
 
+# CHG-020: the group of the Task tool, open only in the run the "Duyệt hướng xử lý" click started.
+TASK_GROUP = "task_write"
+
 # ADR-011 QĐ 2, 6, ADR-023 QĐ 4, ADR-030 QĐ 3 and ADR-033 QĐ 3: the only grant table, one row per group, checked
 # above L0: (group, Callable[[GrantInputs], bool]). A KB-draft run is a fixed row: `read` and `kb_draft` only.
 GRANT_TABLE = (
 	("read", lambda inputs: True),
 	("ticket_write", lambda inputs: not inputs.below_threshold and not inputs.kb_draft_run),
 	(
-		"task_write",
-		lambda inputs: inputs.has_instructor
+		TASK_GROUP,
+		lambda inputs: inputs.approval_run
+		and inputs.has_instructor
 		and inputs.main_path_level in LEVELS[1:]
 		and not inputs.below_threshold
 		and not inputs.kb_draft_run,

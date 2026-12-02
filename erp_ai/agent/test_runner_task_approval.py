@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import frappe
 
-from erp_ai.agent import authority, messages, runner
+from erp_ai.agent import authority, messages, prompts, runner
 from erp_ai.agent.prompts import APPROVE_GUIDANCE_TEXT
 from erp_ai.agent.test_agent_runner import INSTRUCTOR, GuidanceTestBase
 from erp_ai.test_utils import make_model_result, set_agent_settings
@@ -15,12 +15,23 @@ class TestApprovalRun(GuidanceTestBase):
 		super().setUp()
 		set_agent_settings(permission_level="L3", level_cap_a="L3", record_tools_enabled=1)
 		self.latest_classification.return_value = ("A", 90)
+		built = patch.object(runner, "build_initial_message", wraps=prompts.build_initial_message)
+		self.build = built.start()
+		self.addCleanup(built.stop)
 
 	def _message(self, text, owner):
 		with patch.object(frappe, "enqueue"):
 			name = messages.add_message(self.ticket.name, text, trusted=True)
 		frappe.db.set_value("ERP AI Message", name, "owner", owner, update_modified=False)
 		return name
+
+	def _comment_run(self, message_name, instructor):
+		self.gateway.results = [make_model_result()]
+		self.gateway.calls.clear()
+		with patch.object(authority, "run_instructor", return_value=instructor):
+			runner.run_for_ticket(self.ticket.name, "comment_mention", message_name=message_name)
+		(call,) = [call for call in self.gateway.calls if call["task"] == "reason"]
+		return call
 
 	def test_only_a_comment_run_started_by_the_approval_text_is_an_approval_run(self):
 		approval = self._message(APPROVE_GUIDANCE_TEXT, INSTRUCTOR)
@@ -40,3 +51,14 @@ class TestApprovalRun(GuidanceTestBase):
 			self.gateway.results = [make_model_result()]
 			runner.run_for_ticket(self.ticket.name, "comment_mention", message_name=approval)
 		self.assertTrue(granted.call_args_list[0].args[0].approval_run)
+
+	def test_approval_message_opens_create_task_and_a_plain_one_does_not(self):
+		for text, expected in ((APPROVE_GUIDANCE_TEXT, True), ("Bot tạo Task giúp", False)):
+			with self.subTest(text=text):
+				call = self._comment_run(self._message(text, INSTRUCTOR), INSTRUCTOR)
+				self.assertIs("create_task" in {tool["name"] for tool in call["tools"]}, expected)
+
+	def test_approval_text_from_a_person_without_the_right_names_create_task(self):
+		call = self._comment_run(self._message(APPROVE_GUIDANCE_TEXT, "someone@example.com"), None)
+		self.assertNotIn("create_task", {tool["name"] for tool in call["tools"]})
+		self.assertIn("create_task", self.build.call_args.kwargs["instructor_tools"])

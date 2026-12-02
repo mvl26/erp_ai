@@ -1062,7 +1062,12 @@ class TestRunnerReasoning(RunnerTestBase):
 			self.assertNotIn(f": {uid}", text)
 
 	def test_create_task_offered_only_with_instructor(self):
-		with patch.object(authority, "run_instructor", return_value="Administrator"):
+		with (
+			patch.object(authority, "run_instructor", return_value="Administrator"),
+			patch.object(
+				runner, "_approval_run", return_value=True
+			),  # CHG-020: Task tools only in the approval run
+		):
 			self._run("comment_mention")
 
 		self.assertIn("create_task", [tool["name"] for tool in self.gateway.calls[0]["tools"]])
@@ -1080,6 +1085,9 @@ class TestRunnerReasoning(RunnerTestBase):
 			patch.object(authority, "fetch_ticket_comments", return_value=comments) as fetch,
 			patch.object(authority, "is_instruction", wraps=authority.is_instruction) as is_instruction,
 			patch.object(runner, "get_fullname", return_value=f"{PREFIX}Họ Tên") as get_fullname,
+			patch.object(
+				runner, "_approval_run", return_value=True
+			),  # CHG-020: Task tools only in the approval run
 		):
 			self._run("comment_mention")
 
@@ -3218,7 +3226,12 @@ class TestRunnerChangeGrant(RunnerTestBase):
 
 	def _call(self, instructor="Administrator"):
 		self.gateway.calls.clear()
-		with patch.object(authority, "run_instructor", return_value=instructor):
+		with (
+			patch.object(authority, "run_instructor", return_value=instructor),
+			patch.object(
+				runner, "_approval_run", return_value=True
+			),  # CHG-020: Task tools only in the approval run
+		):
 			self._run("comment_mention")
 		(call,) = self.gateway.calls
 		return [tool["name"] for tool in call["tools"]], call["system"]
@@ -3548,7 +3561,10 @@ class TestRunnerGrant(RunnerTestBase):
 
 		# The same settings with the instructor's own comment as the trigger offer every group.
 		self.gateway.calls.clear()
-		runner.run_for_ticket(self.ticket.name, "comment_mention", instructor_comment)
+		with patch.object(
+			runner, "_approval_run", return_value=True
+		):  # CHG-020: Task tools only in the approval run
+			runner.run_for_ticket(self.ticket.name, "comment_mention", instructor_comment)
 
 		(call,) = self.gateway.calls
 		self.assertLessEqual(INSTRUCTOR_GROUPS, self._offered_groups(call))
@@ -5020,7 +5036,12 @@ class TestOneGuidance(GuidanceTestBase):
 			),
 			make_model_result(),
 		]
-		with patch.object(authority, "run_instructor", return_value=INSTRUCTOR):
+		with (
+			patch.object(authority, "run_instructor", return_value=INSTRUCTOR),
+			patch.object(
+				runner, "_approval_run", return_value=True
+			),  # CHG-020: Task tools only in the approval run
+		):
 			self._run("comment_mention")
 
 		self.assertEqual(frappe.db.count("Task", {"ai_ticket": self.ticket.name}), 1)
@@ -6691,7 +6712,10 @@ class TestCategoryC(GuidanceTestBase):
 	def test_each_task_one_action_entry(self):
 		calls = task_calls()
 		self.gateway.results = [classify_c(), tool_turn(*calls), make_model_result()]
-		self._run()
+		with patch.object(
+			runner, "_approval_run", return_value=True
+		):  # CHG-020: Task tools only in the approval run
+			self._run()
 
 		tasks = self._tasks_by_subject()
 		self.assertEqual(len(tasks), 3)
@@ -6718,7 +6742,10 @@ class TestCategoryC(GuidanceTestBase):
 	def test_tasks_in_guidance_run_listed_in_done(self):
 		before = self._comment_names()
 		self.gateway.results = [classify_c(), tool_turn(*task_calls()), make_model_result()]
-		self._run()
+		with patch.object(
+			runner, "_approval_run", return_value=True
+		):  # CHG-020: Task tools only in the approval run
+			self._run()
 
 		tasks = self._tasks_by_subject()
 		# the run's one new comment is the guidance comment: no comment per Task

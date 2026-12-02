@@ -29,10 +29,10 @@ PLAIN_AGENT = "result.plain@example.com"
 CREATOR = "result.creator@example.com"
 
 
-def _say(ticket, text, user):
+def _say(ticket, text, user, reply_kind=None):
 	frappe.set_user(user)
 	try:
-		return messages.add_message(ticket, text, trusted=True)
+		return messages.add_message(ticket, text, trusted=True, reply_kind=reply_kind)
 	finally:
 		frappe.set_user("Administrator")
 
@@ -59,7 +59,7 @@ class ResultCase(FrappeTestCase):
 		self.addCleanup(enqueue.stop)
 
 	def _flags(self):
-		return [m["result_confirmable"] for m in messages.thread(self.ticket)]
+		return [m["actions"] for m in messages.thread(self.ticket)]  # CHG-019: the newest message's buttons
 
 	def _decide(self, action, user=INSTRUCTOR):
 		frappe.set_user(user)
@@ -76,49 +76,48 @@ class TestResultButtonsShown(ResultCase):
 	def test_shown_under_a_guidance_with_done_work_and_nothing_pending(self):
 		post_bot_guidance(self.ticket)
 
-		self.assertEqual(self._flags(), [True])
+		self.assertEqual(self._flags(), ["confirm"])  # CHG-019
 
-	def test_not_shown_when_a_step_is_pending_or_offered_or_nothing_was_done(self):
-		for kwargs in ({"pending": ["Đề xuất CP-1"]}, {"offer": True}, {"done": ()}):
-			with self.subTest(kwargs=kwargs):
-				frappe.db.delete(MESSAGE_DOCTYPE, {"ticket": self.ticket})
-				post_bot_guidance(self.ticket, **({"done": ["Đã sửa A"]} | kwargs))
-				self.assertNotIn(True, self._flags())
+	def test_not_shown_when_nothing_was_done(self):
+		# CHG-019: a "Chờ duyệt" list no longer hides the buttons (the proposals' own status does, test_messages)
+		post_bot_guidance(self.ticket, done=())
+		self.assertEqual(self._flags(), [""])
 
 	def test_not_shown_once_the_ticket_is_resolved_or_closed(self):
 		post_bot_guidance(self.ticket)
 		for status in (lifecycle.STATUS_RESOLVED, lifecycle.STATUS_CLOSED):
 			with self.subTest(status=status):
 				frappe.db.set_value("HD Ticket", self.ticket, "status", status, update_modified=False)
-				self.assertEqual(self._flags(), [False])
+				self.assertEqual(self._flags(), [""])  # CHG-019
 
 	def test_not_shown_where_the_bot_must_not_change_the_status(self):
 		post_bot_guidance(self.ticket)
 		frappe.db.set_value("HD Ticket", self.ticket, "ai_score_reason", "Chỉ đạo BGĐ", update_modified=False)
 
-		self.assertEqual(self._flags(), [False])
+		self.assertEqual(self._flags(), [""])  # CHG-019
 
 	def test_shown_when_the_origin_field_is_not_configured_but_not_on_a_category_e_ticket(self):
 		post_bot_guidance(self.ticket)
 		set_agent_settings(field_origin="", origin_board_value="")
 		frappe.db.value_cache.pop(SETTING_DOCTYPE, None)
-		self.assertEqual(self._flags(), [True])
+		self.assertEqual(self._flags(), ["confirm"])  # CHG-019
 
 		with patch("erp_ai.agent.policy.latest_classification", return_value=("E", 0)):
-			self.assertEqual(self._flags(), [False])
+			self.assertEqual(self._flags(), [""])  # CHG-019
 
 	def test_hidden_while_the_bot_is_to_answer_and_after_a_reject_until_the_person_answers(self):
+		# CHG-019: the buttons sit under the newest message only, and only under a reply of the bot
 		post_bot_guidance(self.ticket)
 		_say(self.ticket, "Thêm việc B", INSTRUCTOR)
-		self.assertEqual(self._flags(), [False, False])
-		_say(self.ticket, "Đã làm B", AGENT_USER)
-		self.assertEqual(self._flags(), [True, False, False])
+		self.assertEqual(self._flags(), ["", ""])
+		_say(self.ticket, "Đã làm B", AGENT_USER, "de_xuat")
+		self.assertEqual(self._flags(), ["", "", "confirm"])
 		_say(self.ticket, prompts.RESULT_REJECTED_TEXT, INSTRUCTOR)
-		_say(self.ticket, "Kết quả chưa đạt ở điểm nào?", AGENT_USER)
-		self.assertNotIn(True, self._flags())
+		_say(self.ticket, "Kết quả chưa đạt ở điểm nào?", AGENT_USER, "de_xuat")
+		self.assertNotIn("confirm", self._flags())
 		_say(self.ticket, "Thiếu mục C", INSTRUCTOR)
-		_say(self.ticket, "Đã làm C", AGENT_USER)
-		self.assertTrue(self._flags()[0])
+		_say(self.ticket, "Đã làm C", AGENT_USER, "de_xuat")
+		self.assertEqual(self._flags()[-1], "confirm")
 
 
 class TestApproveResult(ResultCase):
@@ -139,7 +138,7 @@ class TestApproveResult(ResultCase):
 		)[0]
 		self.assertEqual(row.instructor, INSTRUCTOR)
 		self.assertIn(lifecycle.TOOL_RESOLVE_ON_RESULT_APPROVED, row.actions)
-		self.assertNotIn(True, self._flags())
+		self.assertNotIn("confirm", self._flags())  # CHG-019
 
 	def test_the_creator_may_approve_without_the_instructor_role(self):
 		post_bot_guidance(self.ticket)
@@ -217,7 +216,7 @@ class TestResultLinks(ResultCase):
 
 		(guidance,) = messages.thread(self.ticket)
 
-		self.assertTrue(guidance["result_confirmable"])
+		self.assertEqual(guidance["actions"], "confirm")  # CHG-019
 		self.assertEqual(
 			guidance["result_links"],
 			[{"label": f"Role {ROLE_INSTRUCTOR}", "url": "/app/role/ERP%20AI%20Instructor"}],

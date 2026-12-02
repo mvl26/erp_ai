@@ -7,13 +7,22 @@ from frappe.utils import format_datetime, get_fullname
 
 from erp_ai.agent import lifecycle
 from erp_ai.agent.prompts import (
-	APPROVE_GUIDANCE_OFFER,
 	APPROVE_GUIDANCE_TEXT,
 	MAX_COMMENTS,
 	RESULT_REJECTED_TEXT,
 )
 from erp_ai.agent.run_status import announce_message
-from erp_ai.constants import AGENT_USER, LOG_DOCTYPE, MESSAGE_DOCTYPE
+from erp_ai.constants import (
+	AGENT_USER,
+	CHANGE_STATUS_APPLIED,
+	CHANGE_STATUS_APPLYING,
+	CHANGE_STATUS_APPROVED,
+	CHANGE_STATUS_PENDING,
+	CHANGE_STATUS_UNDOING,
+	LOG_DOCTYPE,
+	MESSAGE_DOCTYPE,
+	PROPOSAL_DOCTYPE,
+)
 
 THREAD_LIMIT = 200
 # ADR-050: the kind of the bot's guidance message in the panel's thread (the script holds the same value); any other
@@ -157,34 +166,6 @@ def _shown(row) -> tuple[str, str]:
 	return "", row.content
 
 
-def _has_done_and_nothing_pending(text: str) -> bool:
-	"""The guidance holds a real 'Đã làm' list, no 'Chờ duyệt' list and no approve offer (CHG-017)."""
-	# Imported on call: write_ticket imports add_message from this module.
-	from erp_ai.agent.tools.write_ticket import guidance_work_done
-
-	return guidance_work_done(text) and APPROVE_GUIDANCE_OFFER not in text
-
-
-def result_confirmable(ticket: str, shaped: list[dict]) -> int:
-	"""CHG-017: the index in `shaped` of the guidance that gets the Duyệt / Không duyệt buttons, or -1.
-
-	The newest guidance whose work is done, while the ticket may still be resolved by a person and the bot has the
-	last word: not while the bot is yet to answer, nor after a Không duyệt that no person has answered.
-	"""
-	guidance = [i for i, m in enumerate(shaped) if m["kind"] == KIND_GUIDANCE]
-	if not guidance or not _has_done_and_nothing_pending(shaped[guidance[-1]]["text"]):
-		return -1
-	tail = shaped[guidance[-1] + 1 :]
-	if tail and not tail[-1]["is_bot"]:
-		return -1
-	rejected = [
-		i for i, m in enumerate(tail) if not m["is_bot"] and m["text"].strip() == RESULT_REJECTED_TEXT
-	]
-	if rejected and all(m["is_bot"] for m in tail[rejected[-1] + 1 :]):
-		return -1
-	return -1 if lifecycle.result_refusal(ticket) else guidance[-1]
-
-
 # CHG-017: the tools whose successful call leaves a record the person can open (runner.WRITE_TOOL_TARGETS).
 LINKED_WRITE_TOOLS = (
 	"api_create_record",
@@ -198,9 +179,9 @@ RESULT_LINKS_MAX = 10
 LINK_SKIP_DOCTYPES = ("HD Ticket", MESSAGE_DOCTYPE, "Comment", "Communication")
 
 
-def result_links(ticket: str) -> list[dict]:
-	"""CHG-017: the records the bot created or changed on this ticket, oldest first, each `{label, url}` of the
-	desk form; only those the caller may read and that still exist, at most RESULT_LINKS_MAX."""
+def _written_records(ticket: str) -> list[tuple[str, str]]:
+	"""(doctype, name) of every record a successful LINKED_WRITE_TOOLS call wrote for this ticket, oldest first, once
+	each, from the ticket's ERP AI Log rows."""
 	rows = frappe.get_all(
 		LOG_DOCTYPE,
 		filters={"ticket": ticket, "actions": ("like", '%"ok": true%')},
@@ -214,11 +195,19 @@ def result_links(ticket: str) -> list[dict]:
 		except ValueError:
 			continue
 		for entry in entries if isinstance(entries, list) else []:
+			if not isinstance(entry, dict):
+				continue
 			doctype, name = entry.get("doctype"), entry.get("name")
 			if entry.get("tool") in LINKED_WRITE_TOOLS and entry.get("ok") and doctype and name:
 				found[(doctype, str(name))] = None
+	return list(found)
+
+
+def result_links(ticket: str) -> list[dict]:
+	"""CHG-017: the records the bot created or changed on this ticket, oldest first, each `{label, url}` of the
+	desk form; only those the caller may read and that still exist, at most RESULT_LINKS_MAX."""
 	links = []
-	for doctype, name in found:
+	for doctype, name in _written_records(ticket):
 		if (
 			doctype in LINK_SKIP_DOCTYPES
 			or not frappe.db.exists(doctype, name)
@@ -230,8 +219,107 @@ def result_links(ticket: str) -> list[dict]:
 	return links[:RESULT_LINKS_MAX]
 
 
+# CHG-019: the buttons of the newest message (`last_message_actions`).
+ACTION_ORDER = "order"
+ACTION_CONFIRM = "confirm"
+ACTION_BLOCKED = "blocked"
+BLOCKED_TEXT = "Chưa đóng phiếu được: còn {tasks} Task đang mở, {proposals} đề xuất chưa xong."
+# A Task in another status is still open work of the ticket.
+# The values of lifecycle.TASK_COMPLETED and TASK_CANCELLED: lifecycle is not loaded yet when this module is.
+TASK_CLOSED_STATUSES = ("Completed", "Cancelled", "Template")
+# A proposal in one of these is still waiting for a person or still being applied or undone.
+PROPOSAL_OPEN_STATUSES = (
+	CHANGE_STATUS_PENDING,
+	CHANGE_STATUS_APPROVED,
+	CHANGE_STATUS_APPLYING,
+	CHANGE_STATUS_UNDOING,
+)
+# The bot's replies that may carry its result: the guidance and a de_xuat message; not a question nor a notice.
+_RESULT_REPLY_KINDS = (KIND_GUIDANCE, "de_xuat")
+
+
+def _is_result_reply(message: dict) -> bool:
+	# A guidance written before CHG-019 has no reply_kind; its marker still makes it the guidance.
+	return message["reply_kind"] in _RESULT_REPLY_KINDS or message["kind"] == KIND_GUIDANCE
+
+
+def _proposal_count(ticket: str, operator: str, status) -> int:
+	"""How many of the ticket's proposals have a status matching (`operator`, `status`); a read only (ADR-012: the
+	state fields are written under agent/changes/ alone)."""
+	return frappe.db.count(PROPOSAL_DOCTYPE, [["ticket", "=", ticket], ["change_status", operator, status]])
+
+
+def _has_result(ticket: str, shaped: list[dict]) -> bool:
+	"""The bot has a result on the ticket: a guidance with a "Đã làm" line, a record a write tool wrote, or one of the
+	ticket's proposals applied."""
+	# Imported on call: write_ticket imports add_message from this module.
+	from erp_ai.agent.tools.write_ticket import guidance_has_done
+
+	return (
+		any(m["kind"] == KIND_GUIDANCE and guidance_has_done(m["text"]) for m in shaped)
+		or bool(_written_records(ticket))
+		or bool(_proposal_count(ticket, "=", CHANGE_STATUS_APPLIED))
+	)
+
+
+def _rejected_unanswered(shaped: list[dict]) -> bool:
+	"""The newest person's message is the "Chưa đạt" text: the bot is to find out what fell short (CHG-017)."""
+	people = [m for m in shaped if not m["is_bot"]]
+	return bool(people) and people[-1]["text"].strip() == RESULT_REJECTED_TEXT
+
+
+def _blockers(ticket: str) -> dict | None:
+	"""The ticket's open work that keeps it from being closed: `{text, tasks}` with the counts and a link to each open
+	Task the caller may read (a proposal is only counted: its card is in the thread); nothing open → None."""
+	tasks = frappe.get_all(
+		"Task",
+		filters={"ai_ticket": ticket, "status": ("not in", TASK_CLOSED_STATUSES)},
+		pluck="name",
+		order_by="creation asc",
+		ignore_permissions=True,
+	)
+	proposals = _proposal_count(ticket, "in", PROPOSAL_OPEN_STATUSES)
+	if not tasks and not proposals:
+		return None
+	return {
+		"text": BLOCKED_TEXT.format(tasks=len(tasks), proposals=proposals),
+		"tasks": [
+			{"label": f"Task {name}", "url": f"/app/task/{quote(name)}"}
+			for name in tasks
+			if frappe.has_permission("Task", "read", doc=name)
+		],
+	}
+
+
+def last_message_actions(ticket: str, shaped: list[dict]) -> dict:
+	"""CHG-019: the buttons of the newest message of `shaped` (the thread, oldest first): `{actions, blockers,
+	result_links}`, `actions` one of "order" (its steps wait for "Cho bot làm"), "confirm" (the result may be
+	confirmed), "blocked" (the result waits for open Tasks or proposals, `blockers` says which) or "" (no button).
+
+	Only a message of the bot gets one. "order" when it has steps; else a reply of the bot (guidance or de_xuat)
+	gets "confirm" or "blocked" when the ticket has a result, no "Chưa đạt" is left unanswered and a person may still
+	resolve it (`lifecycle.result_refusal`)."""
+	none = {"actions": "", "blockers": None, "result_links": []}
+	if not shaped or not shaped[-1]["is_bot"]:
+		return none
+	last = shaped[-1]
+	if last["approval_steps"]:
+		return {**none, "actions": ACTION_ORDER}
+	if (
+		not _is_result_reply(last)
+		or _rejected_unanswered(shaped)
+		or lifecycle.result_refusal(ticket)
+		or not _has_result(ticket, shaped)
+	):
+		return none
+	if blockers := _blockers(ticket):
+		return {**none, "actions": ACTION_BLOCKED, "blockers": blockers}
+	return {**none, "actions": ACTION_CONFIRM, "result_links": result_links(ticket)}
+
+
 def thread(ticket: str) -> list[dict]:
-	"""The newest THREAD_LIMIT messages, oldest first, shaped for the panel."""
+	"""The newest THREAD_LIMIT messages, oldest first, shaped for the panel; CHG-019: each with its stored steps and
+	reply kind, and only the newest with the buttons `last_message_actions` gives it."""
 	shaped = []
 	for row in reversed(_rows(ticket, THREAD_LIMIT)):
 		kind, text = _shown(row)
@@ -244,13 +332,13 @@ def thread(ticket: str) -> list[dict]:
 				"created": str(row.creation),
 				"text": text,
 				"kind": kind,
-				# CHG-010: only a plan with steps left for the bot can be approved.
-				"approvable": kind == KIND_GUIDANCE and APPROVE_GUIDANCE_OFFER in text,
-				"result_confirmable": False,
+				"approval_steps": stored_steps(row.approval_steps),
+				"reply_kind": row.reply_kind or "",
+				"actions": "",
+				"blockers": None,
 				"result_links": [],
 			}
 		)
-	if (index := result_confirmable(ticket, shaped)) >= 0:
-		shaped[index]["result_confirmable"] = True
-		shaped[index]["result_links"] = result_links(ticket)
+	if shaped:
+		shaped[-1].update(last_message_actions(ticket, shaped))
 	return shaped

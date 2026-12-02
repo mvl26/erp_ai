@@ -2858,18 +2858,27 @@ class TestBotSpeaksInConversation(ConversationCase):
 		# a person's text is shown as typed, whatever it starts with
 		self.assertEqual((forged["kind"], forged["text"]), ("", marked))
 		self.assertEqual((person["kind"], person["text"]), ("", "tin <b>của người</b> &amp;"))
-		self.assertEqual([m["approvable"] for m in (guidance, forged, person)], [False, False, False])
+		# CHG-019: the newest message is a person's, so none has a button
+		self.assertEqual([m["actions"] for m in (guidance, forged, person)], ["", "", ""])
 
-	def test_only_a_guidance_with_the_approve_offer_is_approvable(self):
-		"""CHG-010: the approve button is for steps left for the bot; a plan of manual work only gets none."""
-		run_id = self._guidance_run(
-			f"**Nhận định:** A\n**Hướng xử lý:** bot sửa B. {prompts.APPROVE_GUIDANCE_OFFER} bước sửa B."
-		)
+	def test_only_a_guidance_with_held_steps_gets_the_order_button(self):
+		"""CHG-010, CHG-019: the button is for steps left for the bot, declared with the analysis, not a sentence in
+		it; a plan of manual work only gets none."""
+		run_id = self._guidance_run("**Nhận định:** A\n**Hướng xử lý:** bot sửa B.")
+		write_ticket.hold_analysis(run_id, "**Nhận định:** A\n**Hướng xử lý:** bot sửa B.", ["Sửa B"])
 		write_ticket.post_guidance(self.ticket, run_id)
 
 		(guidance,) = messages.thread(self.ticket)
 
-		self.assertEqual((guidance["kind"], guidance["approvable"]), (messages.KIND_GUIDANCE, True))
+		self.assertEqual(
+			(guidance["kind"], guidance["approval_steps"], guidance["actions"]),
+			(messages.KIND_GUIDANCE, ["Sửa B"], "order"),
+		)
+		frappe.db.delete(MESSAGE_DOCTYPE, {"ticket": self.ticket})
+		write_ticket.post_guidance(
+			self.ticket, self._guidance_run("**Nhận định:** A\n**Hướng xử lý:** người làm B.")
+		)
+		self.assertEqual(messages.thread(self.ticket)[0]["actions"], "")
 
 
 class TestApprovalSteps(TicketCommentCase):

@@ -6,11 +6,24 @@ from frappe.realtime import get_doc_room
 from frappe.tests.utils import FrappeTestCase
 from helpdesk.test_utils import make_ticket
 
-from erp_ai.agent import messages
+from erp_ai.agent import lifecycle, messages, prompts, run_log
 from erp_ai.agent.messages import add_message, history, is_plan_approval, thread, typed_by_people
 from erp_ai.agent.prompts import APPROVE_GUIDANCE_TEXT
-from erp_ai.constants import AGENT_USER, MESSAGE_DOCTYPE
-from erp_ai.test_utils import pin_agent_roles
+from erp_ai.agent.tools import write_ticket
+from erp_ai.agent.tools.write_ticket import GUIDANCE_MARKER
+from erp_ai.constants import (
+	AGENT_USER,
+	CHANGE_STATUS_APPLIED,
+	CHANGE_STATUS_APPLYING,
+	CHANGE_STATUS_APPROVED,
+	CHANGE_STATUS_PENDING,
+	CHANGE_STATUS_UNDOING,
+	MESSAGE_DOCTYPE,
+	PROPOSAL_DOCTYPE,
+	ROLE_INSTRUCTOR,
+)
+from erp_ai.test_utils import pin_agent_roles, post_bot_guidance
+from erp_ai.tests.test_result_confirm import INSTRUCTOR, ResultCase
 
 NO_ROLE_USER = "messages.norole@example.com"
 HUMAN_USER = "messages.human@example.com"
@@ -177,8 +190,11 @@ class TestMessages(FrappeTestCase):
 				"created",
 				"text",
 				"kind",
-				"approvable",
-				"result_confirmable",
+				# CHG-019: approvable and result_confirmable gave way to the actions of the newest message
+				"approval_steps",
+				"reply_kind",
+				"actions",
+				"blockers",
 				"result_links",
 			},
 		)
@@ -215,3 +231,168 @@ class TestMessages(FrappeTestCase):
 	def test_add_message_never_commits(self):
 		with patch.object(frappe.db, "commit", side_effect=AssertionError("commit")):
 			add_message(self.ticket, "xin chào", trusted=True)
+
+
+def _proposal(ticket: str, status: str) -> str:
+	name = f"ERPAI-TEST-CP-{frappe.generate_hash(length=8)}"
+	frappe.get_doc(
+		{"doctype": PROPOSAL_DOCTYPE, "name": name, "ticket": ticket, "change_status": status}
+	).db_insert()
+	return name
+
+
+def _open_task(ticket: str, status: str = "Open") -> str:
+	task = frappe.get_doc(
+		{
+			"doctype": "Task",
+			"subject": "ERPAI-TEST open",
+			"description": "x",
+			"ai_ticket": ticket,
+			"status": status,
+		}
+	)
+	task.insert(ignore_permissions=True)
+	return task.name
+
+
+class TestLastMessageActions(ResultCase):
+	"""CHG-019: only the newest message of the thread carries buttons, and only when it is the bot's."""
+
+	def _bot(self, text, reply_kind="de_xuat", steps=None):
+		frappe.set_user(AGENT_USER)
+		try:
+			return add_message(self.ticket, text, trusted=True, approval_steps=steps, reply_kind=reply_kind)
+		finally:
+			frappe.set_user("Administrator")
+
+	def _person(self, text, user=INSTRUCTOR):
+		frappe.set_user(user)
+		try:
+			return add_message(self.ticket, text, trusted=True)
+		finally:
+			frappe.set_user("Administrator")
+
+	def _actions(self):
+		return [m["actions"] for m in thread(self.ticket)]
+
+	def _last(self):
+		return thread(self.ticket)[-1]
+
+	def test_order_only_on_the_last_message(self):
+		self._bot("Kế hoạch", steps=["Bước A"])
+		self.assertEqual(self._actions(), ["order"])
+		frappe.set_user(AGENT_USER)
+		write_ticket._say(self.ticket, "Hết lượt chạy hôm nay.")
+		frappe.set_user("Administrator")
+		rows = thread(self.ticket)
+		self.assertEqual([m["actions"] for m in rows], ["", ""])
+		self.assertEqual(rows[0]["approval_steps"], ["Bước A"])
+		self.assertEqual(rows[1]["approval_steps"], [])
+
+	def test_a_person_message_last_gets_no_button(self):
+		self._bot("Kế hoạch", steps=["Bước A"])
+		self._person("Thêm bước B")
+		self.assertEqual(self._actions(), ["", ""])
+
+	def test_question_and_notice_get_no_button(self):
+		post_bot_guidance(self.ticket)
+		self.assertEqual(self._actions(), ["confirm"])
+		self._bot("Bước này cần số hóa đơn nào?", reply_kind="hoi")
+		self.assertEqual(self._last()["actions"], "")
+		self._bot("Thông báo của hệ thống", reply_kind=None)
+		self.assertEqual(self._last()["actions"], "")
+		self._bot("Đã làm xong phần còn lại. Độ tin cậy: 90%")
+		self.assertEqual(self._last()["actions"], "confirm")
+
+	def test_confirm_needs_a_result(self):
+		post_bot_guidance(self.ticket, done=())
+		self.assertEqual(self._actions(), [""])
+		frappe.db.delete(MESSAGE_DOCTYPE, {"ticket": self.ticket})
+		post_bot_guidance(self.ticket)
+		self.assertEqual(self._actions(), ["confirm"])
+
+	def test_an_applied_proposal_or_a_logged_write_is_a_result(self):
+		post_bot_guidance(self.ticket, done=())
+		_proposal(self.ticket, CHANGE_STATUS_APPLIED)
+		self.assertEqual(self._actions(), ["confirm"])
+		frappe.db.delete(PROPOSAL_DOCTYPE, {"ticket": self.ticket})
+		self.assertEqual(self._actions(), [""])
+		run_log.write_bot_action(
+			trigger=run_log.TRIGGER_SCHEDULED_JOB,
+			ticket=self.ticket,
+			actions=[run_log.action_entry("api_update_record", "Role", ROLE_INSTRUCTOR, True)],
+		)
+		self.assertEqual(self._actions(), ["confirm"])
+
+	def test_a_pending_section_no_longer_hides_the_button(self):
+		# CHG-019: the proposal's own status is read instead of the guidance's "Chờ duyệt" list
+		post_bot_guidance(self.ticket, pending=["Đề xuất CP-1"])
+		self.assertEqual(self._actions(), ["confirm"])
+
+	def test_open_task_blocks_closing(self):
+		post_bot_guidance(self.ticket)
+		task = _open_task(self.ticket)
+		last = self._last()
+		self.assertEqual(last["actions"], "blocked")
+		self.assertEqual(
+			last["blockers"]["text"], "Chưa đóng phiếu được: còn 1 Task đang mở, 0 đề xuất chưa xong."
+		)
+		self.assertEqual(last["blockers"]["tasks"], [{"label": f"Task {task}", "url": f"/app/task/{task}"}])
+		self.assertEqual(last["result_links"], [])
+		frappe.db.set_value("Task", task, "status", "Completed")
+		last = self._last()
+		self.assertEqual((last["actions"], last["blockers"]), ("confirm", None))
+		frappe.db.set_value("Task", task, "status", "Cancelled")
+		self.assertEqual(self._last()["actions"], "confirm")
+
+	def test_pending_proposal_blocks_closing(self):
+		post_bot_guidance(self.ticket)
+		for status in (
+			CHANGE_STATUS_PENDING,
+			CHANGE_STATUS_APPROVED,
+			CHANGE_STATUS_APPLYING,
+			CHANGE_STATUS_UNDOING,
+		):
+			with self.subTest(status=status):
+				frappe.db.delete(PROPOSAL_DOCTYPE, {"ticket": self.ticket})
+				_proposal(self.ticket, status)
+				last = self._last()
+				self.assertEqual(last["actions"], "blocked")
+				self.assertEqual(
+					last["blockers"],
+					{"text": "Chưa đóng phiếu được: còn 0 Task đang mở, 1 đề xuất chưa xong.", "tasks": []},
+				)
+
+	def test_a_task_the_viewer_may_not_read_is_counted_not_linked(self):
+		post_bot_guidance(self.ticket)
+		_open_task(self.ticket)
+		with patch("frappe.has_permission", side_effect=lambda doctype, *a, **k: doctype != "Task"):
+			last = self._last()
+		self.assertEqual(last["actions"], "blocked")
+		self.assertIn("còn 1 Task đang mở", last["blockers"]["text"])
+		self.assertEqual(last["blockers"]["tasks"], [])
+
+	def test_no_confirm_right_after_an_unanswered_rejection(self):
+		post_bot_guidance(self.ticket)
+		self._person(prompts.RESULT_REJECTED_TEXT)
+		self._bot("Kết quả chưa đạt ở điểm nào? Độ tin cậy: 90%")
+		self.assertEqual(self._last()["actions"], "")
+		self._person("Thiếu mục C")
+		self._bot("Đã làm C. Độ tin cậy: 90%")
+		self.assertEqual(self._last()["actions"], "confirm")
+
+	def test_no_confirm_once_resolved(self):
+		post_bot_guidance(self.ticket)
+		frappe.db.set_value(
+			"HD Ticket", self.ticket, "status", lifecycle.STATUS_RESOLVED, update_modified=False
+		)
+		self.assertEqual(self._actions(), [""])
+
+	def test_old_offer_sentence_gives_no_button(self):
+		old = 'Bấm "Duyệt hướng xử lý" trong ngăn "Trao đổi với bot" thì bot làm ngay'
+		self._bot(
+			f"{GUIDANCE_MARKER}\n**Nhận định:** A\n**Hướng xử lý:** {old}: bước sửa A.", reply_kind=None
+		)
+		rows = thread(self.ticket)
+		self.assertEqual([m["actions"] for m in rows], [""])
+		self.assertNotIn("approvable", rows[0])

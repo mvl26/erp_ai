@@ -115,8 +115,11 @@ THREAD_KEYS = {
 	"created",
 	"text",
 	"kind",
-	"approvable",
-	"result_confirmable",
+	# CHG-019: approvable and result_confirmable gave way to the actions of the newest message
+	"approval_steps",
+	"reply_kind",
+	"actions",
+	"blockers",
 	"result_links",
 }
 

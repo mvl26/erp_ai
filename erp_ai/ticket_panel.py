@@ -210,7 +210,7 @@ def decide_result(ticket: str, action: str) -> dict:
 			_("Chỉ người tạo phiếu hoặc người có vai trò ERP AI Instructor được duyệt kết quả."),
 			frappe.PermissionError,
 		)
-	if not any(message["result_confirmable"] for message in messages.thread(ticket)):
+	if messages.last_message_actions(ticket, messages.thread(ticket))["actions"] != messages.ACTION_CONFIRM:
 		frappe.throw(_("Bot chưa có kết quả nào để duyệt trên phiếu này."), frappe.ValidationError)
 	if action == "reject":
 		name = messages.add_result_line(ticket, RESULT_REJECTED_TEXT)

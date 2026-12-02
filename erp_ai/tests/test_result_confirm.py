@@ -230,3 +230,127 @@ class TestResultLinks(ResultCase):
 			(guidance,) = messages.thread(self.ticket)
 
 		self.assertEqual(guidance["result_links"], [])
+
+
+class TestApproveSteps(ResultCase):
+	"""CHG-019: "Cho bot làm" sends the steps stored on the bot's newest message, as the person who clicked."""
+
+	STEPS = ("Tạo đề xuất lệnh bench cho 00044", "Báo kết quả trên phiếu")
+
+	def _bot(self, text="Kế hoạch. Độ tin cậy: 90%", steps=None, reply_kind="de_xuat"):
+		frappe.set_user(AGENT_USER)
+		try:
+			return messages.add_message(
+				self.ticket, text, trusted=True, approval_steps=steps, reply_kind=reply_kind
+			)
+		finally:
+			frappe.set_user("Administrator")
+
+	def _order(self, message, user=INSTRUCTOR):
+		frappe.set_user(user)
+		try:
+			return ticket_panel.approve_steps(self.ticket, message)
+		finally:
+			frappe.set_user("Administrator")
+
+	def _count(self):
+		return frappe.db.count(MESSAGE_DOCTYPE, {"ticket": self.ticket})
+
+	def test_approve_steps_sends_the_stored_steps_as_the_clicker(self):
+		message = self._bot(steps=list(self.STEPS))
+
+		result = self._order(message)
+
+		row = frappe.db.get_value(MESSAGE_DOCTYPE, result["message"], ["owner", "content"], as_dict=True)
+		self.assertEqual(row.owner, INSTRUCTOR)
+		self.assertEqual(
+			row.content,
+			"Cho bot làm các bước sau, đúng phạm vi đã nêu:\n"
+			"- Tạo đề xuất lệnh bench cho 00044\n- Báo kết quả trên phiếu",
+		)
+		self.assertEqual(prompts.APPROVE_STEPS_TEXT, "Cho bot làm các bước sau, đúng phạm vi đã nêu:")
+		self.enqueue.assert_called_once()
+		self.assertEqual(self.enqueue.call_args.args[:2], (self.ticket, TRIGGER_COMMENT_MENTION))
+
+	def test_approve_steps_needs_the_right_to_order(self):
+		message = self._bot(steps=list(self.STEPS))
+		with self.assertRaises(frappe.PermissionError) as denied:
+			self._order(message, user=PLAIN_AGENT)
+		self.assertIn(ticket_panel.ORDER_DENIED, str(denied.exception))
+		self.assertEqual(
+			ticket_panel.ORDER_DENIED,
+			"Chỉ người có vai trò ERP AI Instructor hoặc người được giao phiếu được cho bot làm.",
+		)
+		with self.assertRaises(frappe.PermissionError) as agent:
+			self._order(message, user=AGENT_USER)
+		self.assertIn("Tài khoản agent không được cho bot làm.", str(agent.exception))
+		self.assertEqual(self._count(), 1)
+		self.enqueue.assert_not_called()
+
+	def test_approve_steps_refuses_an_older_message(self):
+		older = self._bot(steps=list(self.STEPS))
+		self._bot("Hết lượt chạy hôm nay.", reply_kind=None)
+		without = self._bot("Kế hoạch không có bước. Độ tin cậy: 90%")
+		for message in (older, without, "no-such-message"):
+			with self.subTest(message=message), self.assertRaises(frappe.ValidationError) as stale:
+				self._order(message)
+			self.assertIn(ticket_panel.ORDER_STALE, str(stale.exception))
+		self.assertEqual(ticket_panel.ORDER_STALE, "Bot đã có tin mới hơn hoặc tin này không còn chờ duyệt.")
+		self.assertEqual(self._count(), 3)
+
+	def test_second_click_is_refused(self):
+		message = self._bot(steps=list(self.STEPS))
+		self._order(message)
+		with self.assertRaises(frappe.ValidationError):
+			self._order(message)
+		self.assertEqual(self._count(), 2)
+		self.enqueue.assert_called_once()
+
+	def test_approve_steps_on_another_ticket_message_is_stale(self):
+		other = make_ticket(subject="ERPAI-TEST other").name
+		frappe.set_user(AGENT_USER)
+		try:
+			message = messages.add_message(
+				other, "x", trusted=True, approval_steps=["A"], reply_kind="de_xuat"
+			)
+		finally:
+			frappe.set_user("Administrator")
+		self._bot(steps=list(self.STEPS))
+		with self.assertRaises(frappe.ValidationError):
+			self._order(message)
+
+
+class TestViewer(ResultCase):
+	"""CHG-019: the panel says who may click: an order needs the right to order, a confirm the right to confirm."""
+
+	def _viewer(self, user):
+		frappe.set_user(user)
+		try:
+			return ticket_panel.get_panel_data(self.ticket)["viewer"]
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_viewer_flags(self):
+		self.assertEqual(self._viewer(INSTRUCTOR), {"can_order": True, "can_confirm": True})
+		self.assertEqual(self._viewer(PLAIN_AGENT), {"can_order": False, "can_confirm": False})
+		self.assertEqual(self._viewer(CREATOR), {"can_order": False, "can_confirm": True})
+
+
+class TestDecideResultBlocked(ResultCase):
+	def test_decide_result_refused_while_blocked(self):
+		post_bot_guidance(self.ticket)
+		task = frappe.get_doc(
+			{"doctype": "Task", "subject": "ERPAI-TEST open", "description": "x", "ai_ticket": self.ticket}
+		).insert(ignore_permissions=True)
+		before = self._status()
+		for action in ("approve", "reject"):
+			with self.subTest(action=action), self.assertRaises(frappe.ValidationError) as blocked:
+				self._decide(action)
+			self.assertIn(
+				"Chưa đóng phiếu được: còn 1 Task đang mở, 0 đề xuất chưa xong.", str(blocked.exception)
+			)
+		self.assertEqual(self._status(), before)
+		self.assertEqual(len(messages.thread(self.ticket)), 1)
+		frappe.db.set_value("Task", task.name, "status", "Completed")
+		self._decide("approve")
+		self.assertEqual(self._status(), lifecycle.STATUS_RESOLVED)

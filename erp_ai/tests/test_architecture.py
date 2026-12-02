@@ -5860,11 +5860,13 @@ class TestArchitecture(unittest.TestCase):
 		self.assertTrue({(PANEL_FILE, "get_panel_data"), (PANEL_FILE, "send_message")} <= found, found)
 		self.assertEqual(check_whitelisted_methods_declare_http_methods(self.sources), [])
 
-	def test_ticket_panel_has_exactly_four_whitelisted_methods(self):
+	def test_ticket_panel_has_exactly_five_whitelisted_methods(self):
 		# ADR-044 QĐ 1 (CHG-008), CHG-017: the panel gains a decision method and a result method; POST only, no guest
+		# CHG-019 (panel buttons): and approve_steps, the "Cho bot làm" click
 		self.assertEqual(
 			sorted(PANEL_METHODS),
 			[
+				"erp_ai.ticket_panel.approve_steps",
 				"erp_ai.ticket_panel.decide_proposal",
 				"erp_ai.ticket_panel.decide_result",
 				"erp_ai.ticket_panel.get_panel_data",
@@ -8346,6 +8348,9 @@ class TestScannersCatchViolations(unittest.TestCase):
 			"def decide_proposal(name, action):\n\treturn PANEL_DECISIONS[action](name)\n"
 			"@frappe.whitelist(methods=['POST'])\n"
 			"def decide_result(ticket, action):\n\treturn 1\n"
+			# CHG-019 (panel buttons): + approve_steps
+			"@frappe.whitelist(methods=['POST'])\n"
+			"def approve_steps(ticket, message):\n\treturn 1\n"
 		)
 	}
 
@@ -8356,6 +8361,7 @@ class TestScannersCatchViolations(unittest.TestCase):
 			'state.call("erp_ai.ticket_panel.get_panel_data", {});\n'
 			'state.call("erp_ai.ticket_panel.decide_proposal", {});\n'
 			'state.call("erp_ai.ticket_panel.decide_result", {});\n'
+			'state.call("erp_ai.ticket_panel.approve_steps", {});\n'  # CHG-019 (panel buttons)
 			'state.call("erp_ai.ticket_panel.send_message", {});'
 		)
 		self.assertEqual(check_call_allow_list(good, allowed, self.PANEL_SOURCES), [])

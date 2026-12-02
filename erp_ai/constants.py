@@ -76,6 +76,8 @@ PANEL_METHODS = (
 	"erp_ai.ticket_panel.decide_proposal",
 	# CHG-017: the Duyệt / Không duyệt buttons under the bot's finished work.
 	"erp_ai.ticket_panel.decide_result",
+	# CHG-019 (panel buttons): "Cho bot làm" under the bot's newest message with steps.
+	"erp_ai.ticket_panel.approve_steps",
 )
 # CHG-019: the page script's second whitelist, the Miyano bot's support chat (erp_ai/support_chat.py).
 SUPPORT_CHAT_METHODS = (

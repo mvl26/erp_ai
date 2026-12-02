@@ -8,6 +8,7 @@ from frappe.utils import format_datetime, get_fullname
 from erp_ai.agent import lifecycle
 from erp_ai.agent.prompts import (
 	APPROVE_GUIDANCE_TEXT,
+	APPROVE_STEPS_TEXT,
 	MAX_COMMENTS,
 	RESULT_REJECTED_TEXT,
 )
@@ -107,6 +108,11 @@ def stored_steps(raw: str | None) -> list[str]:
 	return steps
 
 
+def order_text(steps: list[str]) -> str:
+	"""CHG-019: the message of a "Cho bot làm" click: APPROVE_STEPS_TEXT, then one "- " line per stored step."""
+	return APPROVE_STEPS_TEXT + "".join(f"\n- {step}" for step in steps)
+
+
 def _with_steps(content: str, raw_steps: str | None) -> str:
 	steps = stored_steps(raw_steps)
 	if not steps:
@@ -143,6 +149,12 @@ def typed_by_people(ticket: str, after=None, limit: int = MAX_COMMENTS) -> list[
 		order_by="creation desc, name desc",
 		limit_page_length=limit,
 	)
+
+
+def add_order(ticket: str, steps: list[str]) -> str:
+	"""CHG-019: the "Cho bot làm" click's message, the steps as stored on the bot's message (the panel method has
+	checked who may and that the message is the newest)."""
+	return add_message(ticket, order_text(steps), trusted=True)
 
 
 def add_result_line(ticket: str, text: str) -> str:

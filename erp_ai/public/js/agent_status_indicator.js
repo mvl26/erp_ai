@@ -2000,6 +2000,42 @@ function setupForm({ doc, call, router }) {
 			return button;
 		};
 
+		// CHG-019: "Cho bot làm" sends the steps stored on the bot's newest message (ticket_panel.approve_steps checks
+		// who may and that the message is still the newest); one call at a time, then the thread is read again.
+		const orderSteps = (message, onFailed) => {
+			try {
+				const panel = state.panel;
+				const ticket = state.ticket;
+				if (panel.deciding || !ticket || !message?.name) {
+					return;
+				}
+				panel.deciding = true;
+				panel.errorEl.textContent = "";
+				const done = (error) => {
+					try {
+						panel.deciding = false;
+						if (ticket !== state.ticket) {
+							return;
+						}
+						if (error !== undefined) {
+							onFailed(error);
+						}
+						reload();
+					} catch (e) {
+						// A panel handler must never break the ticket page (ADR-009 decision 4).
+					}
+				};
+				state
+					.call("erp_ai.ticket_panel.approve_steps", { ticket, message: message.name })
+					.then(
+						() => done(),
+						(error) => done(error ?? null)
+					);
+			} catch (e) {
+				state.panel.deciding = false;
+			}
+		};
+
 		// A header click flips the panel; the host bot (onHostToggle) first leaves the state its card wants in hostWants.
 		const togglePanel = () => {
 			try {

@@ -192,6 +192,7 @@ class TestTicketPanelRead(FrappeTestCase):
 				"erp_ai.ticket_panel.send_message",
 				"erp_ai.ticket_panel.decide_proposal",
 				"erp_ai.ticket_panel.decide_result",
+				"erp_ai.ticket_panel.approve_steps",  # CHG-019 (panel buttons): "Cho bot làm"
 			),
 		)
 		for method in PANEL_METHODS:
@@ -462,7 +463,9 @@ class TestTicketPanelReadOnly(FrappeTestCase):
 		# ADR-044 (CHG-008): the read result gains `proposals`, the cards of the ticket's change proposals; ADR-044
 		# Amendment 1 (CHG-009, ADR-048): and `bot_status`, the bot's status line and system lines
 		self.assertEqual(
-			set(json.loads(result)), {"ticket", "ai_fields", "messages", "proposals", "bot_status"}
+			# CHG-019: + viewer, who may click the buttons
+			set(json.loads(result)),
+			{"ticket", "ai_fields", "messages", "proposals", "bot_status", "viewer"},
 		)
 
 	def test_read_logs_ids_only_at_debug(self):
@@ -1204,7 +1207,10 @@ class TestPanelProposalCards(FrappeTestCase):
 		frappe.set_user(CARD_INSTRUCTOR)
 		result = ticket_panel.get_panel_data(self.ticket)
 		# ADR-044 Amendment 1 (CHG-009, ADR-048): the closed key set gains `bot_status`
-		self.assertEqual(set(result), {"ticket", "ai_fields", "messages", "proposals", "bot_status"})
+		# CHG-019: + viewer, who may click the buttons
+		self.assertEqual(
+			set(result), {"ticket", "ai_fields", "messages", "proposals", "bot_status", "viewer"}
+		)
 		self.assertEqual(len(result["proposals"]), 1)
 		self.assertEqual(set(result["proposals"][0]), set(proposal_form.CARD_KEYS))
 		text = json.dumps(result["proposals"], ensure_ascii=False)
@@ -2313,7 +2319,10 @@ class TestPanelBotStatus(FrappeTestCase):
 		result = self._read()
 
 		status = result["bot_status"]
-		self.assertEqual(set(result), {"ticket", "ai_fields", "messages", "proposals", "bot_status"})
+		# CHG-019: + viewer, who may click the buttons
+		self.assertEqual(
+			set(result), {"ticket", "ai_fields", "messages", "proposals", "bot_status", "viewer"}
+		)
 		self.assertEqual(set(status), STATUS_KEYS)
 		self.assertEqual([set(line) for line in status["lines"]], [LINE_KEYS] * len(status["lines"]))
 		# every reason is on the panel (the creation refusal too), so each was checked below

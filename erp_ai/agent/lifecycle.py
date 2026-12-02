@@ -312,6 +312,12 @@ def result_confirmer(user: str, ticket_name: str) -> bool:
 	return ROLE_INSTRUCTOR in frappe.get_roles(user)
 
 
+def order_giver(user: str, ticket_name: str) -> bool:
+	"""CHG-019: who may click "Cho bot làm" on a ticket: whoever has the right to order the bot there
+	(`authority.is_instruction`: an ERP AI Instructor, or the person another assigned the ticket to)."""
+	return authority.is_instruction(user, ticket_name)
+
+
 def result_refusal(ticket_name: str) -> str | None:
 	"""CHG-017: why the person's click may not resolve this ticket, or None: already Resolved or Closed, else the
 	one guard of the bot's own status changes (`status_change_refusal`)."""

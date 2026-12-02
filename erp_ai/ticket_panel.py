@@ -48,6 +48,11 @@ PANEL_DECISIONS = {
 }
 
 
+# CHG-019: the refusals of a "Cho bot làm" click, shown by the panel as they are.
+ORDER_DENIED = "Chỉ người có vai trò ERP AI Instructor hoặc người được giao phiếu được cho bot làm."
+ORDER_STALE = "Bot đã có tin mới hơn hoặc tin này không còn chờ duyệt."
+
+
 def _log_denied(method, ticket, reason):
 	"""Ids and reasons only, never ticket content."""
 	frappe.logger(LOGGER_NAME).info(f"erp_ai panel denied method={method} ticket={ticket} reason={reason}")
@@ -56,8 +61,8 @@ def _log_denied(method, ticket, reason):
 def _require_panel_access(ticket: str | None, *, method: str) -> None:
 	"""Shared gate of the panel methods: an active agent who can read the ticket.
 
-	`method` labels the caller ("get", "send", "decide" or "result"): it names the log line, and every method but
-	"get" also refuses the agent account. A missing ticket is a ticket nobody can read.
+	`method` labels the caller ("get", "send", "decide", "result" or "order"): it names the log line, and every
+	method but "get" also refuses the agent account. A missing ticket is a ticket nobody can read.
 	"""
 	if not is_agent():
 		_log_denied(method, ticket, "not_agent")
@@ -75,6 +80,8 @@ def _require_panel_access(ticket: str | None, *, method: str) -> None:
 			frappe.throw(_("Tài khoản agent không được duyệt kết quả."), frappe.PermissionError)
 		if method == "send":
 			frappe.throw(_("Tài khoản agent không được gửi tin từ khu vực này."), frappe.PermissionError)
+		if method == "order":
+			frappe.throw(_("Tài khoản agent không được cho bot làm."), frappe.PermissionError)
 		frappe.throw(_("Tài khoản agent không được duyệt hoặc từ chối đề xuất."), frappe.PermissionError)
 
 
@@ -106,9 +113,11 @@ def _ai_fields(ticket: str) -> list[dict]:
 def get_panel_data(ticket: str) -> dict:
 	"""Everything the panel shows for `ticket`, read after the panel gate; writes nothing (ADR-010 QĐ 5).
 
-	Output: exactly {"ticket", "ai_fields", "messages", "proposals", "bot_status"} (ADR-044 Amendment 1);
+	Output: exactly {"ticket", "ai_fields", "messages", "proposals", "bot_status", "viewer"} (ADR-044 Amendment 1);
 	`bot_status` is `bot_status.panel_status` for the ticket and its messages: the status line and the system
-	lines anchored under the messages (CHG-009 design 3.1), never a message itself.
+	lines anchored under the messages (CHG-009 design 3.1), never a message itself. CHG-019: `viewer` is
+	{"can_order", "can_confirm"}, whether the caller may click "Cho bot làm" and the close buttons; the server
+	checks again on the click.
 	Errors: ValidationError (missing ticket); PermissionError (not an active agent, or no read on the ticket).
 	"""
 	if not isinstance(ticket, str) or not ticket.strip():
@@ -127,6 +136,10 @@ def get_panel_data(ticket: str) -> dict:
 		"messages": thread,
 		"proposals": proposals,
 		"bot_status": status,
+		"viewer": {
+			"can_order": lifecycle.order_giver(frappe.session.user, ticket),
+			"can_confirm": lifecycle.result_confirmer(frappe.session.user, ticket),
+		},
 	}
 
 
@@ -183,6 +196,34 @@ def decide_proposal(name=None, action=None) -> dict:
 	return result
 
 
+@frappe.whitelist(methods=["POST"])
+def approve_steps(ticket: str, message: str) -> dict:
+	"""CHG-019: "Cho bot làm" under the bot's newest message: the steps stored on it join the conversation as the
+	caller's message (`messages.order_text`), which calls the bot like any message; the run checks the caller's
+	right to order again (BUG-009).
+
+	Input: ticket name; `message`, the name of the bot's message whose steps are ordered.
+	Output: {"message": <ERP AI Message name>}.
+	Errors, each writing nothing: ValidationError (missing ticket; `message` is not the newest message of the
+	ticket, not the bot's, or has no steps: ORDER_STALE); PermissionError (the panel gate, the agent account, or
+	no right to order: ORDER_DENIED).
+	"""
+	if not isinstance(ticket, str) or not ticket.strip():
+		frappe.throw(_("Thiếu mã phiếu."), frappe.ValidationError)
+	ticket = ticket.strip()
+	_require_panel_access(ticket, method="order")
+	if not lifecycle.order_giver(frappe.session.user, ticket):
+		_log_denied("order", ticket, "not_instructor")
+		frappe.throw(_(ORDER_DENIED), frappe.PermissionError)
+	thread = messages.thread(ticket)
+	last = thread[-1] if thread else None
+	if last is None or last["name"] != message or last["actions"] != messages.ACTION_ORDER:
+		frappe.throw(_(ORDER_STALE), frappe.ValidationError)
+	name = messages.add_order(ticket, last["approval_steps"])
+	frappe.logger(LOGGER_NAME).info(f"erp_ai panel order ticket={ticket} message={message} order={name}")
+	return {"message": name}
+
+
 RESULT_ACTIONS = ("approve", "reject")
 
 
@@ -194,9 +235,10 @@ def decide_result(ticket: str, action: str) -> dict:
 	joins the conversation) or "reject" (the fixed text `RESULT_REJECTED_TEXT` joins it as the person's message,
 	which calls the bot: it asks what fell short).
 	Output: {"message": <ERP AI Message name>} and, for approve, "status".
-	Errors, each writing nothing: ValidationError (missing ticket, `action` unknown, no finished work to confirm,
-	or the ticket may not change status); PermissionError (the panel gate, the agent account, or not the ticket's
-	creator nor an ERP AI Instructor).
+	Errors, each writing nothing: ValidationError (missing ticket, `action` unknown, no finished work to confirm
+	under the newest message, open Tasks or proposals left (CHG-019: the text names how many), or the ticket may not
+	change status); PermissionError (the panel gate, the agent account, or not the ticket's creator nor an ERP AI
+	Instructor).
 	"""
 	if not isinstance(ticket, str) or not ticket.strip():
 		frappe.throw(_("Thiếu mã phiếu."), frappe.ValidationError)
@@ -210,7 +252,10 @@ def decide_result(ticket: str, action: str) -> dict:
 			_("Chỉ người tạo phiếu hoặc người có vai trò ERP AI Instructor được duyệt kết quả."),
 			frappe.PermissionError,
 		)
-	if messages.last_message_actions(ticket, messages.thread(ticket))["actions"] != messages.ACTION_CONFIRM:
+	newest = messages.last_message_actions(ticket, messages.thread(ticket))
+	if newest["actions"] == messages.ACTION_BLOCKED:
+		frappe.throw(newest["blockers"]["text"], frappe.ValidationError)
+	if newest["actions"] != messages.ACTION_CONFIRM:
 		frappe.throw(_("Bot chưa có kết quả nào để duyệt trên phiếu này."), frappe.ValidationError)
 	if action == "reject":
 		name = messages.add_result_line(ticket, RESULT_REJECTED_TEXT)

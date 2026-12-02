@@ -132,6 +132,9 @@ APPROVE_GUIDANCE_TEXT = (
 # CHG-010: the closing sentence of a plan with steps left for the bot; the panel shows the approve button only
 # under a guidance that holds it (messages.thread).
 APPROVE_GUIDANCE_OFFER = 'Bấm "Duyệt hướng xử lý" trong ngăn "Trao đổi với bot" thì bot làm ngay'
+# CHG-019: the first line of the message the "Cho bot làm" click sends, followed by the steps stored on the bot's
+# message, one "- " line each (messages.order_text).
+APPROVE_STEPS_TEXT = "Cho bot làm các bước sau, đúng phạm vi đã nêu:"
 # CHG-017: the two buttons under a finished plan. The reject click sends the first text as a message (it calls the
 # bot); the approve click writes the second as the closing line of the conversation, which calls nothing.
 RESULT_REJECTED_TEXT = "Không duyệt kết quả: bot hỏi tôi chưa đạt ở điểm nào."

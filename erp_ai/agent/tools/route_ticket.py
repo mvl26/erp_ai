@@ -1,6 +1,6 @@
 import frappe
 from frappe.desk.form import assign_to
-from frappe.utils import escape_html, now_datetime
+from frappe.utils import now_datetime
 
 from erp_ai.agent.classification import Classification
 from erp_ai.agent.labels import parse_tags
@@ -10,11 +10,8 @@ from erp_ai.agent.tools.write_ticket import (
 	CLASSIFICATION_REASON_FIELD,
 	LINKED_DOCTYPES,
 	REASON_MAX,
-	TASK_DOCTYPE,
 	TICKET_DOCTYPE,
 	_existing_values,
-	_task_refusal,
-	_ticket_link_html,
 	post_comment,
 )
 from erp_ai.constants import CLASSIFIED_BY_AI, CLASSIFIED_BY_HUMAN

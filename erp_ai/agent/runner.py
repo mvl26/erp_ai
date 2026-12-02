@@ -36,14 +36,9 @@ from erp_ai.agent.tools.route_ticket import (
 	NO_SLA,
 	REASON_ASSIGN_FAILED,
 	REASON_NO_VALID_ASSIGNEE,
-	REASON_TASK_FAILED,
-	REASON_TASK_NOT_ASSIGNED,
-	TASK_REQUEST,
-	TaskSharingDisabled,
 	add_labels,
 	apply_route,
 	assign_owner,
-	create_routed_task,
 	post_routing_comment,
 )
 from erp_ai.agent.tools.write_ticket import (
@@ -159,7 +154,6 @@ BAD_MAPPING_ERROR = "category_mapping không hợp lệ, không có giá trị d
 BAD_ROUTING_ERROR = "routing_rules không hợp lệ, định tuyến dùng giá trị rỗng"
 NO_SCORE_REASON = "không có điểm"
 NO_SLA_REASON = "chưa có SLA áp vào phiếu"
-REASON_TASK_EXISTS = "phiếu đã có Task liên kết"
 # The route comment's own sentences (U4b.md:210-214); ROUTE_DONE and FIELD_LABELS come from write_ticket (U4b-8).
 ROUTE_NO_CHANGE = "Bot đã phân loại phiếu, các trường đã đúng nên không đổi."
 # The person typed all three fields at creation: the bot kept them, it did not judge them right.
@@ -176,7 +170,6 @@ LABEL_NO_NEW_TAG_NOISE = "phiếu đầu mục F không nhận tag mới"
 LABEL_BAD_NEW_TAG = "tag mới sai luật đặt tên nên không được gắn"
 # CHG-015: no rule gave a person; the Setting's default took the ticket.
 ROUTE_ASSIGNED_BY_DEFAULT = "Đã gán cho {person} (người nhận mặc định)."
-ROUTE_TASK = "Đã tạo Task {task}."
 ROUTE_WATCHER = "Đã thêm {person} làm người theo dõi."
 # ADR-049: the labels the route gave the ticket (Helpdesk Tags)
 LABELS_TOOL = "add_labels"
@@ -1024,7 +1017,6 @@ def _classify(
 				route_decision,
 				context,
 				auto_assign,
-				subject,
 				split_text,
 				collect_run_id=run_id,
 			)
@@ -1092,14 +1084,12 @@ def _log_classify(ticket_name, run_id, ok, created) -> None:
 	)
 
 
-def _route(
-	log_name, classification, decision, context, auto_assign, subject, split_text=None, collect_run_id=None
-):
+def _route(log_name, classification, decision, context, auto_assign, split_text=None, collect_run_id=None):
 	"""Run the route unit (u1), check the SLA and record the outcome on the entry as one unit (design 4.2).
 
-	Deterministic code, no model call (ADR-033 QĐ 3). After (u1) succeeds: SLA check, (u2) assign, (u3) Task,
+	Deterministic code, no model call (ADR-033 QĐ 3). After (u1) succeeds: SLA check, (u2) assign,
 	(u5) the D watcher, each write one unit with one action entry; then exactly one comment says what was
-	classified, given, created and followed, the gathered sentences and the split question after it (AC-23, AC-28).
+	classified, given and followed, the gathered sentences and the split question after it (AC-23, AC-28).
 	Returns `lines`, the sentences of that one comment (already posted by (u4)).
 	`collect_run_id` of a run whose collector is open (a guidance run, w1.md:103): no comment of its own; what was
 	done goes to "Đã làm", the other sentences (warnings, requests, the split question) to the plan section of the
@@ -1120,7 +1110,7 @@ def _route(
 	if locked_rows(ticket, LOG_DOCTYPE, {"ticket": ticket, "entry_type": "classify", "applied": 1}):
 		return _route_skipped(log_name, decision, context)
 	actions, lines, errors = [], [], []
-	assigned = task = watcher = commented = split = tag_row = None
+	assigned = watcher = commented = split = tag_row = None
 	labelled = []
 	sla = None
 	frappe.db.savepoint(ROUTE_SAVEPOINT)
@@ -1132,14 +1122,11 @@ def _route(
 			sla = _check_sla(classification.category, context, actions, lines)
 			if auto_assign:
 				assigned = _assign_unit(decision, context, actions, lines, errors)
-			if assigned and decision.needs_task:
-				task = _task_unit(assigned, subject, classification, context, actions, lines, errors)
 			if decision.watcher:
 				watcher = _watch_unit(decision.watcher, context, actions, errors)
 			done = _route_lines(
 				result,
 				assigned,
-				task,
 				watcher,
 				labelled,
 				decision.assignee_tag,
@@ -1156,8 +1143,8 @@ def _route(
 				commented = _comment_unit(lines, context, actions, errors)
 				if commented and split_text:
 					split = classification.requests
-		_record_route(log_name, result, decision, assigned, task, actions, errors, split, labelled)
-		_log_route_summary(context, result, assigned, task, commented, sla)
+		_record_route(log_name, result, decision, assigned, actions, errors, split, labelled)
+		_log_route_summary(context, result, assigned, commented, sla)
 	except Exception:
 		frappe.db.rollback(save_point=ROUTE_SAVEPOINT)
 		raise
@@ -1173,7 +1160,7 @@ def _route_skipped(log_name, decision, context) -> list:
 	refusal = _route_action(
 		"apply_route", "HD Ticket", ticket, False, ROUTE_ALREADY_DONE, instructor=context.instructor
 	)
-	_record_route(log_name, None, decision, None, None, [refusal], [])
+	_record_route(log_name, None, decision, None, [refusal], [])
 	frappe.logger(LOGGER_NAME).info(
 		"erp_ai route_skipped ticket=%s run_id=%s reason=already_routed", ticket, context.run_id
 	)
@@ -1260,50 +1247,6 @@ def _assign_unit(decision, context, actions, lines, errors):
 	return None
 
 
-def _task_unit(user, subject, classification, context, actions, lines, errors):
-	"""(u3): one linked Task for `user`, created and given in one savepoint. Returns the Task name or None.
-
-	A ticket that already has a Task, whoever made it, gets no second one. An exception (document sharing
-	off) undoes the Task and its ToDo, and adds the sentence asking the team lead to act (ADR-020 QĐ 7); the
-	sentence names sharing only for `TaskSharingDisabled`, any other exception gets the general reason.
-	"""
-	ticket = context.ticket_name
-	if site_facts.has_linked_task(ticket):
-		actions.append(
-			_route_action(
-				"create_routed_task", "Task", None, False, REASON_TASK_EXISTS, instructor=context.instructor
-			)
-		)
-		return None
-	failures = len(errors)
-	sharing_off = []
-
-	def create():
-		try:
-			return create_routed_task(user, subject, classification, context)
-		except TaskSharingDisabled:
-			sharing_off.append(True)
-			raise
-
-	result = _run_unit(
-		"create_routed_task",
-		create,
-		"Task",
-		None,
-		actions,
-		errors,
-	)
-	if result is None:
-		if len(errors) > failures:
-			reason = REASON_TASK_NOT_ASSIGNED if sharing_off else REASON_TASK_FAILED
-			lines.append(TASK_REQUEST.format(reason=reason))
-		return None
-	actions.append(
-		_route_action("create_routed_task", "Task", result["task"], True, instructor=context.instructor)
-	)
-	return result["task"]
-
-
 def _comment_unit(lines, context, actions, errors):
 	"""(u4): say the gathered sentences as at most one message of the conversation (ADR-050). Returns True when it was
 	said. Plain text: the panel sets text only, so nothing is escaped."""
@@ -1347,7 +1290,6 @@ def _all_fields_typed(decision) -> bool:
 def _route_lines(
 	result,
 	assigned,
-	task,
 	watcher,
 	labelled=(),
 	assigned_tag=None,
@@ -1356,8 +1298,8 @@ def _route_lines(
 	*,
 	kept_human=False,
 ) -> list[str]:
-	"""The route comment's own sentences (U4b.md:247): fields written, labels given (ADR-049), person given, Task
-	created, watcher added.
+	"""The route comment's own sentences (U4b.md:247): fields written, labels given (ADR-049), person given,
+	watcher added.
 
 	Fixed text with names only, never the ticket's content. No field changed → the "already right" sentence, or the
 	"kept the person's choice" one when `kept_human` (the person typed all three fields at creation).
@@ -1379,8 +1321,6 @@ def _route_lines(
 		lines.append(ROUTE_ASSIGNED_BY_DEFAULT.format(person=get_fullname(assigned)))
 	elif assigned:
 		lines.append(ROUTE_ASSIGNED.format(person=get_fullname(assigned)))
-	if task:
-		lines.append(ROUTE_TASK.format(task=task))
 	if watcher:
 		lines.append(ROUTE_WATCHER.format(person=get_fullname(watcher)))
 	return lines
@@ -1552,7 +1492,7 @@ def _check_sla(category, context, actions, lines):
 	return state
 
 
-def _record_route(log_name, result, decision, assigned, task, actions, errors, split=None, labelled=None):
+def _record_route(log_name, result, decision, assigned, actions, errors, split=None, labelled=None):
 	"""Update the `classify` entry once (design 3.5). `split`: the requests of the split question, given only when a
 	comment carrying it was posted; only then is the question recorded as asked (AC-28). `labelled`: the labels the
 	route added (ADR-049)."""
@@ -1568,8 +1508,6 @@ def _record_route(log_name, result, decision, assigned, task, actions, errors, s
 		after = {"ticket": result["after"]} if result.get("after") else {}
 		if assigned:
 			after["assign"] = [assigned]
-		if task:
-			after["task"] = task
 		if labelled:
 			after["labels"] = labelled
 		for column, value in (("value_before", before), ("value_after", after)):
@@ -1587,15 +1525,14 @@ def _record_route(log_name, result, decision, assigned, task, actions, errors, s
 	frappe.db.set_value(LOG_DOCTYPE, log_name, updates, update_modified=False)
 
 
-def _log_route_summary(context, result, assigned, task, commented, sla):
+def _log_route_summary(context, result, assigned, commented, sla):
 	"""One info line, codes and numbers only (STD-OPS-5, NFR-4')."""
 	frappe.logger(LOGGER_NAME).info(
-		"erp_ai route ticket=%s run_id=%s applied=%d assigned=%d task=%d comment=%d sla=%s",
+		"erp_ai route ticket=%s run_id=%s applied=%d assigned=%d comment=%d sla=%s",
 		context.ticket_name,
 		context.run_id,
 		1 if result else 0,
 		1 if assigned else 0,
-		1 if task else 0,
 		1 if commented else 0,
 		sla or "-",
 	)

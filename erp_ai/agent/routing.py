@@ -49,7 +49,6 @@ class RouteDecision:
 	agent_group: str | None
 	priority: str | None
 	assignee: str | None
-	needs_task: bool
 	notes: tuple
 	watcher: str | None = None
 	# CHG-011: the tag of the table row that chose `assignee`; None when the routing rules chose it.
@@ -107,7 +106,7 @@ def decide_route(
 	default_assignee: str | None = None,
 ) -> RouteDecision:
 	"""Priority per R1-R5 and the due-date exceptions (AC-25); team per mapping or department;
-	assignee by category/prefix; needs_task for C/D; watcher for D (AC-27).
+	assignee by category/prefix; watcher for D (AC-27).
 
 	due_field_configured: None = the caller does not say (no note; due_at used when given),
 	False = no due field (B/D get a note and due_at is ignored), True = due_at used.
@@ -145,7 +144,6 @@ def decide_route(
 		agent_group=agent_group,
 		priority=_priority(classification, subject, mapping, config, due_at, now),
 		assignee=assignee,
-		needs_task=classification.category in ("C", "D") and assignee is not None,
 		notes=tuple(notes),
 		watcher=watcher,
 		assignee_tag=assignee_tag,

@@ -48,7 +48,6 @@ FORBIDDEN_ROUTE_PARAMETER_WORDS = (
 ROUTE_FUNCTION_NAMES = (
 	"apply_route",
 	"assign_owner",
-	"create_routed_task",
 	"post_routing_comment",
 	"route_ticket",
 )
@@ -335,7 +334,6 @@ class TestRegistry(FrappeTestCase):
 			patch.object(registry, "_all_specs", REAL_ALL_SPECS),
 			patch.object(route_ticket, "apply_route") as apply_route,
 			patch.object(route_ticket, "assign_owner") as assign_owner,
-			patch.object(route_ticket, "create_routed_task") as create_routed_task,
 			patch.object(route_ticket, "post_routing_comment") as post_routing_comment,
 		):
 			granted = [
@@ -348,7 +346,7 @@ class TestRegistry(FrappeTestCase):
 					result = execute_tool(name, given, context)
 					self.assertFalse(result["ok"], name)
 					self.assertIn("không được cấp", result["reason"], name)
-		for function in (apply_route, assign_owner, create_routed_task, post_routing_comment):
+		for function in (apply_route, assign_owner, post_routing_comment):
 			function.assert_not_called()
 
 	def test_tool_context_appends_change_fields_after_routing_config(self):

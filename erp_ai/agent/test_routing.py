@@ -375,7 +375,7 @@ class TestDecideAssignee(FrappeTestCase):
 			with self.subTest(category=category, subject=subject):
 				decision = _decide_assignee(category, subject, department="Kế toán", config=config)
 				self.assertIsNone(decision.assignee)
-				self.assertFalse(decision.needs_task)
+				# CHG-020: the decision carries no Task flag any more
 				self.assertEqual(_assignee_notes(decision), ["không gán tài khoản agent"])
 
 	def test_agent_user_variants_never_chosen(self):
@@ -385,15 +385,6 @@ class TestDecideAssignee(FrappeTestCase):
 				decision = _decide_assignee("A", config=config)
 				self.assertIsNone(decision.assignee)
 				self.assertEqual(_assignee_notes(decision), ["không gán tài khoản agent"])
-
-	def test_needs_task_only_c_d_with_assignee(self):
-		for category in "ABCDEF":
-			with self.subTest(category=category):
-				decision = _decide_assignee(category, department="Kế toán")
-				self.assertEqual(decision.needs_task, category in ("C", "D"))
-		self.assertFalse(_decide_assignee("C", config={}).needs_task)
-		self.assertFalse(_decide_assignee("D", department="HR").needs_task)
-		self.assertFalse(_decide_assignee("C", is_active_agent=lambda user: False).needs_task)
 
 
 def _bad(mutate):
@@ -1088,9 +1079,6 @@ class TestDecideAssigneeByTag(FrappeTestCase):
 		self.assertEqual((d.assignee, d.assignee_tag), ("c.default@x.com", None))
 		self.assertEqual(_assignee_notes(d), ["tag tracecore: không gán tài khoản agent"])
 
-	def test_task_follows_the_tag_person(self):
-		self.assertTrue(_decide_by_tags("C", ("tracecore",)).needs_task)
-
 
 class TestTagRules(FrappeTestCase):
 	def test_rows_read_in_order_blank_ones_left_out(self):
@@ -1151,7 +1139,7 @@ class TestDecideDefaultAssignee(FrappeTestCase):
 			with self.subTest(category=category):
 				d = _decide_default(category)
 				self.assertEqual((d.assignee, d.assignee_default, d.assignee_tag), ("d@x.com", True, None))
-		self.assertTrue(_decide_default("C").needs_task)
+		# CHG-020: the decision carries no Task flag, nothing to assert
 
 	def test_a_tag_row_wins(self):
 		d = _decide_default("C", tags=("hr",), rules=(routing.TagRule("hr", "h@x.com", ""),))

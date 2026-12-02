@@ -1987,7 +1987,7 @@ ROUTE_SAVE_FUNCTION = "apply_route"
 ASSIGN_MODULE = "frappe.desk.form.assign_to"
 ASSIGN_CALL_SUFFIXES = ("assign_to.add", "assign_to.add_multiple", "assign_agent")
 ASSIGN_AGENT_NAME = "assign_agent"
-ROUTE_WRITE_FUNCTIONS = ("apply_route", "assign_owner", "post_routing_comment", "create_routed_task")
+ROUTE_WRITE_FUNCTIONS = ("apply_route", "assign_owner", "post_routing_comment")
 TODO_DOCTYPE = "ToDo"
 DOC_CREATE_CALLS = ("get_doc", "new_doc")
 SHARE_BYPASS_NAMES = ("ignore_share_permission", "add_docshare")
@@ -8663,7 +8663,6 @@ class TestScannersCatchViolations(unittest.TestCase):
 			"apply_route",
 			"route_ticket.assign_owner",
 			"post_routing_comment",
-			"create_routed_task",
 		):
 			with self.subTest(handler=handler):
 				others = {**self.ROUTE_SOURCES, "agent/tools/write_ticket.py": wrapper % handler}

@@ -64,20 +64,6 @@ class TestSiteFacts(FrappeTestCase):
 		)
 		self.assertEqual(site_facts.ticket_assignments("HD-TICKET-NOPE"), [])
 
-	def test_has_linked_task_sees_other_owners_task(self):
-		self.assertFalse(site_facts.has_linked_task(self.ticket))
-		task = frappe.get_doc(
-			{"doctype": "Task", "subject": "T13 task", "description": "T13", "ai_ticket": self.ticket}
-		).insert(ignore_permissions=True)
-		frappe.db.set_value("Task", task.name, "owner", make_active_agent(self), update_modified=False)
-
-		self.assertTrue(site_facts.has_linked_task(self.ticket))
-		self.assertFalse(site_facts.has_linked_task(make_ticket(subject="T13 untouched").name))
-
-		pin_agent_roles(self)
-		frappe.set_user(AGENT_USER)
-		self.assertTrue(site_facts.has_linked_task(self.ticket))
-
 	def test_is_active_agent_flags(self):
 		user = make_active_agent(self)
 		self.assertTrue(site_facts.is_active_agent(user))
@@ -125,16 +111,13 @@ class TestSiteFacts(FrappeTestCase):
 		sla = make_sla(self)
 		frappe.db.set_value("HD Ticket", self.ticket, {"sla": sla, "priority": "Urgent"})
 		self._todo(user)
-		frappe.get_doc(
-			{"doctype": "Task", "subject": "T13 pinned", "description": "T13", "ai_ticket": self.ticket}
-		).insert(ignore_permissions=True)
+		# CHG-020: no linked Task is made here, routing no longer looks for one
 		pin_agent_roles(self)
 		frappe.set_user(AGENT_USER)
 
 		# premise: the agent cannot open the SLA as a document, yet the facts still read it
 		self.assertFalse(frappe.has_permission("HD Service Level Agreement", "read", user=AGENT_USER))
 		self.assertEqual([row["allocated_to"] for row in site_facts.ticket_assignments(self.ticket)], [user])
-		self.assertTrue(site_facts.has_linked_task(self.ticket))
 		self.assertTrue(site_facts.is_active_agent(user))
 		self.assertTrue(site_facts.team_exists(team))
 		self.assertEqual(

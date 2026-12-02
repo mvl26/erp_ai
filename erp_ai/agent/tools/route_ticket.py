@@ -21,20 +21,9 @@ from erp_ai.constants import CLASSIFIED_BY_AI, CLASSIFIED_BY_HUMAN
 
 # Fixed sentences for the routing comment (design 3.6). They never carry ticket content or raw configuration.
 ASSIGN_REQUEST = "Bot chưa gán được người phụ trách cho phiếu này: {reason}. Nhờ trưởng nhóm phân công."
-TASK_REQUEST = (
-	"Bot đã gán người phụ trách cho phiếu nhưng không giao được Task: {reason}. Nhờ trưởng nhóm giao Task."
-)
 REASON_NO_VALID_ASSIGNEE = "cấu hình không có người hợp lệ"
 REASON_ASSIGN_FAILED = "gán người không thành công"
-REASON_TASK_NOT_ASSIGNED = "chia sẻ tài liệu đang tắt"
-REASON_TASK_FAILED = "giao Task không thành công"
 NO_SLA = "Chưa có SLA áp vào phiếu, cần System Manager cấu hình."
-SCORE_LINE = "Độ phức tạp {complexity}/3, độ quan trọng {importance}/3: {reason}"
-TASK_SUBJECT_MAX = 140
-
-
-class TaskSharingDisabled(frappe.ValidationError):
-	"""The person cannot read the Task and document sharing is off, so the Task cannot be given to them."""
 
 
 def _fail(reason: str) -> dict:
@@ -111,35 +100,3 @@ def assign_owner(user: str, ctx: ToolContext) -> dict:
 def post_routing_comment(lines: list[str], ctx: ToolContext) -> dict:
 	"""Say the fixed sentences as ONE message of the ticket's conversation, reusing `post_comment` (ADR-050)."""
 	return post_comment({"content": "\n".join(lines)}, ctx)
-
-
-def create_routed_task(
-	user: str, ticket_subject: str, classification: Classification, ctx: ToolContext
-) -> dict:
-	"""Create the Task for a C/D ticket and give it to `user` (ADR-021 QĐ 2, 5). Not a model tool.
-
-	Sharing off with a person who cannot read the Task raises `TaskSharingDisabled` (checked here, before
-	`assign_to.add`, which would fail the same way); it and any other failure reach the runner's savepoint.
-	"""
-	if refusal := _task_refusal(ctx):
-		return refusal
-	score = SCORE_LINE.format(
-		complexity=classification.complexity,
-		importance=classification.importance,
-		reason=classification.score_reason,
-	)
-	task = frappe.get_doc(
-		{
-			"doctype": TASK_DOCTYPE,
-			"subject": ticket_subject[:TASK_SUBJECT_MAX],
-			"ai_ticket": ctx.ticket_name,
-			"description": f"{_ticket_link_html(ctx.ticket_name)}\n<p>{escape_html(score)}</p>",
-		}
-	)
-	task.insert()
-	if frappe.get_system_settings("disable_document_sharing") and not frappe.has_permission(
-		doc=task, user=user
-	):
-		raise TaskSharingDisabled
-	assign_to.add({"assign_to": [user], "doctype": TASK_DOCTYPE, "name": task.name})
-	return {"ok": True, "task": task.name}

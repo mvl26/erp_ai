@@ -18,11 +18,6 @@ def ticket_assignments(ticket: str) -> list[dict]:
 	)
 
 
-def has_linked_task(ticket: str) -> bool:
-	"""True when any Task, whoever owns it, points at the ticket through `ai_ticket`."""
-	return bool(frappe.db.exists("Task", {"ai_ticket": ticket}))
-
-
 def is_active_agent(user: str) -> bool:
 	return bool(user) and bool(frappe.db.exists("HD Agent", {"user": user, "is_active": 1}))
 

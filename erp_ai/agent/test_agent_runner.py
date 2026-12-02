@@ -2207,7 +2207,7 @@ class TestRunnerActionsBound(RunnerTestBase):
 			{"tool": "api_delete_record", "name": f"n{index}", "value_before": large_values()}
 			for index in range(6)
 		]
-		runner._record_route(log_name, None, None, None, None, actions, [])
+		runner._record_route(log_name, None, None, None, actions, [])  # CHG-020: no task argument
 		stored = frappe.db.get_value(LOG_DOCTYPE, log_name, "actions")
 		self.assertLessEqual(len(stored.encode("utf-8")), ACTIONS_BOUND)
 		self.assertEqual(
@@ -4550,16 +4550,16 @@ class TestRunNotices(RunnerTestBase):
 		with patch.object(authority, "run_instructor", return_value=INSTRUCTOR):
 			self._run()
 
-		(task,) = frappe.get_all("Task", filters={"ai_ticket": self.ticket.name}, pluck="name")
+		self.assertEqual(frappe.db.count("Task", {"ai_ticket": self.ticket.name}), 0)  # CHG-020
 		(proposal,) = frappe.get_all(PROPOSAL_DOCTYPE, filters={"ticket": self.ticket.name}, pluck="name")
 		# ADR-050: the guidance is a message, the proposal's own note (AC-33) a comment
 		new = [content for content in said_on(self.ticket.name) if content not in before]
 		self.assertEqual(len(new), 2)
-		routed = escape_html(runner.ROUTE_TASK.format(task=task))
-		(guidance,) = [content for content in new if routed in content]
-		self.assertTrue(guidance.startswith(write_ticket.GUIDANCE_MARKER))
 		assigned = escape_html(runner.ROUTE_ASSIGNED.format(person=frappe.utils.get_fullname(person)))
-		self.assertEqual(len([content for content in new if assigned in content]), 1)
+		# CHG-020: the guidance is found by the person line; the route says no Task
+		(guidance,) = [content for content in new if assigned in content]
+		self.assertTrue(guidance.startswith(write_ticket.GUIDANCE_MARKER))
+		self.assertNotIn("Đã tạo Task", guidance)
 		(classify,) = self._entries(entry_type="classify")
 		self.assertNotIn("post_routing_comment", [action["tool"] for action in json.loads(classify.actions)])
 		# the proposal's own comment (AC-33) is the other one
@@ -5610,15 +5610,15 @@ class TestDoneInGuidance(GuidanceTestBase):
 		return person, team
 
 	def test_l1_ticket_only_ticket_fields_and_task(self):
-		# AC-66, AC-32 [changed]: at L1 the run writes on the ticket only; fields and the Task are in "Đã làm"
+		# AC-66, AC-32 [changed]: at L1 the run writes on the ticket only; fields and the person are in "Đã làm"
 		person, team = self._route_c_to_a_person()
 		self.gateway.results = [classify_c(), make_model_result()]
 		self._run()
 
-		(task,) = frappe.get_all("Task", filters={"ai_ticket": self.ticket.name}, pluck="name")
+		self.assertEqual(frappe.db.count("Task", {"ai_ticket": self.ticket.name}), 0)  # CHG-020
 		content = self._guidance_content()
 		done = content[content.index("<strong>Đã làm:</strong>") :]
-		self.assertIn(escape_html(runner.ROUTE_TASK.format(task=task)), done)
+		self.assertNotIn("Đã tạo Task", done)  # CHG-020: routing makes no Task
 		self.assertIn(
 			escape_html(runner.ROUTE_ASSIGNED.format(person=frappe.utils.get_fullname(person))), done
 		)

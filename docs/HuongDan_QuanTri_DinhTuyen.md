@@ -1,6 +1,6 @@
 # Hướng dẫn quản trị: định tuyến theo điểm (FEAT-006)
 
-Dành cho System Manager giữ cấu hình agent. Mô tả cách bật việc tự gán người và tạo Task, cách đọc điểm, và cách viết `condition` SLA an toàn. Nguồn: spec và As-Built của FEAT-006 (`docs/team/features/FEAT-006/`), site dev `miyano`.
+Dành cho System Manager giữ cấu hình agent. Mô tả cách bật việc tự gán người, cách đọc điểm, và cách viết `condition` SLA an toàn. Nguồn: spec và As-Built của FEAT-006 (`docs/team/features/FEAT-006/`), site dev `miyano`.
 
 ## 1. Cách đọc điểm trên phiếu
 
@@ -44,13 +44,13 @@ Các câu kiểm chạy trong cửa sổ MariaDB của site: `cd /home/miyano/fr
    - Lần đầu bot gắn một tag, Tag đó được tạo tự động.
    - Một tag có nhiều dòng (khác đầu mục) thì bot đọc mô tả ở dòng đầu tiên của tag. Mô tả nói về loại việc, không nêu tên người.
    - Phiếu đã có tag do HD Agent gắn thì bot không gắn tag của mình; tag do người tạo phiếu tự gắn không được tính (Frappe cho người tạo phiếu gắn tag lên phiếu của mình).
-   - Gán người: bot đọc bảng **từ trên xuống**; dòng đầu tiên có tag của phiếu và đầu mục để trống hoặc đúng đầu mục của phiếu quyết người nhận phiếu và Task C/D (cần bật `auto_assign_enabled`). Dòng để trống đầu mục áp cả cho D/E, tức thắng trưởng bộ phận; muốn dòng của một đầu mục thắng dòng để trống cùng tag thì đặt nó lên trên.
+   - Gán người: bot đọc bảng **từ trên xuống**; dòng đầu tiên có tag của phiếu và đầu mục để trống hoặc đúng đầu mục của phiếu quyết người nhận phiếu (cần bật `auto_assign_enabled`). Dòng để trống đầu mục áp cả cho D/E, tức thắng trưởng bộ phận; muốn dòng của một đầu mục thắng dòng để trống cùng tag thì đặt nó lên trên.
    - Dòng để trống người nhận, hoặc người trong dòng không còn là HD Agent đang hoạt động, thì bot bỏ qua dòng đó, ghi lý do vào nhật ký, rồi xét dòng tiếp theo; không dòng nào cho được người thì dùng `routing_rules` như cũ, rồi Người nhận mặc định (5c).
    - Comment định tuyến ghi "Bot đã gắn nhãn: Y." và "Đã gán cho X (theo tag Y)."; trong `ERP AI Log`, hành động `assign_owner` có `rule` là `tag:Y`.
    - Phiếu cũ đang mang nhiều tag (từ trước CHG-014) giữ nguyên.
    - Site đã điền bảng từ trước CHG-014: lần `migrate` lên CHG-014 tự điền Mô tả cho dòng còn trống, lấy từ Mô tả của bản ghi Tag, không có thì lấy chính tên tag. Nên xem lại và viết Mô tả rõ hơn; Mô tả trên bản ghi Tag không còn được dùng.
    - Kiểm: lưu `ERP AI Setting` không báo lỗi (tên tag sai luật, thiếu mô tả, dòng trùng tag và đầu mục, hoặc dòng chọn tài khoản agent bị chặn).
-5c. **(Nên làm, CHG-015) Chọn "Người nhận mặc định"** ngay dưới ô `routing_rules`: một HD Agent nhận phiếu chưa có người được giao khi bảng "Gán người theo tag" và `routing_rules` không cho được người (kể cả khi người ở đó đã nghỉ hoặc không còn là HD Agent đang hoạt động). Người này nhận luôn Task C/D; comment định tuyến ghi "Đã gán cho X (người nhận mặc định)."; trong `ERP AI Log`, `assign_owner` có `rule` là `default`. Phiếu đã có người được giao thì bot không đổi. Để trống thì như cũ: bot đăng comment nhờ trưởng nhóm phân công. Không chọn được tài khoản agent.
+5c. **(Nên làm, CHG-015) Chọn "Người nhận mặc định"** ngay dưới ô `routing_rules`: một HD Agent nhận phiếu chưa có người được giao khi bảng "Gán người theo tag" và `routing_rules` không cho được người (kể cả khi người ở đó đã nghỉ hoặc không còn là HD Agent đang hoạt động). Comment định tuyến ghi "Đã gán cho X (người nhận mặc định)."; trong `ERP AI Log`, `assign_owner` có `rule` là `default`. Phiếu đã có người được giao thì bot không đổi. Để trống thì như cũ: bot đăng comment nhờ trưởng nhóm phân công. Không chọn được tài khoản agent.
 6. **Xem lại `excluded_teams`.** Site đang để rỗng, khác mặc định (`Nhân sự & Hành chính`, `Tài chính Kế toán`). Phiếu thuộc nhóm trong danh sách này không gửi lên API và bot không chọn nhóm đó. Kiểm:
    ```sql
    SELECT value FROM tabSingles WHERE doctype='ERP AI Setting' AND field='excluded_teams';
@@ -59,9 +59,9 @@ Các câu kiểm chạy trong cửa sổ MariaDB của site: `cd /home/miyano/fr
    ```sql
    SELECT name, disabled FROM `tabAssignment Rule`;
    ```
-8. **Sau cùng mới tích `auto_assign_enabled`.** Site đang ở mức `L3`, nên công tắc này là chốt chặn duy nhất của việc gán người và tạo Task. Sau khi bật, theo dõi vài phiếu đầu: một người được gán, một thông báo, Task cho C/D, `actions` trong `ERP AI Log`.
+8. **Sau cùng mới tích `auto_assign_enabled`.** Site đang ở mức `L3`, nên công tắc này là chốt chặn duy nhất của việc gán người. Sau khi bật, theo dõi vài phiếu đầu: một người được gán, một thông báo, `actions` trong `ERP AI Log`.
 
-Hoàn tác không cần deploy: bỏ tích `auto_assign_enabled` thì phiếu mới không sinh thêm ToDo hay Task. Dấu hiệu nên tắt: nhật ký có `route apply_route:` lặp lại trên nhiều phiếu; có phiếu bị gán hai người; có Task không người được giao.
+Hoàn tác không cần deploy: bỏ tích `auto_assign_enabled` thì phiếu mới không sinh thêm ToDo. Dấu hiệu nên tắt: nhật ký có `route apply_route:` lặp lại trên nhiều phiếu; có phiếu bị gán hai người.
 
 ## 3. Viết `condition` của SLA theo độ phức tạp
 

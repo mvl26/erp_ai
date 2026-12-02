@@ -156,7 +156,7 @@ DOCTYPE_CONFIG = {
 				"bảng Gán người theo tag",
 				"Quy tắc định tuyến",
 				"HD Agent",
-				"Task C/D",
+				# CHG-020: the person no longer receives a routed Task, so no "Task C/D" phrase
 				"Tự gán người",
 			),
 			"prompt_digest": ("lập luận", "phân loại"),

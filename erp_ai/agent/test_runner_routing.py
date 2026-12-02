@@ -34,10 +34,6 @@ from erp_ai.agent.tools.route_ticket import (
 	NO_SLA,
 	REASON_ASSIGN_FAILED,
 	REASON_NO_VALID_ASSIGNEE,
-	REASON_TASK_FAILED,
-	REASON_TASK_NOT_ASSIGNED,
-	TASK_REQUEST,
-	create_routed_task,
 )
 from erp_ai.agent.tools.write_ticket import CREATED_LABELS_FIELD, REASON_HUMAN_FILLED, locked_rows
 from erp_ai.constants import (
@@ -136,7 +132,7 @@ TRACKED_TICKET_FIELDS = (
 	"ai_classification_reason",
 )
 PINNED_ROLES = {ROLE_AGENT, HELPDESK_AGENT_ROLE}
-ROUTE_UNITS = ("apply_route", "assign_owner", "create_routed_task", "post_routing_comment")
+ROUTE_UNITS = ("apply_route", "assign_owner", "post_routing_comment")  # CHG-020: routing runs no Task unit
 FAKE_KEY = "sk-ERPAI-LEAK-7c1e9d"
 
 
@@ -437,12 +433,9 @@ class TestRoutingEndToEnd(RoutingTestBase):
 			(entry,) = [e for e in surface["log"] if e.entry_type == "classify"]
 			self.assertEqual(
 				[a["tool"] for a in json.loads(entry.actions)],
-				["apply_route", "sla_check", "assign_owner", "create_routed_task"],
+				["apply_route", "sla_check", "assign_owner"],  # CHG-020: routing makes no Task
 			)
-			(task,) = surface["task"]
-			self.assertEqual(
-				frappe.get_all("ToDo", {"reference_name": task.name}, pluck="allocated_to"), [person]
-			)
+			self.assertEqual(surface["task"], [])  # CHG-020
 			logger.warning.assert_called_once()
 			routed = [c for c in logger.info.call_args_list if c.args[0].startswith("erp_ai route")]
 			self.assertEqual(len(routed), 1)
@@ -550,11 +543,11 @@ class TestRoutingUnit(RoutingTestBase):
 		factory.assert_called_with(LOGGER_NAME)
 		lines = [call.args for call in logger.info.call_args_list if call.args[0].startswith("erp_ai route")]
 		self.assertEqual(len(lines), 1)
-		template, ticket, run_id, applied, assigned, task, comment, sla = lines[0]
+		template, ticket, run_id, applied, assigned, comment, sla = lines[0]  # CHG-020: no task field
 		self.assertNotIn("lines=", template)
 		self.assertEqual((ticket, applied, sla), (self.ticket.name, 1, "ok"))
 		# AC-23 (T109): the route's own comment is posted
-		self.assertEqual((assigned, task, comment), (0, 0, 1))
+		self.assertEqual((assigned, comment), (0, 1))  # CHG-020
 		self.assertTrue(run_id)
 
 	def test_broken_routing_rules_skip_sla_check_and_log_skipped(self):
@@ -571,7 +564,7 @@ class TestRoutingUnit(RoutingTestBase):
 		self.assertEqual([a["tool"] for a in json.loads(entry.actions)], ["apply_route"])
 		logger.warning.assert_not_called()
 		(info,) = [c.args for c in logger.info.call_args_list if c.args[0].startswith("erp_ai route")]
-		self.assertEqual((info[3], info[7]), (1, "skipped"))
+		self.assertEqual((info[3], info[6]), (1, "skipped"))  # CHG-020: no task field
 
 	def test_apply_exception_keeps_earlier_error_and_adds_its_own(self):
 		set_agent_settings(routing_rules="{không phải json")
@@ -895,9 +888,9 @@ class TestRoutingAssign(AssignTestBase):
 			self._run()
 
 		(info,) = [c.args for c in logger.info.call_args_list if c.args[0].startswith("erp_ai route")]
-		self.assertIn("assigned=%d task=%d comment=%d", info[0])
+		self.assertIn("assigned=%d comment=%d", info[0])  # CHG-020
 		# AC-23 (T109): a successful route always posts its comment
-		self.assertEqual(info[3:], (1, 1, 0, 1, "ok"))
+		self.assertEqual(info[3:], (1, 1, 1, "ok"))  # CHG-020: no task field
 
 	def test_info_line_counts_the_posted_comment(self):
 		self._configure(self.team, AGENT_USER)
@@ -906,7 +899,7 @@ class TestRoutingAssign(AssignTestBase):
 			self._run()
 
 		(info,) = [c.args for c in logger.info.call_args_list if c.args[0].startswith("erp_ai route")]
-		self.assertEqual(info[3:], (1, 0, 0, 1, "ok"))
+		self.assertEqual(info[3:], (1, 0, 1, "ok"))  # CHG-020: no task field
 
 	def test_team_rule_assigns_bot_does_not(self):
 		member = make_active_agent(self)
@@ -1128,243 +1121,27 @@ class TestRoutingNoOverride(AssignTestBase):
 		self.assertEqual(entry.predicted_assignee, self.person)
 
 
-class TestRoutingTask(AssignTestBase):
-	"""(u3): a C/D ticket the bot just gave to a person also gets one linked Task for that person (AC-13)."""
+class TestRoutingNoTask(AssignTestBase):
+	"""CHG-020: routing gives a C/D ticket its owner and never a Task (the plan's Tasks wait for approval)"""
 
 	def setUp(self):
 		super().setUp()
 		_configure_c(self.team, self.person)
-		self._model_says_c()
-
-	def _model_says_c(self):
 		self.gateway.results = [make_model_result(text=CLASSIFY_C), make_model_result(stop_reason="end_turn")]
 
-	def _tasks(self):
-		return frappe.get_all("Task", filters={"ai_ticket": self.ticket.name}, pluck="name")
-
-	def _task_todos(self, user=None):
-		filters = {"reference_type": "Task"}
-		if user:
-			filters["allocated_to"] = user
-		return frappe.db.count("ToDo", filters)
-
-	def test_c_ticket_one_linked_task_assigned(self):
-		before_comments = self._said_count()
-		before_todos = self._task_todos()
+	def test_c_ticket_gets_an_owner_and_no_task(self):
 		logger = MagicMock()
 		with patch.object(frappe, "logger", return_value=logger):
 			self._run()
-
-		(task,) = self._tasks()
-		self.assertEqual(frappe.db.get_value("Task", task, "subject"), self.ticket.subject)
-		self.assertEqual(
-			frappe.get_all("ToDo", {"reference_type": "Task", "reference_name": task}, pluck="allocated_to"),
-			[self.person],
-		)
-		self.assertEqual(self._task_todos(), before_todos + 1)
+		self.assertEqual(self._task_count(), 0)
 		self.assertEqual(self._assigned_to(), [self.person])
-		(action,) = self._action("create_routed_task")
-		self.assertEqual((action["doctype"], action["name"], action["ok"]), ("Task", task, True))
-		entry = self._single_entry()
-		self.assertEqual(json.loads(entry.value_after)["task"], task)
-		self.assertEqual(json.loads(entry.value_after)["assign"], [self.person])
 		self.assertEqual(
-			[a["tool"] for a in json.loads(entry.actions)],
-			["apply_route", "assign_owner", "create_routed_task"],
+			[a["tool"] for a in json.loads(self._single_entry().actions)], ["apply_route", "assign_owner"]
 		)
-		# AC-23 (T109): one route comment names the person and the Task
-		self.assertEqual(self._said_count(), before_comments + 1)
-		self.assertIn(runner.ROUTE_TASK.format(task=task), self._comment_text())
+		self.assertNotIn("task", json.loads(self._single_entry().value_after))
+		self.assertNotIn("Task", self._comment_text())
 		(info,) = [c.args for c in logger.info.call_args_list if c.args[0].startswith("erp_ai route")]
-		self.assertIn("assigned=%d task=%d comment=%d", info[0])
-		self.assertEqual(info[3:], (1, 1, 1, 1, "ok"))
-
-	def test_rerun_keeps_one_task(self):
-		self._run()
-		(task,) = self._tasks()
-		(first,) = self._entries(entry_type="classify")
-		self._model_says_c()
-		self._run()
-
-		self.assertEqual(self._tasks(), [task])
-		self.assertEqual(self._task_todos(self.person), 1)
-		(second,) = [e for e in self._entries(entry_type="classify") if e.name != first.name]
-		# ADR-037 QĐ 4 (T112): the ticket was routed once; the second run's route step writes nothing
-		self.assertEqual(
-			json.loads(second.actions),
-			[
-				action_entry(
-					"apply_route", "HD Ticket", self.ticket.name, False, reason=runner.ROUTE_ALREADY_DONE
-				)
-			],
-		)
-
-	def test_existing_linked_task_no_new_task(self):
-		earlier = frappe.get_doc(
-			{
-				"doctype": "Task",
-				"subject": f"{PREFIX}việc có sẵn",
-				"ai_ticket": self.ticket.name,
-				"description": "có sẵn",
-			}
-		).insert()
-		before_todos = self._task_todos(self.person)
-		with patch.object(runner, "create_routed_task") as create:
-			self._run()
-
-		create.assert_not_called()
-		self.assertEqual(self._tasks(), [earlier.name])
-		self.assertEqual(self._task_todos(self.person), before_todos)
-		self.assertEqual(self._assigned_to(), [self.person])
-		(action,) = self._action("create_routed_task")
-		self.assertEqual(
-			(action["doctype"], action["ok"], action["reason"]),
-			("Task", False, "phiếu đã có Task liên kết"),
-		)
-		self.assertNotIn("task", json.loads(self._single_entry().value_after))
-
-	def test_other_category_or_no_person_no_task(self):
-		# category A: the decision does not ask for a Task
-		self.gateway.results = [
-			make_model_result(text=CLASSIFY_SCORED),
-			make_model_result(stop_reason="end_turn"),
-		]
-		with patch.object(runner, "create_routed_task") as create:
-			self._run()
-		create.assert_not_called()
-		self.assertEqual(self._assigned_to(), [self.person])
-		self.assertEqual(self._tasks(), [])
-		self.assertEqual(self._action("create_routed_task"), [])
-
-		# category C but no valid person: nothing is assigned, so no Task
-		_configure_c(self.team, "")
-		second = make_ticket(subject=f"{PREFIX}runner no person")
-		self._model_says_c()
-		with patch.object(runner, "create_routed_task") as create:
-			runner.run_for_ticket(second.name, "ticket_insert")
-		create.assert_not_called()
-		self.assertEqual(frappe.db.count("Task", {"ai_ticket": second.name}), 0)
-		(entry,) = frappe.get_all(LOG_DOCTYPE, {"ticket": second.name, "entry_type": "classify"}, ["actions"])
-		self.assertEqual(
-			[(a["tool"], a["ok"]) for a in json.loads(entry.actions)],
-			[("apply_route", True), ("assign_owner", False)],
-		)
-
-	def _disable_document_sharing(self):
-		"""Turn System Settings `disable_document_sharing` on for real; the old value comes back in the cleanup."""
-		previous = frappe.db.get_single_value("System Settings", "disable_document_sharing")
-
-		def drop_cache():
-			frappe.clear_document_cache("System Settings", "System Settings")
-			frappe.local.system_settings = None
-
-		def restore():
-			frappe.db.set_single_value("System Settings", "disable_document_sharing", previous)
-
-		self.addCleanup(drop_cache)
-		self.addCleanup(restore)
-		frappe.db.set_single_value("System Settings", "disable_document_sharing", 1)
-		drop_cache()
-
-	def test_sharing_disabled_no_task_one_comment(self):
-		# the person only has the Agent role: no Task permission, so Frappe must share the Task, and sharing is off
-		self.assertFalse(frappe.has_permission("Task", "read", user=self.person))
-		self._disable_document_sharing()
-		before_comments = self._said_count()
-		before_todos = self._task_todos()
-		self._run()
-
-		self.assertEqual(self._tasks(), [])
-		self.assertEqual(self._task_todos(), before_todos)
-		self.assertEqual(self._assigned_to(), [self.person])
-		(action,) = self._action("create_routed_task")
-		self.assertEqual((action["ok"], action["reason"]), (False, "TaskSharingDisabled"))
-		entry = self._single_entry()
-		self.assertEqual(entry.applied, 1)
-		self.assertIn("route create_routed_task: TaskSharingDisabled", entry.error)
-		self.assertNotIn(self.ticket.subject, entry.error)
-		self.assertNotIn(self.ticket.subject, entry.actions)
-		self.assertNotIn("task", json.loads(entry.value_after))
-		self.assertEqual(self._said_count(), before_comments + 1)
-		# AC-23 (T109): the request is one sentence of the one route comment
-		self.assertIn(TASK_REQUEST.format(reason=REASON_TASK_NOT_ASSIGNED), self._comment_text())
-
-	def test_other_exception_generic_reason_not_sharing(self):
-		def write_then_raise(user, subject, classification, context):
-			create_routed_task(user, subject, classification, context)
-			raise RuntimeError("deadlock found when trying to get lock")
-
-		before_comments = self._said_count()
-		before_todos = self._task_todos()
-		with patch.object(runner, "create_routed_task", side_effect=write_then_raise) as create:
-			self._run()
-
-		create.assert_called_once()
-		self.assertEqual(self._tasks(), [])
-		self.assertEqual(self._task_todos(), before_todos)
-		self.assertEqual(self._assigned_to(), [self.person])
-		(action,) = self._action("create_routed_task")
-		self.assertEqual((action["ok"], action["reason"]), (False, "RuntimeError"))
-		entry = self._single_entry()
-		self.assertIn("route create_routed_task: RuntimeError", entry.error)
-		self.assertNotIn("deadlock", entry.error + entry.actions)
-		self.assertEqual(self._said_count(), before_comments + 1)
-		text = self._comment_text()
-		# AC-23 (T109): the request is one sentence of the one route comment
-		self.assertIn(TASK_REQUEST.format(reason=REASON_TASK_FAILED), text)
-		self.assertNotIn(REASON_TASK_NOT_ASSIGNED, text)
-		self.assertNotIn("deadlock", text)
-
-	def test_refused_task_without_exception_no_task_no_comment(self):
-		refusal = {"ok": False, "reason": "thiếu quyền tạo Task"}
-		before_comments = self._said_count()
-		before_todos = self._task_todos(self.person)
-		with patch.object(runner, "create_routed_task", return_value=refusal) as create:
-			self._run()
-
-		create.assert_called_once()
-		self.assertEqual(self._tasks(), [])
-		self.assertEqual(self._task_todos(self.person), before_todos)
-		self.assertEqual(self._assigned_to(), [self.person])
-		(action,) = self._action("create_routed_task")
-		self.assertEqual((action["ok"], action["reason"]), (False, "thiếu quyền tạo Task"))
-		# AC-23 (T109): the route's own comment, with no Task request in it
-		self.assertEqual(self._said_count(), before_comments + 1)
-		self.assertNotIn(TASK_REQUEST.split("{")[0], self._comment_text())
-		self.assertNotIn("task", json.loads(self._single_entry().value_after))
-
-	def test_preassigned_by_human_no_task_no_comment(self):
-		earlier = make_active_agent(self)
-		assign_to.add({"assign_to": [earlier], "doctype": "HD Ticket", "name": self.ticket.name})
-		before_comments = self._said_count()
-		with patch.object(runner, "create_routed_task") as create:
-			self._run()
-
-		create.assert_not_called()
-		self.assertEqual(self._tasks(), [])
-		self.assertEqual(self._assigned_to(), [earlier])
-		# AC-23 (T109): the route's own comment is the one comment
-		self.assertEqual(self._said_count(), before_comments + 1)
-		self.assertEqual(
-			[a["tool"] for a in json.loads(self._single_entry().actions)],
-			["apply_route", "assign_owner"],
-		)
-
-	def test_preassigned_by_rule_no_task_no_comment(self):
-		member = make_active_agent(self)
-		team = make_team(self, with_rule=True, rule_users=(member,))
-		_configure_c(team, self.person)
-		before_comments = self._said_count()
-		with patch.object(runner, "create_routed_task") as create:
-			self._run()
-
-		create.assert_not_called()
-		self.assertEqual(self._tasks(), [])
-		self.assertEqual(self._assigned_to(), [member])
-		# AC-23 (T109): the route's own comment is the one comment
-		self.assertEqual(self._said_count(), before_comments + 1)
-		(action,) = self._action("assign_owner")
-		self.assertEqual(action["reason"], f"phiếu đã có người được gán: {member}")
+		self.assertNotIn("task=", info[0])
 
 
 class TestRoutingLog(RoutingTestBase):
@@ -1450,7 +1227,7 @@ class TestRoutingLog(RoutingTestBase):
 		self.assertEqual(changed, set(TRACKED_TICKET_FIELDS))
 		value_before, value_after = json.loads(entry.value_before), json.loads(entry.value_after)
 		self.assertEqual(set(value_before), {"ticket"})
-		self.assertEqual(set(value_after), {"ticket", "assign", "task"})
+		self.assertEqual(set(value_after), {"ticket", "assign"})  # CHG-020: no "task" key
 		self.assertEqual(set(value_before["ticket"]), changed)
 		self.assertEqual(set(value_after["ticket"]), changed)
 		for field in changed:
@@ -1462,15 +1239,13 @@ class TestRoutingLog(RoutingTestBase):
 		)
 		self.assertEqual(todo, person)
 		self.assertEqual(value_after["assign"], [todo])
-		(task,) = frappe.get_all("Task", {"ai_ticket": ticket}, pluck="name")
-		self.assertEqual(value_after["task"], task)
+		self.assertEqual(frappe.db.count("Task", {"ai_ticket": ticket}), 0)  # CHG-020: routing makes no Task
 		# T116 (design-w1-fixes-12 Điểm 1, loại G): a guidance run's route posts no comment of its own; the guidance comment is the reason row's write
 		self.assertEqual(
 			[(a["tool"], a["doctype"], a["name"], a["ok"]) for a in json.loads(entry.actions)],
 			[
 				("apply_route", "HD Ticket", ticket, True),
 				("assign_owner", "HD Ticket", person, True),
-				("create_routed_task", "Task", task, True),
 			],
 		)
 
@@ -1502,27 +1277,6 @@ class TestRoutingLog(RoutingTestBase):
 				frappe.get_all("ToDo", {"reference_name": ticket.name}, pluck="allocated_to"), [earlier]
 			)
 			self.assertEqual(frappe.db.count("Task", {"ai_ticket": ticket.name}), 0)
-
-		with self.subTest("already has a Task"):
-			existing = []
-
-			def add_task(ticket):
-				task = frappe.get_doc(
-					{
-						"doctype": "Task",
-						"subject": f"{PREFIX}việc có sẵn",
-						"ai_ticket": ticket.name,
-						"description": "có sẵn",
-					}
-				).insert()
-				existing.append(task.name)
-
-			ticket, entry, actions = self._run_new_ticket(add_task)
-			self.assertEqual(list(actions), ["apply_route", "assign_owner", "create_routed_task"])
-			self.assertIs(actions["create_routed_task"]["ok"], False)
-			self.assertEqual(actions["create_routed_task"]["reason"], "phiếu đã có Task liên kết")
-			self.assertEqual(frappe.get_all("Task", {"ai_ticket": ticket.name}, pluck="name"), existing)
-			self.assertNotIn("task", json.loads(entry.value_after))
 
 
 class TestRoutingInjection(AssignTestBase):
@@ -1649,7 +1403,7 @@ class TestRoutingPermissions(AssignTestBase):
 		return frappe.db.count("Has Role", {"parent": AGENT_USER, "parenttype": "User"})
 
 	def _run_success_cases(self):
-		"""A C ticket (route, assignment, Task), then one whose person is the agent account (comment)."""
+		"""A C ticket (route, assignment), then one whose person is the agent account (comment)."""
 		_configure_c(self.team, self.person)
 		self.gateway.results = [make_model_result(text=CLASSIFY_C), make_model_result(stop_reason="end_turn")]
 		self._run()
@@ -2546,7 +2300,7 @@ class TestRunnerHooks(RoutingTestBase):
 
 class TestOneCommentPerAction(AssignTestBase):
 	"""AC-23 (T109, U4b.md:246-247, Fix 6): a successful route posts exactly one comment that says what was
-	classified, given and created. `_route` is called directly (the mode without the collector, w1.md:103)."""
+	classified and given. `_route` is called directly (the mode without the collector, w1.md:103)."""
 
 	def _route_once(self):
 		args = self._route_args()
@@ -2560,22 +2314,21 @@ class TestOneCommentPerAction(AssignTestBase):
 	def _fields_line(self, team):
 		return runner.ROUTE_DONE.format(fields=f"Loại {ROUTE_TYPE}, Nhóm {team}, Ưu tiên Urgent")
 
-	def test_route_success_one_comment_lists_fields_assignee_task(self):
+	def test_route_success_one_comment_lists_fields_and_assignee(self):
 		_configure_c(self.team, self.person)
 		self.gateway.results = [make_model_result(text=CLASSIFY_C), make_model_result(stop_reason="end_turn")]
 		lines, text = self._route_once()
 
-		(task,) = frappe.get_all("Task", {"ai_ticket": self.ticket.name}, pluck="name")
+		self.assertEqual(frappe.db.count("Task", {"ai_ticket": self.ticket.name}), 0)  # CHG-020
 		expected = [
 			runner.ROUTE_DONE.format(fields=f"Loại {ROUTE_TYPE}, Nhóm {self.team}, Ưu tiên High"),
 			runner.ROUTE_ASSIGNED.format(person=get_fullname(self.person)),
-			runner.ROUTE_TASK.format(task=task),
 		]
 		self.assertEqual(lines, expected)
 		self.assertEqual(text, "\n".join(expected))
 		self.assertEqual(
 			[a["tool"] for a in json.loads(self._single_entry().actions)],
-			["apply_route", "assign_owner", "create_routed_task", "post_routing_comment"],
+			["apply_route", "assign_owner", "post_routing_comment"],  # CHG-020
 		)
 
 	def test_success_with_failure_line_still_one_comment(self):
@@ -2730,14 +2483,13 @@ class TestRouteOnce(AssignTestBase):
 		return doc.name
 
 	def _route_args(self, ticket, run):
-		"""Everything `_route` takes after the log row name: classification, decision, context, switch, subject."""
+		"""Everything `_route` takes after the log row name: classification, decision, context, switch."""
 		classification = Classification(category="A", confidence="Cao", confidence_pct=90)
 		decision = RouteDecision(
 			ticket_type=None,
 			agent_group=None,
 			priority=None,
 			assignee=ROUTE_ONCE_PERSON,
-			needs_task=False,
 			notes=(),
 		)
 		context = ToolContext(
@@ -2748,7 +2500,7 @@ class TestRouteOnce(AssignTestBase):
 			category_mapping={},
 			agent_user=AGENT_USER,
 		)
-		return classification, decision, context, True, f"{PREFIX}route once"
+		return classification, decision, context, True  # CHG-020: `_route` takes no subject any more
 
 	@contextmanager
 	def _route_units(self):

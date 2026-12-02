@@ -53,6 +53,7 @@ from erp_ai.agent.tools.write_ticket import (
 	GUIDANCE_SECTIONS,
 	HINT_FIELD,
 	REASON_GUIDANCE_EXISTS,
+	REASON_HUMAN_FILLED,
 	REASON_NO_CONTENT,
 	ROUTE_DONE,
 	SECTION_DECIDE,
@@ -161,6 +162,8 @@ NO_SLA_REASON = "chưa có SLA áp vào phiếu"
 REASON_TASK_EXISTS = "phiếu đã có Task liên kết"
 # The route comment's own sentences (U4b.md:210-214); ROUTE_DONE and FIELD_LABELS come from write_ticket (U4b-8).
 ROUTE_NO_CHANGE = "Bot đã phân loại phiếu, các trường đã đúng nên không đổi."
+# The person typed all three fields at creation: the bot kept them, it did not judge them right.
+ROUTE_KEPT_HUMAN = "Bot giữ nguyên phân loại người tạo phiếu đã chọn."
 ROUTE_ASSIGNED = "Đã gán cho {person}."
 # CHG-011: the person came from the tag table of ERP AI Setting.
 ROUTE_ASSIGNED_BY_TAG = "Đã gán cho {person} (theo tag {tag})."
@@ -1136,6 +1139,7 @@ def _route(
 				decision.assignee_tag,
 				decision.assignee_default,
 				tag_row,
+				kept_human=_all_fields_typed(decision),
 			)
 			others = [*lines, *([split_text] if split_text else [])]
 			lines = [*done, *others]
@@ -1328,20 +1332,37 @@ def _collect_route_lines(run_id, done, others) -> bool:
 	return bool(done or others)
 
 
+def _all_fields_typed(decision) -> bool:
+	"""Every classification field of `decision` was kept as the person typed it at creation (`keep_human_fields`)."""
+	kept = {note["field"] for note in decision.notes if note.get("reason") == REASON_HUMAN_FILLED}
+	return set(CLASSIFICATION_FIELDS) <= kept
+
+
 def _route_lines(
-	result, assigned, task, watcher, labelled=(), assigned_tag=None, assigned_default=False, tag_row=None
+	result,
+	assigned,
+	task,
+	watcher,
+	labelled=(),
+	assigned_tag=None,
+	assigned_default=False,
+	tag_row=None,
+	*,
+	kept_human=False,
 ) -> list[str]:
 	"""The route comment's own sentences (U4b.md:247): fields written, labels given (ADR-049), person given, Task
 	created, watcher added.
 
-	Fixed text with names only, never the ticket's content. No field changed → the "already right" sentence.
+	Fixed text with names only, never the ticket's content. No field changed → the "already right" sentence, or the
+	"kept the person's choice" one when `kept_human` (the person typed all three fields at creation).
 	"""
 	fields = ", ".join(
 		f"{FIELD_LABELS[field]} {value}"
 		for field, value in (result.get("after") or {}).items()
 		if field in FIELD_LABELS
 	)
-	lines = [ROUTE_DONE.format(fields=fields) if fields else ROUTE_NO_CHANGE]
+	unchanged = ROUTE_KEPT_HUMAN if kept_human else ROUTE_NO_CHANGE
+	lines = [ROUTE_DONE.format(fields=fields) if fields else unchanged]
 	if labelled:
 		lines.append(ROUTE_LABELS.format(labels=", ".join(labelled)))
 	if tag_row:

@@ -29,6 +29,7 @@ Mọi thay đổi đáng chú ý của app `erp_ai` được ghi ở đây. Đ�
 - Ô chỉ đọc `privilege_alert_checked_until` trên `ERP AI Setting` (nhóm cảnh báo, sau `alert_recipients`): mốc "đã báo tới đâu" của cảnh báo phân quyền hằng ngày, chỉ job ghi, người lưu form không đổi được. Single nên không đổi bảng; cần `bench migrate` để form có ô này (FEAT-005)
 
 ### Changed
+- Phiếu mới mà người tạo đã điền đủ loại phiếu, nhóm và ưu tiên (kể cả đã gán người) nay vẫn được bot chạy ngay lúc tạo: bot giữ nguyên ba trường và người đã gán, vẫn phân loại cho việc của mình (gắn tag, điểm, ghi `ERP AI Log`), rồi đưa hướng xử lý hoặc tự làm như phiếu chưa phân loại. Trước đây bot bỏ qua phiếu này và khung bot ghi "Không chạy: phiếu đã có đủ phân loại khi tạo"; dòng cũ vẫn hiện như vậy. Dòng "Đã làm" của phiếu này ghi "Bot giữ nguyên phân loại người tạo phiếu đã chọn." thay cho "các trường đã đúng nên không đổi". Lịch quét bù 15 phút vẫn không xếp lại phiếu đủ ba trường
 - Câu trả lời đầu tiên của comment `@ai` được giữ lại một khoảng ngẫu nhiên 3–5 giây (mặc định, chỉnh được) kể từ lúc chỉ báo bắt đầu; không có độ trễ cho phiếu mới, và không vượt hạn chót của lần chạy (FEAT-002)
 - Script của bản ghi HD Form Script `ERP AI Agent Status` nay cũng dựng khu vực trao đổi với bot; khi khu vực mở, chỉ báo trạng thái nằm trong khu vực, khi đóng nó về góc dưới phải như cũ (FEAT-003)
 - `erp_ai.agent.policy` có thêm `get_trigger_keyword()`; `contains_keyword` không đổi (FEAT-003)

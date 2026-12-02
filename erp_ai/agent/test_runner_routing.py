@@ -1774,6 +1774,40 @@ class TestHumanFilledFields(RoutingTestBase):
 					]
 					self.assertEqual([item["field"] for item in kept], list(typed))
 
+	def test_all_three_typed_and_assigned_kept_and_guided(self):
+		# The person typed all three fields and gave the ticket to someone at creation: the creation run keeps
+		# both, still classifies for its own work, and posts its guidance saying it kept the person's choice.
+		earlier, other = make_active_agent(self), make_active_agent(self)
+		assignees = {cat: {"default": other, "prefixes": {}} for cat in "ABCF"}
+		set_agent_settings(auto_assign_enabled=1, routing_rules=make_routing_rules(assignees=assignees))
+		ticket = self._typed_ticket(CLASSIFICATION_FIELDS)
+		assign_to.add({"assign_to": [earlier], "doctype": "HD Ticket", "name": ticket})
+
+		entry = self._run_insert(ticket)
+
+		row = frappe.db.get_value("HD Ticket", ticket, CLASSIFICATION_FIELDS, as_dict=True)
+		self.assertEqual(dict(row), self.typed_values)
+		self.assertEqual(
+			frappe.get_all(
+				"ToDo", {"reference_type": "HD Ticket", "reference_name": ticket}, pluck="allocated_to"
+			),
+			[earlier],
+		)
+		self.assertEqual(entry.applied, 1)
+		self.assertEqual(json.loads(entry.created_labels), self.typed_values)
+		self.assertEqual(self.gateway.call_count, 2)
+		(posted,) = [
+			action
+			for actions in frappe.get_all(
+				LOG_DOCTYPE, {"ticket": ticket, "entry_type": "reason"}, pluck="actions"
+			)
+			for action in json.loads(actions or "[]")
+			if action["tool"] == runner.GUIDANCE_TOOL and action["ok"]
+		]
+		comment = frappe.db.get_value(MESSAGE_DOCTYPE, posted["name"], "content")
+		self.assertIn(runner.ROUTE_KEPT_HUMAN, comment)
+		self.assertNotIn(runner.ROUTE_NO_CHANGE, comment)
+
 	def test_log_keeps_model_prediction_and_created_labels(self):
 		ticket = self._typed_ticket(("priority",))
 		entry = self._run_insert(ticket)

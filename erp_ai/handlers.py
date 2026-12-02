@@ -18,7 +18,6 @@ from erp_ai.constants import (
 	SKIP_AGENT_DISABLED,
 	SKIP_CREATED_BY_AGENT,
 	SKIP_NOT_SENDABLE,
-	SKIP_PREFILLED,
 	TRIGGER_COMMENT_MENTION,
 	TRIGGER_KB_DRAFT,
 	TRIGGER_REQUESTER_REPLY,
@@ -55,7 +54,6 @@ def _record_refusal(ticket, trigger, skip_reason):
 
 def ticket_before_insert(doc, method=None):
 	# Runs before Helpdesk fills defaults, so it sees only what the person typed.
-	doc.flags.erp_ai_prefilled = all(doc.get(field) for field in CLASSIFICATION_FIELDS)
 	# Kept in a flag, not the field: Frappe resets permlevel 8 fields of a creator without that level.
 	doc.flags[CREATED_LABELS_FLAG] = {
 		field: doc.get(field) for field in CLASSIFICATION_FIELDS if doc.get(field)
@@ -70,8 +68,8 @@ def ticket_after_insert(doc, method=None):
 		skip_reason = SKIP_CREATED_BY_AGENT
 	elif refusal := policy.send_refusal(doc):
 		skip_reason = f"{SKIP_NOT_SENDABLE}:{refusal}"
-	elif doc.flags.erp_ai_prefilled:
-		skip_reason = SKIP_PREFILLED
+	# A ticket the person classified (and assigned) in full still gets its run: the run keeps every typed field
+	# and an existing assignee, and gives the guidance or does the work.
 
 	if skip_reason:
 		_log_decision(doc.name, TRIGGER_TICKET_INSERT, "skipped", skip_reason)

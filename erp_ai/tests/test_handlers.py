@@ -159,23 +159,6 @@ class TestTicketHandlers(HandlerTestCase):
 		self.assertEqual(kwargs["job_id"], f"erp_ai::{ticket.name}::ticket_insert")
 		self.assertEqual(self.gateway.call_count, 0)
 
-	def test_before_insert_sets_prefilled_flag_only_when_all_fields_given(self):
-		full = frappe.get_doc(
-			{
-				"doctype": "HD Ticket",
-				"subject": f"{PREFIX}flag",
-				"ticket_type": TICKET_TYPE,
-				"agent_group": OPEN_TEAM,
-				"priority": "Medium",
-			}
-		)
-		handlers.ticket_before_insert(full)
-		self.assertIs(full.flags.erp_ai_prefilled, True)
-
-		partial = frappe.get_doc({"doctype": "HD Ticket", "subject": f"{PREFIX}flag", "priority": "Medium"})
-		handlers.ticket_before_insert(partial)
-		self.assertIs(partial.flags.erp_ai_prefilled, False)
-
 	def test_disabled_agent_new_ticket_no_job_no_model_call(self):
 		set_agent_settings(enabled=0)
 
@@ -185,15 +168,25 @@ class TestTicketHandlers(HandlerTestCase):
 		self.assertEqual(self.enqueue.call_count, 0)
 		self.assertEqual(self.gateway.call_count, 0)
 
-	def test_prefilled_ticket_no_job(self):
-		make_ticket(
+	def test_prefilled_ticket_enqueues_one_job(self):
+		# A person who typed all three fields still gets the bot's guidance on the new ticket; the run keeps
+		# the typed values (FEAT-007 AC-21), so the creation run is not skipped.
+		ticket = make_ticket(
 			subject=f"{PREFIX}prefilled",
 			ticket_type=TICKET_TYPE,
 			agent_group=OPEN_TEAM,
 			priority="Medium",
 		)
 
-		self.assertEqual(self._jobs(), [])
+		jobs = self._jobs()
+		self.assertEqual(len(jobs), 1)
+		self.assertEqual(jobs[0].kwargs["trigger"], "ticket_insert")
+		self.assertEqual(jobs[0].kwargs["ticket_name"], ticket.name)
+		self.assertFalse(
+			frappe.db.exists(
+				LOG_DOCTYPE, {"ticket": ticket.name, "entry_type": "run_event", "stop_reason": "prefilled"}
+			)
+		)
 
 	def test_partially_prefilled_ticket_enqueues_job(self):
 		make_ticket(subject=f"{PREFIX}partial", ticket_type=TICKET_TYPE, priority="Medium")
@@ -1328,16 +1321,14 @@ class TestHandlerRefusalRows(HandlerTestCase):
 			)
 		]
 
-	def test_new_ticket_seven_reasons(self):
-		# AC-7: a ticket the bot skips at creation says why from its first opening: one row, made at creation
+	def test_new_ticket_six_reasons(self):
+		# AC-7: a ticket the bot skips at creation says why from its first opening: one row, made at creation.
+		# A ticket typed in full is no longer skipped (test_prefilled_ticket_enqueues_one_job).
 		before = frappe.utils.now_datetime()
 		set_agent_settings(enabled=0)
 		tickets = {"agent_disabled": self._created()}
 		set_agent_settings(enabled=1)
 		tickets["created_by_agent"] = self._created(user=AGENT_USER)
-		tickets["prefilled"] = self._created(
-			ticket_type=TICKET_TYPE, agent_group=OPEN_TEAM, priority="Medium"
-		)
 		tickets["not_sendable:opted_out"] = self._created(ai_opt_out=1)
 		tickets["not_sendable:excluded_team"] = self._created(agent_group=EXCLUDED_TEAM)
 		tickets["not_sendable:excluded_title"] = self._created(subject=f"{self.TITLE_PREFIX} lương")

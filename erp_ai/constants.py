@@ -74,7 +74,7 @@ PANEL_METHODS = (
 	"erp_ai.ticket_panel.send_message",
 	# CHG-008 (ADR-044 QĐ 1): the panel's one decision method, for every action of `ticket_panel.PANEL_DECISIONS`.
 	"erp_ai.ticket_panel.decide_proposal",
-	# CHG-017: the Duyệt / Không duyệt buttons under the bot's finished work.
+	# CHG-017: the close buttons under the bot's finished work ("Xác nhận xong, đóng phiếu" / "Chưa đạt" since CHG-019).
 	"erp_ai.ticket_panel.decide_result",
 	# CHG-019 (panel buttons): "Cho bot làm" under the bot's newest message with steps.
 	"erp_ai.ticket_panel.approve_steps",

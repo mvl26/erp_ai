@@ -354,3 +354,48 @@ class TestDecideResultBlocked(ResultCase):
 		frappe.db.set_value("Task", task.name, "status", "Completed")
 		self._decide("approve")
 		self.assertEqual(self._status(), lifecycle.STATUS_RESOLVED)
+
+
+class TestResultTexts(ResultCase):
+	"""CHG-019: new fixed texts for the two close buttons; the texts written before still mean the same."""
+
+	OLD_APPROVED = "Đã duyệt kết quả: phiếu chuyển sang Resolved."
+	OLD_REJECTED = "Không duyệt kết quả: bot hỏi tôi chưa đạt ở điểm nào."
+
+	def test_new_texts(self):
+		self.assertEqual(prompts.RESULT_APPROVED_TEXT, "Đã xác nhận xong: phiếu chuyển sang Resolved.")
+		self.assertEqual(prompts.RESULT_REJECTED_TEXT, "Chưa đạt: bot hỏi tôi chưa đạt ở điểm nào.")
+		self.assertEqual(prompts.RESULT_APPROVED_TEXTS, (prompts.RESULT_APPROVED_TEXT, self.OLD_APPROVED))
+		self.assertEqual(prompts.RESULT_REJECTED_TEXTS, (prompts.RESULT_REJECTED_TEXT, self.OLD_REJECTED))
+		# the task of the run a "Chưa đạt" click starts names the button by its new name
+		self.assertIn("Người dùng bấm Chưa đạt cho kết quả bạn đã làm", prompts.TASK_RESULT_REJECTED)
+
+	def test_old_approved_text_calls_no_run(self):
+		for text in (self.OLD_APPROVED, f" {prompts.RESULT_APPROVED_TEXT}\n"):
+			with self.subTest(text=text):
+				_say(self.ticket, text, INSTRUCTOR)
+		self.enqueue.assert_not_called()
+
+	def test_old_rejected_text_still_blocks_the_confirm_and_asks_what_fell_short(self):
+		post_bot_guidance(self.ticket)
+		_say(self.ticket, self.OLD_REJECTED, INSTRUCTOR)
+		_say(self.ticket, "Kết quả chưa đạt ở điểm nào?", AGENT_USER, "de_xuat")
+		self.assertNotIn("confirm", self._flags())
+		conversation = [{"author": "A", "role": "chỉ thị", "content": self.OLD_REJECTED}]
+		task = prompts.build_initial_message(
+			{"subject": "s"}, [], TRIGGER_COMMENT_MENTION, None, conversation=conversation
+		)
+		self.assertIn(prompts.TASK_RESULT_REJECTED, task)
+
+	def test_the_buttons_write_the_new_texts(self):
+		post_bot_guidance(self.ticket)
+		rejected = self._decide("reject")["message"]
+		self.assertEqual(
+			frappe.db.get_value(MESSAGE_DOCTYPE, rejected, "content"), prompts.RESULT_REJECTED_TEXT
+		)
+		_say(self.ticket, "Thiếu mục C", INSTRUCTOR)
+		_say(self.ticket, "Đã làm C", AGENT_USER, "de_xuat")
+		approved = self._decide("approve")["message"]
+		self.assertEqual(
+			frappe.db.get_value(MESSAGE_DOCTYPE, approved, "content"), prompts.RESULT_APPROVED_TEXT
+		)

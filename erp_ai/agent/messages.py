@@ -9,7 +9,7 @@ from erp_ai.agent import lifecycle
 from erp_ai.agent.prompts import (
 	APPROVE_STEPS_TEXT,
 	MAX_COMMENTS,
-	RESULT_REJECTED_TEXT,
+	RESULT_REJECTED_TEXTS,
 )
 from erp_ai.agent.run_status import announce_message
 from erp_ai.constants import (
@@ -279,7 +279,7 @@ def _has_result(ticket: str, shaped: list[dict]) -> bool:
 def _rejected_unanswered(shaped: list[dict]) -> bool:
 	"""The newest person's message is the "Chưa đạt" text: the bot is to find out what fell short (CHG-017)."""
 	people = [m for m in shaped if not m["is_bot"]]
-	return bool(people) and people[-1]["text"].strip() == RESULT_REJECTED_TEXT
+	return bool(people) and people[-1]["text"].strip() in RESULT_REJECTED_TEXTS
 
 
 def _blockers(ticket: str) -> dict | None:

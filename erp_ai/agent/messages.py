@@ -6,7 +6,12 @@ import frappe
 from frappe.utils import format_datetime, get_fullname
 
 from erp_ai.agent import lifecycle
-from erp_ai.agent.prompts import APPROVE_GUIDANCE_OFFER, MAX_COMMENTS, RESULT_REJECTED_TEXT
+from erp_ai.agent.prompts import (
+	APPROVE_GUIDANCE_OFFER,
+	APPROVE_GUIDANCE_TEXT,
+	MAX_COMMENTS,
+	RESULT_REJECTED_TEXT,
+)
 from erp_ai.agent.run_status import announce_message
 from erp_ai.constants import AGENT_USER, LOG_DOCTYPE, MESSAGE_DOCTYPE
 
@@ -56,6 +61,16 @@ def _rows(ticket: str, limit: int) -> list:
 		order_by="creation desc, name desc",
 		limit_page_length=limit,
 	)
+
+
+def is_plan_approval(ticket: str, message_name: str | None) -> bool:
+	"""CHG-020: the one place that says what an approval is; CHG-019 replaces only this test."""
+	if not message_name:
+		return False
+	content = frappe.db.get_value(MESSAGE_DOCTYPE, {"name": message_name, "ticket": ticket}, "content")
+	if content is None:
+		return False
+	return content.strip() == APPROVE_GUIDANCE_TEXT
 
 
 def history(ticket: str, limit: int = MAX_COMMENTS) -> list[dict]:

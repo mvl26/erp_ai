@@ -15,7 +15,7 @@ from erp_ai.agent.answer_delay import AnswerDelay
 from erp_ai.agent.authority import TITLE_WRONG_USER as TITLE_WRONG_USER  # re-export, U1.md:264
 from erp_ai.agent.classification import load_mapping, parse_classification, split_request_comment
 from erp_ai.agent.messages import history as conversation_history
-from erp_ai.agent.messages import typed_by_people
+from erp_ai.agent.messages import is_plan_approval, typed_by_people
 from erp_ai.agent.prompts import (
 	LATER_MESSAGES_MAX,
 	TICKET_FIELD_LABELS,
@@ -408,6 +408,7 @@ def _run(ticket_name, trigger, message_name=None, communication_name=None, run_i
 				reply_enabled=not kb_run and lifecycle.lifecycle_settings(settings).reply,
 				kb_draft_run=kb_run,
 				in_conversation=trigger == TRIGGER_COMMENT_MENTION,
+				approval_run=not kb_run and _approval_run(ticket_name, trigger, message_name),
 			)
 			# ADR-036 QĐ 7: the one count, read once; the mode is chosen once the classification is known
 			posted = count_guidance(ticket_name) > 0
@@ -564,6 +565,11 @@ def _ticket_field_values(ticket_name: str, field_map: dict[str, str]) -> dict[st
 		for key, fieldname in field_map.items()
 		if row.get(fieldname) not in (None, "")
 	}
+
+
+def _approval_run(ticket_name: str, trigger: str, message_name: str | None) -> bool:
+	"""CHG-020: the run was started by the "Duyệt hướng xử lý" click."""
+	return trigger == TRIGGER_COMMENT_MENTION and is_plan_approval(ticket_name, message_name)
 
 
 def _below_threshold(pct, threshold, instructor, act_now):

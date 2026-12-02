@@ -5,7 +5,8 @@ from frappe.realtime import get_doc_room
 from frappe.tests.utils import FrappeTestCase
 from helpdesk.test_utils import make_ticket
 
-from erp_ai.agent.messages import add_message, history, thread, typed_by_people
+from erp_ai.agent.messages import add_message, history, is_plan_approval, thread, typed_by_people
+from erp_ai.agent.prompts import APPROVE_GUIDANCE_TEXT
 from erp_ai.constants import AGENT_USER, MESSAGE_DOCTYPE
 from erp_ai.test_utils import pin_agent_roles
 
@@ -32,6 +33,27 @@ class TestMessages(FrappeTestCase):
 
 	def count(self):
 		return frappe.db.count(MESSAGE_DOCTYPE, {"ticket": self.ticket})
+
+	def _person_message(self, text, ticket=None) -> str:
+		with patch.object(frappe, "enqueue"):
+			return add_message(ticket or self.ticket, text, trusted=True)
+
+	def test_is_plan_approval_exact_text_after_strip(self):
+		for text, expected in (
+			(APPROVE_GUIDANCE_TEXT, True),
+			(f"  {APPROVE_GUIDANCE_TEXT}\n", True),
+			(f"{APPROVE_GUIDANCE_TEXT} và tạo thêm Task", False),
+			("ok duyệt", False),
+		):
+			with self.subTest(text=text):
+				self.assertIs(is_plan_approval(self.ticket, self._person_message(text)), expected)
+
+	def test_is_plan_approval_reads_only_this_tickets_message(self):
+		other = make_ticket().name
+		name = self._person_message(APPROVE_GUIDANCE_TEXT, ticket=other)
+		self.assertFalse(is_plan_approval(self.ticket, name))
+		self.assertFalse(is_plan_approval(self.ticket, None))
+		self.assertFalse(is_plan_approval(self.ticket, "no-such-message"))
 
 	def test_add_message_publishes_doc_update_to_the_ticket_room(self):
 		room = get_doc_room("HD Ticket", self.ticket)

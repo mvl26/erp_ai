@@ -20,6 +20,7 @@ class GrantInputs:
 	below_threshold: bool = False
 	reply_enabled: bool = False
 	kb_draft_run: bool = False
+	approval_run: bool = False  # CHG-020
 
 
 @dataclass(frozen=True)
@@ -47,6 +48,7 @@ class ToolContext:
 	# answer, the run still answers there (CHG-003 Amendment 3).
 	in_conversation: bool = False
 	server_script_read: bool = False  # 2026-11-27: the read-only Server Script tools
+	approval_run: bool = False  # CHG-020: the run was started by the "Duyệt hướng xử lý" click
 
 	def grant_inputs(self) -> GrantInputs:
 		switches = PermissionSwitches(
@@ -67,6 +69,7 @@ class ToolContext:
 			below_threshold=self.below_threshold,
 			reply_enabled=self.reply_enabled,
 			kb_draft_run=self.kb_draft_run,
+			approval_run=self.approval_run,
 		)
 
 

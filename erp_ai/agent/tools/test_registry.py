@@ -375,9 +375,12 @@ class TestRegistry(FrappeTestCase):
 				("console", False),  # CHG-010
 				("in_conversation", False),
 				("server_script_read", False),  # 2026-11-27: the read-only Server Script tools
+				("approval_run", False),  # CHG-020
 			],
 		)
-		self.assertEqual(len(fields), 21)  # CHG-010: + console; 2026-11-27: + server_script_read
+		self.assertEqual(
+			len(fields), 22
+		)  # CHG-010: + console; 2026-11-27: + server_script_read; CHG-020: + approval_run
 
 	def test_grant_functions_take_grant_inputs_without_default(self):
 		for function in (registry.grant, get_tool_schemas):
@@ -1071,6 +1074,9 @@ class TestGrantInputs(FrappeTestCase):
 		for field, switches in switch_of_field.items():
 			context = dataclasses.replace(base, **{field: True})
 			self.assertEqual(context.grant_inputs().switches, PermissionSwitches(**switches), field)
+		for approval_run in (False, True):  # CHG-020
+			context = dataclasses.replace(base, approval_run=approval_run)
+			self.assertIs(context.grant_inputs().approval_run, approval_run)
 		for over_budget in (False, True):
 			for below_threshold in (False, True):
 				context = dataclasses.replace(base, over_budget=over_budget, below_threshold=below_threshold)

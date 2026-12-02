@@ -342,14 +342,13 @@ STATUS_SCRIPT_REQUIRED = (
 	r"Bot có thể không trả lời khi đang tắt, đang ở chế độ chỉ ghi nhận, "
 	r"phiếu không dùng AI hoặc thuộc nhóm loại trừ, đã hết lượt hôm nay, "
 	r"hoặc đang trả lời tin trước của phiếu này \(khi đó hãy gửi lại sau\)\. "
-	r"Nhận định và hướng xử lý của bot là tin trong ngăn này; người có vai trò ERP AI Instructor bấm "
-	r"\"Duyệt hướng xử lý\" dưới tin đó \(nút chỉ có khi bot còn việc tự làm\) thì bot làm theo\.",
-	# ADR-050: the approve button under the newest guidance of the bot sends the fixed approval text through submit.
-	r'TEXT_APPROVE_GUIDANCE = "Duyệt hướng xử lý";',
-	r"message\?\.is_bot && message\?\.kind === KIND_GUIDANCE",
-	# CHG-010: the button shows only under a guidance the server marks approvable.
-	r"index === newestGuidance && message\?\.approvable",
-	r"panel\.inputEl\.value = APPROVE_GUIDANCE_TEXT;\s*submit\(\);",
+	# CHG-019 (panel buttons): the steps and "Cho bot làm" under the newest message replace the approve sentence.
+	r"Nhận định và hướng xử lý của bot là tin trong ngăn này\. Bot còn bước tự làm được thì dưới tin mới nhất có "
+	r"danh sách các bước và nút \"Cho bot làm\" cho người có vai trò ERP AI Instructor hoặc người được giao "
+	r"phiếu; bot làm xong thì có nút \"Xác nhận xong, đóng phiếu\"\.",
+	# CHG-019: only the newest message gets buttons; the click calls approve_steps with that message.
+	r"messageRow\(message, index === messages\.length - 1, viewer\)",
+	r'\.call\("erp_ai\.ticket_panel\.approve_steps", \{ ticket, message: message\.name \}\)',
 	r'TEXT_LOAD_FAILED = "Không tải được dữ liệu của khu vực\. Hãy đóng rồi mở lại\."',
 	r"\(docked \? state\.panel\.slotEl : document\.body\)\.appendChild\(el\)",
 	# T12: stale-result guard (design F1 reload).
@@ -450,7 +449,8 @@ STATUS_SCRIPT_REQUIRED = (
 	# T6 review ruling: a card without a name has no button; a failed card render clears only the proposals.
 	r'const name = String\(card\?\.name \?\? ""\);\s*if \(!name\) \{\s*return row;',
 	# CHG-010: a failed card build renders the messages without cards and clears the card error line (AC-11).
-	r'renderThread\(data\);\s*panel\.errorEl\.textContent = "";',
+	# CHG-019 (panel buttons): ... or shows again the refusal a click kept for this reload.
+	r"renderThread\(data\);\s*// [^\n]*\n\s*panel\.errorEl\.textContent = panel\.keptError \?\? \"\";",
 	r"try \{\s*panel\.decisionButtons = \[\];\s*cardNodes = proposals\.map\(proposalCard\);\s*\} catch \(e\) \{\s*cardNodes = \[\];\s*panel\.decisionButtons = \[\];\s*panel\.proposalErrorEl\.replaceChildren\(\);",
 	# T14 live updates (design F3): both listeners are named handlers registered once per socket, in the guard block.
 	r'state\.socket = socket;\s*socket\.on\(EVENT, onStatus\);\s*socket\.on\("docinfo_update", onDocinfo\);\s*socket\.on\("doc_update", onDocUpdate\);',
@@ -494,7 +494,9 @@ STATUS_SCRIPT_REQUIRED = (
 	r"if \(panel\.threadEl\.childElementCount === 0\) \{\s*panel\.threadEl\.replaceChildren\(loadingRow\(\)\);",
 	r"panel\.stickToBottom = true;",
 	r"const atBottom = panel\.stickToBottom \|\| isAtBottom\(\);",
-	r'panel\.errorEl\.textContent = "";\s*if \(atBottom\) \{\s*scrollToBottom\(\);',
+	# CHG-019 (panel buttons): the kept refusal of a click is shown instead of an empty line
+	r"panel\.errorEl\.textContent = panel\.keptError \?\? \"\";\s*panel\.keptError = undefined;\s*"
+	r"if \(atBottom\) \{\s*scrollToBottom\(\);",
 )
 # CHG-009 design 8.2: each pin above with the wiring it guards broken, as (pattern, regex to break, replacement).
 STATUS_LINE_VIOLATIONS = (
@@ -3197,9 +3199,9 @@ def check_status_script_constants_match_server(script: str) -> list:
 		"ACTION_REJECT": change_link.ACTION_REJECT,
 		"STATUS_PENDING": CHANGE_STATUS_PENDING,
 		"STATUS_APPLIED": CHANGE_STATUS_APPLIED,
-		# ADR-050: the approval message and the kind of the bot's guidance message
-		"APPROVE_GUIDANCE_TEXT": prompts.APPROVE_GUIDANCE_TEXT,
-		"KIND_GUIDANCE": messages.KIND_GUIDANCE,
+		# CHG-019 (panel buttons): the approval sentence and the guidance kind left the script; the steps' title is
+		# the server's
+		"TEXT_STEPS_TITLE": messages.STEPS_LABEL,
 	}
 	found = []
 	for name, value in expected.items():
@@ -6413,6 +6415,41 @@ class TestArchitecture(unittest.TestCase):
 				)
 				self.assertTrue(any(fragment in text for text in found), found)
 
+	def test_status_script_panel_buttons_chg019(self):
+		# CHG-019 (panel buttons): "Cho bot làm" calls approve_steps with the bot's message; the close buttons have
+		# their new names; the old approve sentence, its scan and the dropped server flags are gone; steps are text.
+		script = self.status_script()
+		for needle in (
+			'"erp_ai.ticket_panel.approve_steps"',
+			'TEXT_ORDER = "Cho bot làm";',
+			'TEXT_RESULT_APPROVE = "Xác nhận xong, đóng phiếu";',
+			'TEXT_RESULT_REJECT = "Chưa đạt";',
+			'TEXT_STEPS_TITLE = "Các bước chờ duyệt:";',
+			"TEXT_ORDER_WHO =",
+			"TEXT_CONFIRM_WHO =",
+			"viewer?.can_order",
+			"viewer?.can_confirm",
+			'message?.actions === "order"',
+			'message?.actions === "confirm"',
+			'message?.actions === "blocked"',
+			"step.textContent",
+			# the refusal outlives the reload that follows the click (the reload clears the error line)
+			'panel.errorEl.textContent = panel.keptError ?? "";',
+			"panel.keptError = refusalText(",
+		):
+			with self.subTest(needle=needle):
+				self.assertIn(needle, script)
+		for gone in (
+			"Duyệt hướng xử lý",
+			"newestGuidance",
+			"approvable",
+			"result_confirmable",
+			"APPROVE_GUIDANCE",
+		):
+			with self.subTest(gone=gone):
+				self.assertNotIn(gone, script)
+		self.assertEqual(messages.STEPS_LABEL, "Các bước chờ duyệt:")
+
 	def test_status_script_constants_match_the_server_values(self):
 		# CHG-008 F-2: a drifting action or status value would fail every click or show the wrong buttons
 		script = self.status_script()
@@ -6422,8 +6459,7 @@ class TestArchitecture(unittest.TestCase):
 			("ACTION_REJECT", change_link.ACTION_REJECT),
 			("STATUS_PENDING", CHANGE_STATUS_PENDING),
 			("STATUS_APPLIED", CHANGE_STATUS_APPLIED),
-			("APPROVE_GUIDANCE_TEXT", prompts.APPROVE_GUIDANCE_TEXT),
-			("KIND_GUIDANCE", messages.KIND_GUIDANCE),
+			("TEXT_STEPS_TITLE", messages.STEPS_LABEL),  # CHG-019 (panel buttons)
 		):
 			with self.subTest(constant=name):
 				drifted = re.sub(

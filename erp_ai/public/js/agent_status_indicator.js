@@ -14,16 +14,20 @@ function setupForm({ doc, call, router }) {
 		const TEXT_LOADING = "Đang tải…";
 		const TEXT_BOT_LABEL = "Bot";
 		const TEXT_BOT_GUIDANCE =
-			'Bot có thể không trả lời khi đang tắt, đang ở chế độ chỉ ghi nhận, phiếu không dùng AI hoặc thuộc nhóm loại trừ, đã hết lượt hôm nay, hoặc đang trả lời tin trước của phiếu này (khi đó hãy gửi lại sau). Nhận định và hướng xử lý của bot là tin trong ngăn này; người có vai trò ERP AI Instructor bấm "Duyệt hướng xử lý" dưới tin đó (nút chỉ có khi bot còn việc tự làm) thì bot làm theo.';
-		// ADR-050: the newest guidance of the bot gets the approve button; a click sends this fixed text (server
-		// prompts.APPROVE_GUIDANCE_TEXT) through the send box, as the person who clicked.
-		const KIND_GUIDANCE = "guidance";
-		const TEXT_APPROVE_GUIDANCE = "Duyệt hướng xử lý";
-		const APPROVE_GUIDANCE_TEXT =
-			"Duyệt hướng xử lý: bot làm ngay các bước trong hướng xử lý gần nhất, đúng phạm vi đã nêu.";
-		// CHG-017: the two buttons under a finished plan; the server (ticket_panel.decide_result) checks who may click.
-		const TEXT_RESULT_APPROVE = "Duyệt";
-		const TEXT_RESULT_REJECT = "Không duyệt";
+			'Bot có thể không trả lời khi đang tắt, đang ở chế độ chỉ ghi nhận, phiếu không dùng AI hoặc thuộc nhóm loại trừ, đã hết lượt hôm nay, hoặc đang trả lời tin trước của phiếu này (khi đó hãy gửi lại sau). Nhận định và hướng xử lý của bot là tin trong ngăn này. Bot còn bước tự làm được thì dưới tin mới nhất có danh sách các bước và nút "Cho bot làm" cho người có vai trò ERP AI Instructor hoặc người được giao phiếu; bot làm xong thì có nút "Xác nhận xong, đóng phiếu".';
+		// CHG-019: the steps the bot waits to be approved for, listed under each message that stored them; the newest
+		// message of the bot alone gets "Cho bot làm" (ticket_panel.approve_steps sends the stored steps).
+		const TEXT_STEPS_TITLE = "Các bước chờ duyệt:";
+		const TEXT_ORDER = "Cho bot làm";
+		const TEXT_ORDER_WHO =
+			"Người có vai trò ERP AI Instructor hoặc người được giao phiếu bấm Cho bot làm.";
+		const TEXT_ORDER_FAILED = "Không gửi được lệnh cho bot; hãy thử lại.";
+		// CHG-017, CHG-019: the two buttons under the bot's newest reply when its work is done; the server
+		// (ticket_panel.decide_result) checks who may click and refuses while Tasks or proposals are still open.
+		const TEXT_RESULT_APPROVE = "Xác nhận xong, đóng phiếu";
+		const TEXT_RESULT_REJECT = "Chưa đạt";
+		const TEXT_CONFIRM_WHO =
+			"Người tạo phiếu hoặc người có vai trò ERP AI Instructor xác nhận đóng phiếu.";
 		const TEXT_RESULT_LINKS = "Bot đã tạo hoặc sửa (bấm để mở):";
 		const TEXT_RESULT_FAILED = "Không ghi được kết quả duyệt; hãy thử lại.";
 		const TEXT_LOAD_FAILED = "Không tải được dữ liệu của khu vực. Hãy đóng rồi mở lại.";
@@ -217,6 +221,8 @@ function setupForm({ doc, call, router }) {
 			".erp-ai-panel .erp-ai-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}",
 			".erp-ai-panel .erp-ai-links{margin-top:8px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.75)}",
 			".erp-ai-panel .erp-ai-links-title{font-size:12px;color:#4b5563}",
+			".erp-ai-panel .erp-ai-steps{margin-top:6px;font-size:12px;color:#374151}",
+			".erp-ai-panel .erp-ai-steps-title{color:#4b5563}",
 			".erp-ai-panel .erp-ai-sys{align-self:center;margin-top:10px;text-align:center;font-size:11.5px;color:#6b7280}",
 			".erp-ai-panel .erp-ai-sys--failed{color:#b91c1c}",
 			".erp-ai-panel .erp-ai-card{margin-top:10px;padding:8px 10px;border:1px solid #e5e7eb;border-radius:10px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.04)}",
@@ -262,6 +268,8 @@ function setupForm({ doc, call, router }) {
 			threadEl: null,
 			proposalErrorEl: null,
 			deciding: false,
+			// CHG-019: the refusal of a click, shown again once the reload it asked for has drawn the thread.
+			keptError: undefined,
 			decisionButtons: [],
 			errorEl: null,
 			inputEl: null,
@@ -1481,8 +1489,60 @@ function setupForm({ doc, call, router }) {
 			return row;
 		};
 
-		// One message of the thread; `approve` puts the approve button under it (the newest guidance, ADR-050).
-		const messageRow = (message, approve, confirm) => {
+		// CHG-019: a refusal of the server is shown in its own words; anything else gets the fixed sentence.
+		const refusalText = (error, fallback) => {
+			const type = error?.exc_type;
+			const first = Array.isArray(error?.messages) ? error.messages[0] : undefined;
+			return (type === "PermissionError" || type === "ValidationError") &&
+				typeof first === "string" &&
+				first.trim()
+				? first
+				: fallback;
+		};
+
+		// A link to a record of the desk, opened in a new tab; only a server-built "/app/" path (CHG-017).
+		const deskLinks = (title, items) => {
+			const links = (Array.isArray(items) ? items : []).filter(
+				(link) => typeof link?.url === "string" && link.url.startsWith("/app/")
+			);
+			if (links.length === 0) {
+				return null;
+			}
+			const box = document.createElement("div");
+			box.className = "erp-ai-links";
+			if (title) {
+				const head = document.createElement("div");
+				head.className = "erp-ai-links-title";
+				head.textContent = title;
+				box.append(head);
+			}
+			for (const link of links) {
+				const a = document.createElement("button");
+				a.type = "button";
+				a.className = "erp-ai-link";
+				a.textContent = String(link.label ?? link.url);
+				a.addEventListener("click", () => {
+					try {
+						window.open(link.url, "_blank", "noopener");
+					} catch (e) {
+						// A panel handler must never break the ticket page (ADR-009 decision 4).
+					}
+				});
+				box.append(a);
+			}
+			return box;
+		};
+
+		const noteLine = (text) => {
+			const note = document.createElement("div");
+			note.className = "erp-ai-note";
+			note.textContent = text;
+			return note;
+		};
+
+		// One message of the thread, with the steps it stored (CHG-019); `isLast` gives the newest message the
+		// buttons its `actions` names, shown only to who may click (`viewer`), else a line saying who may.
+		const messageRow = (message, isLast, viewer) => {
 			const row = document.createElement("div");
 			row.className = message?.is_bot
 				? "erp-ai-msg erp-ai-msg--bot"
@@ -1501,60 +1561,70 @@ function setupForm({ doc, call, router }) {
 			body.className = "erp-ai-pre";
 			body.textContent = message?.text ?? "";
 			row.append(head, body);
-			// The buttons under a message sit in one row (CHG-017: only one of the two kinds shows).
+			const steps = Array.isArray(message?.approval_steps) ? message.approval_steps : [];
+			if (steps.length > 0) {
+				const list = document.createElement("div");
+				list.className = "erp-ai-steps";
+				const title = document.createElement("div");
+				title.className = "erp-ai-steps-title";
+				title.textContent = TEXT_STEPS_TITLE;
+				list.append(title);
+				for (const text of steps) {
+					const step = document.createElement("div");
+					step.className = "erp-ai-pre";
+					step.textContent = "- " + String(text);
+					list.append(step);
+				}
+				row.append(list);
+			}
+			if (!isLast) {
+				return row;
+			}
+			// The buttons under the newest message sit in one row; only one kind shows (CHG-019).
 			const actions = document.createElement("div");
 			actions.className = "erp-ai-actions";
-			if (approve) {
-				const approveEl = document.createElement("button");
-				approveEl.type = "button";
-				approveEl.className = BUTTON_CLASS + "blue";
-				approveEl.textContent = TEXT_APPROVE_GUIDANCE;
-				approveEl.addEventListener("click", () => {
-					try {
-						const panel = state.panel;
-						if (panel.sending || !panel.inputEl) {
-							return;
+			if (message?.actions === "order") {
+				if (viewer?.can_order) {
+					const orderEl = document.createElement("button");
+					orderEl.type = "button";
+					orderEl.className = BUTTON_CLASS + "blue";
+					orderEl.textContent = TEXT_ORDER;
+					orderEl.addEventListener("click", () => {
+						try {
+							orderSteps(message, (error) => {
+								const panel = state.panel;
+								panel.keptError = refusalText(error, TEXT_ORDER_FAILED);
+								panel.errorEl.textContent = panel.keptError;
+							});
+						} catch (e) {
+							// A panel handler must never break the ticket page (ADR-009 decision 4).
 						}
-						panel.inputEl.value = APPROVE_GUIDANCE_TEXT;
-						submit();
-					} catch (e) {
-						// A panel handler must never break the ticket page (ADR-009 decision 4).
+					});
+					actions.append(orderEl);
+				} else {
+					row.append(noteLine(TEXT_ORDER_WHO));
+				}
+			} else if (message?.actions === "confirm") {
+				if (viewer?.can_confirm) {
+					// The records the bot wrote, above the buttons; the server builds each desk path (CHG-017).
+					const box = deskLinks(TEXT_RESULT_LINKS, message?.result_links);
+					if (box) {
+						row.append(box);
 					}
-				});
-				actions.append(approveEl);
-			}
-			if (confirm) {
-				// The records the bot wrote, above the buttons; the server builds each desk path (CHG-017).
-				const links = (
-					Array.isArray(message?.result_links) ? message.result_links : []
-				).filter((link) => typeof link?.url === "string" && link.url.startsWith("/app/"));
-				if (links.length > 0) {
-					const box = document.createElement("div");
-					box.className = "erp-ai-links";
-					const title = document.createElement("div");
-					title.className = "erp-ai-links-title";
-					title.textContent = TEXT_RESULT_LINKS;
-					box.append(title);
-					for (const link of links) {
-						const a = document.createElement("button");
-						a.type = "button";
-						a.className = "erp-ai-link";
-						a.textContent = String(link.label ?? link.url);
-						a.addEventListener("click", () => {
-							try {
-								window.open(link.url, "_blank", "noopener");
-							} catch (e) {
-								// A panel handler must never break the ticket page (ADR-009 decision 4).
-							}
-						});
-						box.append(a);
-					}
+					actions.append(
+						resultButton(TEXT_RESULT_APPROVE, "approve"),
+						resultButton(TEXT_RESULT_REJECT, "reject")
+					);
+				} else {
+					row.append(noteLine(TEXT_CONFIRM_WHO));
+				}
+			} else if (message?.actions === "blocked") {
+				// What keeps the ticket open, for everyone: the counts, then a link to each open Task (CHG-019).
+				row.append(noteLine(String(message?.blockers?.text ?? "")));
+				const box = deskLinks("", message?.blockers?.tasks);
+				if (box) {
 					row.append(box);
 				}
-				actions.append(
-					resultButton(TEXT_RESULT_APPROVE, "approve"),
-					resultButton(TEXT_RESULT_REJECT, "reject")
-				);
 			}
 			if (actions.childElementCount > 0) {
 				row.append(actions);
@@ -1748,21 +1818,13 @@ function setupForm({ doc, call, router }) {
 					after === null || after === undefined ? first : below.get(after) || last;
 				place.push(systemLine(line));
 			}
-			let newestGuidance = -1;
-			messages.forEach((message, index) => {
-				if (message?.is_bot && message?.kind === KIND_GUIDANCE) {
-					newestGuidance = index;
-				}
-			});
+			// CHG-019: only the newest message carries buttons; the server says which (`actions`) and who may click.
+			const viewer = data?.viewer;
 			const entries = messages.map((message, index) => ({
 				created: String(message?.created ?? ""),
 				rank: 0,
 				nodes: [
-					messageRow(
-						message,
-						index === newestGuidance && message?.approvable,
-						index === newestGuidance && message?.result_confirmable
-					),
+					messageRow(message, index === messages.length - 1, viewer),
 					...(below.get(message?.name) || []),
 				],
 			}));
@@ -1831,7 +1893,9 @@ function setupForm({ doc, call, router }) {
 							renderAiFields(data);
 							renderBotStatus(data);
 							renderThread(data);
-							panel.errorEl.textContent = "";
+							// CHG-019: a click's refusal stays readable after the reload the click asked for.
+							panel.errorEl.textContent = panel.keptError ?? "";
+							panel.keptError = undefined;
 							if (atBottom) {
 								scrollToBottom();
 							}
@@ -1962,7 +2026,8 @@ function setupForm({ doc, call, router }) {
 			}
 		};
 
-		// Duyệt / Không duyệt under a finished plan: one server call, locked while it runs (CHG-017).
+		// "Xác nhận xong, đóng phiếu" / "Chưa đạt" under the bot's newest reply: one server call, locked while it
+		// runs (CHG-017, CHG-019).
 		const resultButton = (label, action) => {
 			const button = document.createElement("button");
 			button.type = "button";
@@ -1977,21 +2042,26 @@ function setupForm({ doc, call, router }) {
 					}
 					panel.deciding = true;
 					panel.errorEl.textContent = "";
-					const done = (failed) => {
+					const done = (error) => {
 						try {
 							panel.deciding = false;
 							if (ticket !== state.ticket) {
 								return;
 							}
-							panel.errorEl.textContent = failed ? TEXT_RESULT_FAILED : "";
+							// CHG-019: a refusal names its reason (open Tasks, who may click).
+							panel.keptError =
+								error === undefined
+									? undefined
+									: refusalText(error, TEXT_RESULT_FAILED);
+							panel.errorEl.textContent = panel.keptError ?? "";
 							reload();
 						} catch (e) {
 							// A panel handler must never break the ticket page (ADR-009 decision 4).
 						}
 					};
 					state.call("erp_ai.ticket_panel.decide_result", { ticket, action }).then(
-						() => done(false),
-						() => done(true)
+						() => done(),
+						(error) => done(error ?? null)
 					);
 				} catch (e) {
 					state.panel.deciding = false;
@@ -2130,6 +2200,7 @@ function setupForm({ doc, call, router }) {
 				panel.statusTextEl.textContent = "";
 			}
 			panel.deciding = false;
+			panel.keptError = undefined;
 			clearProposals();
 			if (panel.inputEl) {
 				panel.inputEl.value = "";

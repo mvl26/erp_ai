@@ -16,6 +16,8 @@ FIELD_TYPES = {
 	"run_id": "Data",
 	"source_comment": "Data",
 	"author_role": "Select",
+	"approval_steps": "Long Text",  # CHG-019: the steps the bot waits to be approved for
+	"reply_kind": "Select",  # CHG-019: the kind of the bot's reply
 }
 LAYOUT_TYPES = ("Section Break", "Column Break", "Tab Break")
 GRANTED = (
@@ -53,6 +55,8 @@ class TestERPAIMessage(FrappeTestCase):
 				"run_id",
 				"source_comment",
 				"author_role",
+				"approval_steps",  # CHG-019
+				"reply_kind",  # CHG-019
 			],
 		)
 		self.assertEqual(fields["ticket"]["options"], "HD Ticket")
@@ -62,6 +66,21 @@ class TestERPAIMessage(FrappeTestCase):
 			self.assertEqual(field.get("read_only"), 1, name)
 		for name in ("ticket", "content"):
 			self.assertEqual(fields[name].get("reqd"), 1, name)
+
+	def test_reply_kind_options(self):
+		fields = {f["fieldname"]: f for f in _load()["fields"]}
+		self.assertEqual(fields["reply_kind"]["options"], "\nguidance\nde_xuat\nhoi")
+
+	def test_person_insert_with_steps_or_kind_refused_on_every_path(self):
+		# CHG-019: the controller, not only add_message, keeps the two fields to the bot's own messages
+		ticket = make_ticket().name
+		for extra in ({"reply_kind": "hoi"}, {"approval_steps": '["x"]'}):
+			doc = frappe.get_doc(
+				{"doctype": MESSAGE_DOCTYPE, "ticket": ticket, "content": "xin chào", **extra}
+			)
+			with self.subTest(extra=extra), self.assertRaises(frappe.ValidationError):
+				doc.insert(ignore_permissions=True)
+		self.assertEqual(frappe.db.count(MESSAGE_DOCTYPE, {"ticket": ticket}), 0)
 
 	def test_permissions_exact(self):
 		permissions = _load()["permissions"]

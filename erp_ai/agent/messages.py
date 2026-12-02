@@ -19,6 +19,10 @@ THREAD_LIMIT = 200
 # ADR-050: the kind of the bot's guidance message in the panel's thread (the script holds the same value); any other
 # message has kind "".
 KIND_GUIDANCE = "guidance"
+# CHG-019: the kinds of the bot's reply stored on its message (`reply_kind`); notices and people's messages have none.
+REPLY_KINDS = ("guidance", "de_xuat", "hoi")
+# CHG-019: the line before the stored steps when the conversation is read back to the model.
+STEPS_LABEL = "Các bước chờ duyệt:"
 
 
 def add_message(
@@ -28,15 +32,21 @@ def add_message(
 	run_id: str | None = None,
 	source_comment: str | None = None,
 	trusted: bool = False,
+	approval_steps: list[str] | None = None,
+	reply_kind: str | None = None,
 ) -> str:
 	"""The one writer of ERP AI Message: one thing a person or the bot said in the ticket's conversation.
 	Returns the row name; never commits.
 
 	`trusted=True` inserts with `ignore_permissions=True`: only code that has already checked who may speak
 	(the panel method, the @ai comment hook) passes it, never a bot tool. The owner is always the session user.
+	CHG-019: `approval_steps` (the steps the bot waits to be approved for) and `reply_kind` (one of REPLY_KINDS)
+	are the bot's only; the controller refuses them on anyone else's message.
 	"""
 	if not isinstance(content, str) or not content.strip():
 		raise ValueError("content must be a non-empty string")
+	if reply_kind not in (None, *REPLY_KINDS):
+		raise ValueError(f"reply_kind must be one of {REPLY_KINDS}")
 	doc = frappe.get_doc(
 		{
 			"doctype": MESSAGE_DOCTYPE,
@@ -44,6 +54,10 @@ def add_message(
 			"content": content,
 			"run_id": run_id,
 			"source_comment": source_comment,
+			"approval_steps": json.dumps(list(approval_steps), ensure_ascii=False)
+			if approval_steps
+			else None,
+			"reply_kind": reply_kind,
 		}
 	)
 	doc.insert(ignore_permissions=trusted)
@@ -57,7 +71,7 @@ def _rows(ticket: str, limit: int) -> list:
 	return frappe.get_all(
 		MESSAGE_DOCTYPE,
 		filters={"ticket": ticket},
-		fields=["name", "owner", "creation", "content", "author_role"],
+		fields=["name", "owner", "creation", "content", "author_role", "approval_steps", "reply_kind"],
 		order_by="creation desc, name desc",
 		limit_page_length=limit,
 	)
@@ -73,14 +87,33 @@ def is_plan_approval(ticket: str, message_name: str | None) -> bool:
 	return content.strip() == APPROVE_GUIDANCE_TEXT
 
 
+def stored_steps(raw: str | None) -> list[str]:
+	"""CHG-019: the steps stored on a message (a JSON list of strings); anything else reads as no steps."""
+	try:
+		steps = json.loads(raw) if raw else []
+	except ValueError:
+		return []
+	if not isinstance(steps, list) or not all(isinstance(step, str) for step in steps):
+		return []
+	return steps
+
+
+def _with_steps(content: str, raw_steps: str | None) -> str:
+	steps = stored_steps(raw_steps)
+	if not steps:
+		return content
+	return content + "\n" + STEPS_LABEL + "".join(f"\n- {step}" for step in steps)
+
+
 def history(ticket: str, limit: int = MAX_COMMENTS) -> list[dict]:
-	"""Newest first. The author is `owner` (set by the server); client-set fields are never read."""
+	"""Newest first. The author is `owner` (set by the server); client-set fields are never read.
+	CHG-019: a message with steps carries them after its content, so a later run knows what it offered."""
 	return [
 		{
 			"name": row.name,
 			"author": row.owner,
 			"creation": row.creation,
-			"content": row.content,
+			"content": _with_steps(row.content, row.approval_steps),
 			"role_at_send": row.author_role,
 		}
 		for row in _rows(ticket, limit)

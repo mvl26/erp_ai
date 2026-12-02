@@ -401,7 +401,7 @@ DOCTYPE_CONFIG = {
 	"ERP AI Message": {
 		"folder": "erp_ai_message",
 		# BUG-009: + author_role, the role the author had when the message was sent
-		"field_count": 5,
+		"field_count": 7,  # CHG-019: + approval_steps, reply_kind
 		"phrases": {
 			"ticket": ("phiếu",),
 			"content": ("chữ thường",),
@@ -409,9 +409,20 @@ DOCTYPE_CONFIG = {
 			"source_comment": ("@ai",),
 			# the user's rule 2026-11-18: an order needs the right when sent and when the bot reads it
 			"author_role": ("chỉ thị", "dữ liệu", "lúc tin được gửi", "ERP AI Instructor", "vẫn còn quyền"),
+			"approval_steps": ("Cho bot làm", "JSON"),  # CHG-019
+			"reply_kind": ("guidance", "de_xuat", "hoi", "của người"),  # CHG-019
 		},
 		"section_count": 2,
-		"read_only_fields": ("ticket", "content", "run_id", "source_comment", "author_role"),
+		# CHG-019: + approval_steps, reply_kind
+		"read_only_fields": (
+			"ticket",
+			"content",
+			"run_id",
+			"source_comment",
+			"author_role",
+			"approval_steps",
+			"reply_kind",
+		),
 		"sections": (
 			("section_message", "Tin nhắn", "ticket"),
 			("section_source", "Nguồn gốc", "run_id"),

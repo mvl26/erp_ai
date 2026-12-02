@@ -1,3 +1,4 @@
+import json
 from unittest.mock import patch
 
 import frappe
@@ -5,6 +6,7 @@ from frappe.realtime import get_doc_room
 from frappe.tests.utils import FrappeTestCase
 from helpdesk.test_utils import make_ticket
 
+from erp_ai.agent import messages
 from erp_ai.agent.messages import add_message, history, is_plan_approval, thread, typed_by_people
 from erp_ai.agent.prompts import APPROVE_GUIDANCE_TEXT
 from erp_ai.constants import AGENT_USER, MESSAGE_DOCTYPE
@@ -101,6 +103,45 @@ class TestMessages(FrappeTestCase):
 			with self.subTest(content=content), self.assertRaises(ValueError):
 				add_message(self.ticket, content, trusted=True)
 		self.assertEqual(self.count(), 0)
+
+	def test_add_message_stores_steps_and_reply_kind_of_the_bot(self):
+		pin_agent_roles(self)
+		frappe.set_user(AGENT_USER)
+		name = add_message(
+			self.ticket, "**Nhận định:** x", approval_steps=["Tạo đề xuất lệnh bench"], reply_kind="de_xuat"
+		)
+		frappe.set_user("Administrator")
+		row = frappe.db.get_value(MESSAGE_DOCTYPE, name, ["approval_steps", "reply_kind"], as_dict=True)
+		self.assertEqual(json.loads(row.approval_steps), ["Tạo đề xuất lệnh bench"])
+		self.assertEqual(row.reply_kind, "de_xuat")
+
+	def test_person_message_cannot_carry_steps_or_kind(self):
+		for extra in ({"approval_steps": ["x"]}, {"reply_kind": "hoi"}):
+			with self.subTest(extra=extra), self.assertRaises(frappe.ValidationError):
+				add_message(self.ticket, "xin chào", trusted=True, **extra)
+		self.assertEqual(self.count(), 0)
+
+	def test_add_message_refuses_an_unknown_reply_kind(self):
+		pin_agent_roles(self)
+		frappe.set_user(AGENT_USER)
+		with self.assertRaises(ValueError):
+			add_message(self.ticket, "x", reply_kind="khac")
+		frappe.set_user("Administrator")
+		self.assertEqual(self.count(), 0)
+
+	def test_history_appends_the_steps(self):
+		pin_agent_roles(self)
+		frappe.set_user(AGENT_USER)
+		add_message(self.ticket, "Kế hoạch", approval_steps=["Bước A", "Bước B"], reply_kind="de_xuat")
+		frappe.set_user("Administrator")
+		self.assertEqual(
+			history(self.ticket)[0]["content"], "Kế hoạch\nCác bước chờ duyệt:\n- Bước A\n- Bước B"
+		)
+
+	def test_stored_steps_tolerates_garbage(self):
+		for raw, expected in ((None, []), ("", []), ("{}", []), ("[1]", []), ("x", []), ('["a"]', ["a"])):
+			with self.subTest(raw=raw):
+				self.assertEqual(messages.stored_steps(raw), expected)
 
 	def test_history_newest_first_with_limit(self):
 		names = [add_message(self.ticket, f"tin {i}", trusted=True) for i in range(3)]

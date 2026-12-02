@@ -7,7 +7,7 @@ Phạm vi mặc định: mức `L0` và `L1`. Mức `L2`/`L3` chọn được tr
 | Mức | Agent làm gì |
 |---|---|
 | `L0` (shadow) | Chỉ chạy bước phân loại, ghi dự đoán (đầu mục, nhóm, ưu tiên, hai điểm, người dự kiến) vào `ERP AI Log`, không đổi phiếu. Comment có từ khóa được ghi nhật ký "bỏ qua do L0", không gọi API |
-| `L1` | Ghi loại phiếu, nhóm, ưu tiên (tính từ hai điểm, xem mục "Định tuyến theo điểm"), độ tin cậy, hai điểm và lý do chấm, hướng giải quyết, comment; tạo Task khi có người có role `ERP AI Instructor` ra lệnh. Khi công tắc `auto_assign_enabled` bật (tắt sẵn): gán người phụ trách và tạo Task cho đầu mục C/D. Không đổi `status`, không ghi đè phân loại do người đã đặt, không giành phiếu đã có người được gán |
+| `L1` | Ghi loại phiếu, nhóm, ưu tiên (tính từ hai điểm, xem mục "Định tuyến theo điểm"), độ tin cậy, hai điểm và lý do chấm, hướng giải quyết, comment; tạo Task chỉ sau khi người có quyền ra lệnh (role `ERP AI Instructor`) bấm "Duyệt hướng xử lý". Khi công tắc `auto_assign_enabled` ("Tự gán người") bật (tắt sẵn): gán người phụ trách cho đầu mục C/D, không tạo Task. Không đổi `status`, không ghi đè phân loại do người đã đặt, không giành phiếu đã có người được gán |
 
 Khi vượt ngân sách tháng, mức hiệu lực lui về `L1` (không bao giờ nâng `L0` lên `L1`).
 
@@ -38,7 +38,7 @@ Mở `/app/erp-ai-setting` (chỉ System Manager). Mỗi field trên các form `
 2. Đặt `monthly_budget_usd` (mặc định 10), bốn đơn giá token (mặc định 0; phải > 0 mới bật được) và model (không có giá trị nào viết cứng trong mã). Model phân loại nên là `claude-haiku-*`: chỉ với model này bước phân loại tắt thinking; model khác không được tắt thinking và có thể bị cắt ở trần token.
 3. Rà các giá trị mặc định: `excluded_teams` (mặc định "Nhân sự & Hành chính" và "Tài chính Kế toán", mỗi nhóm một dòng: phiếu các nhóm này và phiếu có cờ "không dùng AI" không bao giờ được gửi lên API), `trigger_keyword` (mặc định `@ai`), `category_mapping` (đầu mục A–F sang loại phiếu, nhóm và ưu tiên mặc định của đầu mục; ưu tiên cuối cùng của phiếu còn phụ thuộc hai điểm và bảng `importance_priority` trong `routing_rules`, không chỉ ánh xạ này), `routing_rules` (mục "Định tuyến theo điểm"), `alert_recipients` (mặc định `info@miyano.com.vn`).
 4. Giữ `L0` đủ lâu để đo độ chính xác (báo cáo `ERP AI Accuracy`), rồi mới tích `enabled` và chuyển `L1`.
-5. Công tắc `auto_assign_enabled` ("Tự gán người và tạo Task") để tắt cho tới khi xong các việc chuẩn bị trong `docs/HuongDan_QuanTri_DinhTuyen.md`.
+5. Công tắc `auto_assign_enabled` ("Tự gán người") để tắt cho tới khi xong các việc chuẩn bị trong `docs/HuongDan_QuanTri_DinhTuyen.md`.
 6. Hai công tắc `code_change_enabled` và `unrestricted_enabled` để tắt, trừ khi đã đọc mục "Sửa code, lệnh bench và ghi bản ghi trực tiếp".
 
 Cấp role `ERP AI Instructor` cho người được phép ra lệnh agent trên mọi phiếu; người được giao phiếu chỉ có thẩm quyền trên đúng phiếu đó. Không cấp role này cho tài khoản agent.

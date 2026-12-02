@@ -312,10 +312,23 @@ def result_confirmer(user: str, ticket_name: str) -> bool:
 	return ROLE_INSTRUCTOR in frappe.get_roles(user)
 
 
+# CHG-019: why a "Cho bot làm" click is refused before anything is written (order_refusal).
+ORDER_OFF = "Bot đang tắt hoặc không nhận phiếu này, nên chưa làm theo lệnh được."
+
+
 def order_giver(user: str, ticket_name: str) -> bool:
 	"""CHG-019: who may click "Cho bot làm" on a ticket: whoever has the right to order the bot there
 	(`authority.is_instruction`: an ERP AI Instructor, or the person another assigned the ticket to)."""
 	return authority.is_instruction(user, ticket_name)
+
+
+def order_refusal(ticket_name: str) -> str | None:
+	"""CHG-019: why a "Cho bot làm" click could not start a run, or None: the bot is off or does not take the ticket,
+	so the message handler would skip the run and the order would be written, never read, and its button gone. (A
+	run still open on the ticket is the panel's check: only it reads the bot's status, ADR-048.)"""
+	if not policy.is_enabled() or policy.send_refusal(ticket_name):
+		return ORDER_OFF
+	return None
 
 
 def result_refusal(ticket_name: str) -> str | None:

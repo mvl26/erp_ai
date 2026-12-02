@@ -10,7 +10,10 @@ from erp_ai import ticket_panel
 from erp_ai.agent import lifecycle, messages, prompts, run_log
 from erp_ai.constants import (
 	AGENT_USER,
+	EVENT_CALL_RECEIVED,
+	EVENT_RUN_DONE,
 	LOG_DOCTYPE,
+	LOG_ENTRY_RUN_EVENT,
 	MESSAGE_DOCTYPE,
 	ROLE_INSTRUCTOR,
 	SETTING_DOCTYPE,
@@ -232,8 +235,14 @@ class TestResultLinks(ResultCase):
 		self.assertEqual(guidance["result_links"], [])
 
 
-class TestApproveSteps(ResultCase):
-	"""CHG-019: "Cho bot làm" sends the steps stored on the bot's newest message, as the person who clicked."""
+class OrderCase(ResultCase):
+	"""CHG-019: a bot message with steps, and "Cho bot làm" clicked as a given user."""
+
+	def setUp(self):
+		super().setUp()
+		# The ticket-creation run make_ticket queued never ends in a test: its open call would read as a run in
+		# progress, which refuses every click (TestApproveStepsNeedsItsOwnRun).
+		frappe.db.delete(LOG_DOCTYPE, {"ticket": self.ticket, "entry_type": LOG_ENTRY_RUN_EVENT})
 
 	STEPS = ("Tạo đề xuất lệnh bench cho 00044", "Báo kết quả trên phiếu")
 
@@ -255,6 +264,10 @@ class TestApproveSteps(ResultCase):
 
 	def _count(self):
 		return frappe.db.count(MESSAGE_DOCTYPE, {"ticket": self.ticket})
+
+
+class TestApproveSteps(OrderCase):
+	"""CHG-019: "Cho bot làm" sends the steps stored on the bot's newest message, as the person who clicked."""
 
 	def test_approve_steps_sends_the_stored_steps_as_the_clicker(self):
 		message = self._bot(steps=list(self.STEPS))
@@ -318,6 +331,43 @@ class TestApproveSteps(ResultCase):
 		self._bot(steps=list(self.STEPS))
 		with self.assertRaises(frappe.ValidationError):
 			self._order(message)
+
+
+class TestApproveStepsNeedsItsOwnRun(OrderCase):
+	"""Final review: a click that could not start its own run (bot off, ticket not taken, a run still open) would be
+	written and never read, and the button would be gone; it is refused, nothing written, the button stays."""
+
+	def _refused(self, message, text):
+		with self.assertRaises(frappe.ValidationError) as refused:
+			self._order(message)
+		self.assertIn(text, str(refused.exception))
+		self.assertEqual(self._count(), 1)
+		self.enqueue.assert_not_called()
+		self.assertEqual(messages.thread(self.ticket)[-1]["actions"], "order")
+
+	def test_refused_while_a_run_of_the_ticket_is_open(self):
+		message = self._bot(steps=list(self.STEPS))
+		run_log.record_event(
+			ticket=self.ticket, trigger=TRIGGER_COMMENT_MENTION, code=EVENT_CALL_RECEIVED, run_id="run-open"
+		)
+		self._refused(message, ticket_panel.ORDER_BUSY)
+		self.assertEqual(
+			ticket_panel.ORDER_BUSY, "Bot đang làm trên phiếu này; bấm Cho bot làm lại khi bot xong."
+		)
+		run_log.record_event(
+			ticket=self.ticket, trigger=TRIGGER_COMMENT_MENTION, code=EVENT_RUN_DONE, run_id="run-open"
+		)
+		self._order(message)
+		self.enqueue.assert_called_once()
+
+	def test_refused_when_the_bot_is_off_or_the_ticket_not_taken(self):
+		message = self._bot(steps=list(self.STEPS))
+		set_agent_settings(enabled=0)
+		self._refused(message, lifecycle.ORDER_OFF)
+		set_agent_settings(enabled=1)
+		frappe.db.set_value("HD Ticket", self.ticket, "subject", "[NOAI] x", update_modified=False)
+		with patch("erp_ai.agent.policy.send_refusal", return_value="opted_out"):
+			self._refused(message, lifecycle.ORDER_OFF)
 
 
 class TestViewer(ResultCase):

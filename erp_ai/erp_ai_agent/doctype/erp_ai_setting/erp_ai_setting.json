@@ -535,7 +535,7 @@
    "fieldtype": "Check",
    "label": "Tự gán người",
    "default": "0",
-   "description": "Cho bot tự gán người. Bật thì từ L1, bot gán người theo Quy tắc định tuyến nếu sau lần lưu định tuyến phiếu chưa có ai được gán (Assignment Rule của nhóm đã gán thì bot không gán). Tắt thì không gán. Bot không tạo Task khi định tuyến: Task chỉ tạo sau khi người ra lệnh bấm Duyệt hướng xử lý. Trước khi bật: gỡ role thừa của tài khoản agent, tạo HD Agent cho người trong bảng."
+   "description": "Cho bot tự gán người. Bật thì từ L1, bot gán người theo Quy tắc định tuyến nếu sau lần lưu định tuyến phiếu chưa có ai được gán (Assignment Rule của nhóm đã gán thì bot không gán). Tắt thì không gán. Bot không tạo Task khi định tuyến: Task chỉ tạo sau khi người ra lệnh bấm Cho bot làm. Trước khi bật: gỡ role thừa của tài khoản agent, tạo HD Agent cho người trong bảng."
   },
   {
    "fieldname": "tag_assignees",

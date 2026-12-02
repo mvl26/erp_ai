@@ -51,6 +51,8 @@ PANEL_DECISIONS = {
 # CHG-019: the refusals of a "Cho bot làm" click, shown by the panel as they are.
 ORDER_DENIED = "Chỉ người có vai trò ERP AI Instructor hoặc người được giao phiếu được cho bot làm."
 ORDER_STALE = "Bot đã có tin mới hơn hoặc tin này không còn chờ duyệt."
+# Final review: a click while a run of the ticket is open would merge into that run and never be read.
+ORDER_BUSY = "Bot đang làm trên phiếu này; bấm Cho bot làm lại khi bot xong."
 
 
 def _log_denied(method, ticket, reason):
@@ -205,7 +207,8 @@ def approve_steps(ticket: str, message: str) -> dict:
 	Input: ticket name; `message`, the name of the bot's message whose steps are ordered.
 	Output: {"message": <ERP AI Message name>}.
 	Errors, each writing nothing: ValidationError (missing ticket; `message` is not the newest message of the
-	ticket, not the bot's, or has no steps: ORDER_STALE); PermissionError (the panel gate, the agent account, or
+	ticket, not the bot's, or has no steps: ORDER_STALE; the bot is off, does not take the ticket or still runs on
+	it: `lifecycle.order_refusal`, ORDER_BUSY); PermissionError (the panel gate, the agent account, or
 	no right to order: ORDER_DENIED).
 	"""
 	if not isinstance(ticket, str) or not ticket.strip():
@@ -219,6 +222,11 @@ def approve_steps(ticket: str, message: str) -> dict:
 	last = thread[-1] if thread else None
 	if last is None or last["name"] != message or last["actions"] != messages.ACTION_ORDER:
 		frappe.throw(_(ORDER_STALE), frappe.ValidationError)
+	# Final review: a click that cannot start its own run is refused, so the order is not written and lost.
+	if refusal := lifecycle.order_refusal(ticket):
+		frappe.throw(_(refusal), frappe.ValidationError)
+	if bot_status.panel_status(ticket, [])["state"] == bot_status.STATE_RUNNING:
+		frappe.throw(_(ORDER_BUSY), frappe.ValidationError)
 	name = messages.add_order(ticket, last["approval_steps"])
 	frappe.logger(LOGGER_NAME).info(f"erp_ai panel order ticket={ticket} message={message} order={name}")
 	return {"message": name}

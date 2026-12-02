@@ -1030,6 +1030,12 @@ class TestDoctypeDescriptions(FrappeTestCase):
 	def each_doctype(self):
 		return [(doctype, config, load_doctype(config)) for doctype, config in DOCTYPE_CONFIG.items()]
 
+	def test_no_doctype_text_names_the_old_approve_button(self):
+		# CHG-019: the panel's button is "Cho bot làm"; a description naming the old one sends people looking for it
+		for path in sorted(DOCTYPE_DIR.glob("*/*.json")):
+			with self.subTest(doctype=path.parent.name):
+				self.assertNotIn("Duyệt hướng xử lý", path.read_text(encoding="utf-8"))
+
 	def test_every_visible_field_has_description(self):
 		for doctype, config, doctype_json in self.each_doctype():
 			with self.subTest(doctype=doctype):

@@ -1550,10 +1550,12 @@ def _config_users(routing: dict) -> set[str]:
 
 def _instructor_tools(inputs, granted) -> tuple[str, ...]:
 	"""BUG-010: the tools an instructor's message would have opened in this run, in grant order; () when the run has
-	an instructor or authority would open nothing (an ask-only run, the KB draft)."""
+	an instructor or authority would open nothing (an ask-only run without act_now, the KB draft). CHG-019 Task 9:
+	with act_now an instructor's message never runs below the threshold (policy.is_below_confidence)."""
 	if inputs.has_instructor:
 		return ()
-	opened = grant(dataclasses.replace(inputs, has_instructor=True))
+	below = inputs.below_threshold and not inputs.switches.act_now
+	opened = grant(dataclasses.replace(inputs, has_instructor=True, below_threshold=below))
 	have = granted.names()
 	return tuple(spec.name for spec in opened.specs if spec.name not in have)
 
@@ -1626,6 +1628,7 @@ def _reason(
 		reply_tools=granted.reply_block,
 		console_tools=granted.console_block,
 		task_approval=granted.task_approval_block,
+		ask_steps=granted.ask_steps_block,
 	)
 	fields = _ticket_field_values(ticket_name, field_map or {})
 	lessons = _lessons(settings, ticket.subject, ticket.description)

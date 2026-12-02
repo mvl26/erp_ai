@@ -103,6 +103,7 @@ class Grant:
 	reply_block: bool = False
 	console_block: bool = False
 	task_approval_block: bool = False
+	ask_steps_block: bool = False  # CHG-019 Task 9
 
 	def schemas(self) -> list[dict]:
 		return [copy.deepcopy(spec.schema) for spec in self.specs]
@@ -256,6 +257,9 @@ def grant(inputs: GrantInputs) -> Grant:
 		reply_block=any(spec.group == REPLY_GROUP for spec in specs),
 		console_block=CONSOLE_GROUP in groups,
 		task_approval_block=task_approval_block,
+		# CHG-019 Task 9: with act_now an instructor's message never runs below the threshold, so the ask-only
+		# question may carry the steps the "Cho bot làm" click would run.
+		ask_steps_block=inputs.below_threshold and not inputs.kb_draft_run and inputs.switches.act_now,
 	)
 
 

@@ -1100,6 +1100,22 @@ def _granted_names(inputs):
 	return _without_knowledge(spec.name for spec in registry.grant(inputs).specs)
 
 
+class TestAskStepsBlock(FrappeTestCase):
+	"""CHG-019 Task 9: an ask-only run may put steps on its question only when act_now is on."""
+
+	def test_ask_steps_block_only_below_the_threshold_with_act_now(self):
+		for act_now, below, expected in (
+			(True, True, True),
+			(False, True, False),
+			(True, False, False),
+		):
+			with self.subTest(act_now=act_now, below=below):
+				inputs = dataclasses.replace(_inputs("L3", False, act_now=act_now), below_threshold=below)
+				self.assertIs(registry.grant(inputs).ask_steps_block, expected)
+		kb = dataclasses.replace(_inputs("L3", False, act_now=True), below_threshold=True, kb_draft_run=True)
+		self.assertIs(registry.grant(kb).ask_steps_block, False)
+
+
 class TestGrantInputs(FrappeTestCase):
 	"""FEAT-007 T76 (U1.md:166): ToolContext builds the one GrantInputs that execute_tool hands to grant."""
 

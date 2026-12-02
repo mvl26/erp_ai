@@ -3003,6 +3003,30 @@ class TestApprovalSteps(TicketCommentCase):
 				self.assertTrue(result["ok"], result)
 		self.assertEqual([(row.approval_steps, row.reply_kind) for row in self._rows()], [(None, "hoi")] * 2)
 
+	def test_ask_only_question_carries_steps_when_act_now(self):
+		# CHG-019 Task 9: with act_now an instructor's message never runs below the threshold, so a click can order
+		ctx = self._ctx(below_threshold=True, act_now=True)
+		result = self._post("hoi", QUESTION, ["Tạo đề xuất lệnh bench cho 00044"], ctx)
+		self.assertTrue(result["ok"], result)
+		(row,) = self._rows()
+		self.assertEqual(json.loads(row.approval_steps), ["Tạo đề xuất lệnh bench cho 00044"])
+		self.assertEqual(row.reply_kind, "hoi")
+		self.assertTrue(write_ticket.asked_in_run(ctx.run_id))
+		self.assertEqual(
+			self._post("hoi", QUESTION, ["Bước B"], ctx), {"ok": False, "reason": write_ticket.REASON_ONE_ASK}
+		)
+
+	def test_ask_only_steps_need_a_question_and_a_good_shape(self):
+		ctx = self._ctx(below_threshold=True, act_now=True)
+		proposal = self._post("de_xuat", self.PROPOSAL, ["Bước A"], ctx)
+		self.assertEqual(proposal, {"ok": False, "reason": write_ticket.REASON_STEPS_ASK_KIND})
+		self.assertEqual(
+			self._post("hoi", QUESTION, ["a\nb"], ctx),
+			{"ok": False, "reason": write_ticket.REASON_STEPS_SHAPE},
+		)
+		self.assertEqual(self._said(), [])
+		self.assertFalse(write_ticket.asked_in_run(ctx.run_id))
+
 	def test_notice_and_route_lines_have_no_reply_kind(self):
 		write_ticket.post_comment({"content": "Phân tuyến: X"}, self._ctx())
 		# an empty Select reads back as ""

@@ -297,6 +297,11 @@ class TestLastMessageActions(ResultCase):
 		self.assertEqual(rows[0]["approval_steps"], ["Bước A"])
 		self.assertEqual(rows[1]["approval_steps"], [])
 
+	def test_a_question_with_steps_gets_the_order_button(self):
+		# CHG-019 Task 9: the ask-only question of an act_now site may carry steps
+		self._bot("Hóa đơn nào cần sửa?", reply_kind="hoi", steps=["Tạo đề xuất lệnh bench"])
+		self.assertEqual(self._actions(), ["order"])
+
 	def test_a_person_message_last_gets_no_button(self):
 		self._bot("Kế hoạch", steps=["Bước A"])
 		self._person("Thêm bước B")

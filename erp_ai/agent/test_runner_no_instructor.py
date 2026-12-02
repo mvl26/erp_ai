@@ -65,3 +65,15 @@ class TestNoInstructorLine(GuidanceTestBase):
 		self.assertNotIn(
 			"ERP AI Instructor, hoặc người được người khác giao phiếu này", call["messages"][0]["content"]
 		)
+
+	def test_below_the_threshold_with_act_now_names_what_a_click_opens(self):
+		# CHG-019 Task 9: with act_now an instructor's message never runs below the threshold, so the click opens
+		# the tools of a run above it; the ask-only system prompt lets the question carry the steps
+		set_agent_settings(confidence_threshold=95, act_now_enabled=1)
+		call = self._comment_run(None)
+
+		locked = self.build.call_args.kwargs.get("instructor_tools")
+		self.assertTrue(set(RECORD_TOOLS) <= set(locked or ()), locked)
+		self.assertFalse(set(locked) & {tool["name"] for tool in call["tools"]})
+		self.assertIn(prompts.ASK_STEPS_LINE, call["system"][0]["text"])
+		self.assertIn(prompts.steps_tools_text(locked), call["messages"][0]["content"])

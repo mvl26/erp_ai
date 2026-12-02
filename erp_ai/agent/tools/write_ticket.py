@@ -58,6 +58,8 @@ MAX_APPROVAL_STEPS = 8
 APPROVAL_STEP_MAX_CHARS = 200
 REASON_STEPS_KIND = "approval_steps chỉ đi với kind=de_xuat"
 REASON_STEPS_BELOW = "độ tin cậy dưới ngưỡng: không khai được approval_steps"
+# CHG-019 Task 9: with act_now, below the threshold, only the one question may carry steps.
+REASON_STEPS_ASK_KIND = "độ tin cậy dưới ngưỡng: approval_steps chỉ đi với câu hỏi kind=hoi"
 REASON_STEPS_SHAPE = (
 	f"approval_steps phải có từ 1 đến {MAX_APPROVAL_STEPS} bước, mỗi bước một dòng"
 	f" từ 1 đến {APPROVAL_STEP_MAX_CHARS} ký tự"
@@ -454,15 +456,18 @@ def _ask_footer(ticket_name: str) -> str:
 	)
 
 
-def _ask_below_threshold(kind: str, content: str, ctx: ToolContext) -> dict:
-	"""Step (2): one question per run, with grounds; the footer states the confidence and the threshold."""
+def _ask_below_threshold(kind: str, content: str, ctx: ToolContext, steps: list[str] | None = None) -> dict:
+	"""Step (2): one question per run, with grounds; the footer states the confidence and the threshold. CHG-019
+	Task 9: with act_now the question may carry the steps an instructor's "Cho bot làm" would run."""
 	if kind != "hoi":
 		return _fail(REASON_ASK_ONLY)
 	if asked_in_run(ctx.run_id):
 		return _fail(REASON_ONE_ASK)
 	if not section_text(content, EVIDENCE_HEADER):
 		return _fail(REASON_NO_EVIDENCE)
-	result = _post_message(f"{content}\n\n{_ask_footer(ctx.ticket_name)}", ctx, reply_kind="hoi")
+	result = _post_message(
+		f"{content}\n\n{_ask_footer(ctx.ticket_name)}", ctx, approval_steps=steps, reply_kind="hoi"
+	)
 	if result["ok"]:
 		mark_asked(ctx.run_id)
 	return result
@@ -823,7 +828,7 @@ def post_comment_tool(args: dict, ctx: ToolContext) -> dict:
 		if refusal:
 			return refusal
 	if ctx.below_threshold:
-		return _ask_below_threshold(kind, content, ctx)
+		return _ask_below_threshold(kind, content, ctx, steps)
 	if kind == "de_xuat" and (refusal := _confidence_refusal(content)):
 		return refusal
 	# Step (3b): once the ticket has its guidance, a comment only reports the work just done (AC-65 (c)).
@@ -844,11 +849,15 @@ def post_comment_tool(args: dict, ctx: ToolContext) -> dict:
 
 
 def _approval_steps(raw, kind: str, ctx: ToolContext) -> tuple[list[str] | None, dict | None]:
-	"""CHG-019: (the declared steps, stripped; or the refusal). Not below the threshold, only with kind=de_xuat, and
-	the whole shape checked here: a direct call never passes the registry's schema check."""
+	"""CHG-019: (the declared steps, stripped; or the refusal). Only with kind=de_xuat; below the threshold only on
+	the question (kind=hoi) and only with act_now (Task 9: an instructor's click then never runs below it); the whole
+	shape checked here: a direct call never passes the registry's schema check."""
 	if ctx.below_threshold:
-		return None, _fail(REASON_STEPS_BELOW)
-	if kind != "de_xuat":
+		if not ctx.act_now:
+			return None, _fail(REASON_STEPS_BELOW)
+		if kind != "hoi":
+			return None, _fail(REASON_STEPS_ASK_KIND)
+	elif kind != "de_xuat":
 		return None, _fail(REASON_STEPS_KIND)
 	if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_APPROVAL_STEPS:
 		return None, _fail(REASON_STEPS_SHAPE)
@@ -995,8 +1004,9 @@ TOOLS: list[ToolSpec] = [
 				"Không tự liệt kê việc đã làm, đề xuất đang chờ hay việc hệ thống từ chối: "
 				"hệ thống tự thêm chúng vào comment. "
 				"Khi phiếu đã có hướng xử lý: chỉ báo kết quả việc vừa làm. "
-				"approval_steps (chỉ với kind de_xuat): các bước bot sẽ làm bằng tool khi người có quyền ra lệnh bấm "
-				"Cho bot làm, mỗi bước một dòng; việc người làm tay không ghi vào đây."
+				"approval_steps (chỉ với kind de_xuat, hoặc với câu hỏi kind hoi khi khối CHỈ HỎI cho phép): các bước "
+				"bot sẽ làm bằng tool khi người có quyền ra lệnh bấm Cho bot làm, mỗi bước một dòng; việc người làm "
+				"tay không ghi vào đây."
 			),
 			"input_schema": {
 				"type": "object",

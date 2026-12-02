@@ -1357,6 +1357,27 @@ class TestApprovalSteps(FrappeTestCase):
 				self.assertIs(bug_010 in message, trigger == TRIGGER_COMMENT_MENTION)
 
 
+class TestAskSteps(FrappeTestCase):
+	"""CHG-019 Task 9: with act_now, the ask-only block lets the question carry the steps a click would run."""
+
+	LINE = (
+		"Người có quyền bấm Cho bot làm thì lượt sau có đủ tool: bước bot sẽ làm khi đó ghi vào approval_steps "
+		"của câu hỏi."
+	)
+
+	def test_ask_steps_line_follows_the_ask_only_block(self):
+		self.assertEqual(prompts.ASK_STEPS_LINE, self.LINE)
+		text = prompts.build_reason_system("", ask_only=True, ask_steps=True)[0]["text"]
+		self.assertIn(prompts.ASK_ONLY_BLOCK + "\n" + self.LINE, text)
+		self.assertEqual(text.count(self.LINE), 1)
+
+	def test_without_act_now_the_block_is_unchanged(self):
+		plain = prompts.build_reason_system("", ask_only=True)[0]["text"]
+		self.assertNotIn(self.LINE, plain)
+		self.assertEqual(plain, prompts.build_reason_system("", ask_only=True, ask_steps=False)[0]["text"])
+		self.assertNotIn(self.LINE, prompts.build_reason_system("", ask_steps=True)[0]["text"])
+
+
 class TestConciseActFirst(FrappeTestCase):
 	"""CHG-010: easy work is done first and reported in a line or two, the bot always gives a decided plan, asks back
 	only for a required fact no tool can find, and keeps comments, the hint and the BA note short."""

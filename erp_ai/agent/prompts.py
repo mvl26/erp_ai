@@ -368,6 +368,9 @@ Lần này không có tool đọc bản ghi ERP (api_get_record, api_list_record
 get_record chỉ đọc phiếu và dữ liệu Helpdesk; DocType khác, kể cả chứng từ ERP như Sales Invoice, nó trả "chưa được mở". Đó không phải thiếu quyền, đừng đề nghị cấp quyền.
 Không hứa gì về lần chạy sau: không nói lần sau sẽ có đề xuất, nút duyệt hay link duyệt. Hệ thống tự ghi độ tin cậy và ngưỡng dưới comment.
 Đăng đúng một comment hỏi điều cần biết để chắc. Comment phải kết thúc bằng câu hỏi đó."""
+# CHG-019 Task 9: right after ASK_ONLY_BLOCK when act_now is on (Grant.ask_steps_block): the click of a person with
+# the right opens the tools of a run above the threshold.
+ASK_STEPS_LINE = "Người có quyền bấm Cho bot làm thì lượt sau có đủ tool: bước bot sẽ làm khi đó ghi vào approval_steps của câu hỏi."
 
 # (forbidden sentence of the old core, sentence a block allows) — never both in one prompt (AC-6, AC-66).
 PROMPT_CONFLICT_PAIRS: tuple[tuple[str, str], ...] = (
@@ -712,6 +715,7 @@ def build_reason_system(
 	reply_tools: bool = False,
 	console_tools: bool = False,
 	task_approval: bool = False,
+	ask_steps: bool = False,
 ) -> list[dict]:
 	parts = [
 		core_prompt(
@@ -733,7 +737,7 @@ def build_reason_system(
 		UNRESTRICTED_TOOLS_BLOCK if unrestricted_tools else "",
 		REPLY_BLOCK if reply_tools else "",
 		ACT_NOW_BLOCK if act_now else "",
-		ASK_ONLY_BLOCK if ask_only else "",
+		(ASK_ONLY_BLOCK + "\n" + ASK_STEPS_LINE if ask_steps else ASK_ONLY_BLOCK) if ask_only else "",
 	]
 	parts = [part for part in parts if part]
 	if prompt_digest:

@@ -14,6 +14,7 @@ from frappe.utils import cstr, format_datetime
 from helpdesk.utils import is_agent
 
 from erp_ai.agent import bot_status, change_link, lifecycle, messages
+from erp_ai.agent import undo_work as bot_undo
 from erp_ai.agent.prompts import RESULT_APPROVED_TEXT, RESULT_REJECTED_TEXT
 from erp_ai.constants import AGENT_USER, LOGGER_NAME, PANEL_MAX_MESSAGE_CHARS
 from erp_ai.erp_ai_agent.doctype.erp_ai_change_proposal import erp_ai_change_proposal as proposal_form
@@ -54,6 +55,17 @@ ORDER_STALE = "Bot đã có tin mới hơn hoặc tin này không còn chờ duy
 # Final review: a click while a run of the ticket is open would merge into that run and never be read.
 ORDER_BUSY = "Bot đang làm trên phiếu này; bấm Cho bot làm lại khi bot xong."
 
+# CHG-022: the refusals of "Gỡ" and "Gỡ và làm lại", shown by the panel as they are.
+UNDO_DENIED = "Chỉ người có vai trò ERP AI Instructor hoặc người được giao phiếu được gỡ việc của bot."
+UNDO_STALE = "Việc của bot đã đổi, bấm Gỡ để xem lại."
+UNDO_NOTHING = "Không còn việc nào của bot gỡ được trên phiếu này."
+UNDO_BUSY = "Bot đang làm trên phiếu này; bấm Gỡ lại khi bot xong."
+UNDO_ALL_FAILED = "Không gỡ được việc nào: {reasons}"
+# The button messages "Gỡ" sits under: the bot's result to confirm, or the result open Tasks or proposals hold back.
+UNDO_ACTIONS = (messages.ACTION_CONFIRM, messages.ACTION_BLOCKED)
+# What the panel is shown of an item: the values a restore puts back stay on the server.
+UNDO_ITEM_KEYS = ("doctype", "name", "kind", "label", "reason")
+
 
 def _log_denied(method, ticket, reason):
 	"""Ids and reasons only, never ticket content."""
@@ -63,8 +75,8 @@ def _log_denied(method, ticket, reason):
 def _require_panel_access(ticket: str | None, *, method: str) -> None:
 	"""Shared gate of the panel methods: an active agent who can read the ticket.
 
-	`method` labels the caller ("get", "send", "decide", "result" or "order"): it names the log line, and every
-	method but "get" also refuses the agent account. A missing ticket is a ticket nobody can read.
+	`method` labels the caller ("get", "send", "decide", "result", "order" or "undo"): it names the log line, and
+	every method but "get" also refuses the agent account. A missing ticket is a ticket nobody can read.
 	"""
 	if not is_agent():
 		_log_denied(method, ticket, "not_agent")
@@ -84,6 +96,8 @@ def _require_panel_access(ticket: str | None, *, method: str) -> None:
 			frappe.throw(_("Tài khoản agent không được gửi tin từ khu vực này."), frappe.PermissionError)
 		if method == "order":
 			frappe.throw(_("Tài khoản agent không được cho bot làm."), frappe.PermissionError)
+		if method == "undo":
+			frappe.throw(_("Tài khoản agent không được gỡ việc của bot."), frappe.PermissionError)
 		frappe.throw(_("Tài khoản agent không được duyệt hoặc từ chối đề xuất."), frappe.PermissionError)
 
 
@@ -273,3 +287,88 @@ def decide_result(ticket: str, action: str) -> dict:
 	name = messages.add_result_line(ticket, RESULT_APPROVED_TEXT)
 	frappe.logger(LOGGER_NAME).info(f"erp_ai panel result ticket={ticket} action=approve message={name}")
 	return {"message": name, "status": lifecycle.STATUS_RESOLVED}
+
+
+def _undo_gate(ticket, *, no_button: str) -> str:
+	"""CHG-022: the checks "Gỡ" and "Gỡ và làm lại" share, in this order, each writing nothing: a ticket is given, the
+	panel gate (which refuses the agent account), the right to order the bot (UNDO_DENIED), and the button message
+	of the thread offers "Gỡ" (`actions` confirm or blocked; else `no_button`, ValidationError). Returns the ticket."""
+	if not isinstance(ticket, str) or not ticket.strip():
+		frappe.throw(_("Thiếu mã phiếu."), frappe.ValidationError)
+	ticket = ticket.strip()
+	_require_panel_access(ticket, method="undo")
+	if not lifecycle.order_giver(frappe.session.user, ticket):
+		_log_denied("undo", ticket, "not_instructor")
+		frappe.throw(_(UNDO_DENIED), frappe.PermissionError)
+	# `thread` gives the button message the actions of `messages.last_message_actions`
+	last = messages.button_message(messages.thread(ticket))
+	if last is None or last["actions"] not in UNDO_ACTIONS:
+		frappe.throw(_(no_button), frappe.ValidationError)
+	return ticket
+
+
+def _shown_item(item: dict) -> dict:
+	return {key: item[key] for key in UNDO_ITEM_KEYS if key in item}
+
+
+@frappe.whitelist(methods=["POST"])
+def undo_preview(ticket: str) -> dict:
+	"""CHG-022: what "Gỡ" would undo of the bot's work on the ticket, and what it keeps (`undo_work.plan`); writes
+	nothing.
+
+	Input: ticket name.
+	Output: {"undo", "keep", "token"}: each item {doctype, name, kind, label} and, for a kept one, its reason (the
+	values a restore puts back stay on the server); `token` goes back with "Gỡ và làm lại".
+	Errors, each writing nothing: ValidationError (missing ticket; the button message offers no "Gỡ", or nothing is
+	left to undo: UNDO_NOTHING); PermissionError (the panel gate, the agent account, or no right to order:
+	UNDO_DENIED).
+	"""
+	ticket = _undo_gate(ticket, no_button=UNDO_NOTHING)
+	plan = bot_undo.plan(ticket)
+	if not plan["undo"]:
+		frappe.throw(_(UNDO_NOTHING), frappe.ValidationError)
+	frappe.logger(LOGGER_NAME).info(
+		f"erp_ai panel undo_preview ticket={ticket} undo={len(plan['undo'])} keep={len(plan['keep'])}"
+	)
+	return {
+		"undo": [_shown_item(item) for item in plan["undo"]],
+		"keep": [_shown_item(item) for item in plan["keep"]],
+		"token": plan["token"],
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def undo_work(ticket: str, token: str) -> dict:
+	"""CHG-022: "Gỡ và làm lại": undo, as the caller, what `undo_preview` listed (one `bot_action` row, written by
+	`undo_work.run`), then the caller's message saying what was undone, kept and failed (`messages.redo_text`), which
+	calls the bot: it proposes another way.
+
+	Input: ticket name; `token`, the one `undo_preview` gave.
+	Output: {"message": <ERP AI Message name>, "done": <items undone>, "failed": <items that failed>}.
+	Errors: ValidationError, each writing nothing (missing ticket; the button message no longer offers "Gỡ", or the
+	bot's work changed since the preview, a second click among them: UNDO_STALE; the bot is off or does not take the
+	ticket: `lifecycle.order_refusal`; a run of the ticket still open: UNDO_BUSY; nothing left to undo:
+	UNDO_NOTHING); PermissionError (the panel gate, the agent account, or no right to order: UNDO_DENIED);
+	ValidationError UNDO_ALL_FAILED when no item could be undone: its log row stays, no message is written.
+	"""
+	ticket = _undo_gate(ticket, no_button=UNDO_STALE)
+	# As "Cho bot làm": a click that cannot start its own run is refused, so the redo message is not lost.
+	if refusal := lifecycle.order_refusal(ticket):
+		frappe.throw(_(refusal), frappe.ValidationError)
+	if bot_status.panel_status(ticket, [])["state"] == bot_status.STATE_RUNNING:
+		frappe.throw(_(UNDO_BUSY), frappe.ValidationError)
+	plan = bot_undo.plan(ticket)
+	if plan["token"] != token:
+		frappe.throw(_(UNDO_STALE), frappe.ValidationError)
+	if not plan["undo"]:
+		frappe.throw(_(UNDO_NOTHING), frappe.ValidationError)
+	result = bot_undo.run(ticket, frappe.session.user, plan["undo"])
+	done, failed = result["done"], result["failed"]
+	frappe.logger(LOGGER_NAME).info(
+		f"erp_ai panel undo ticket={ticket} done={len(done)} failed={len(failed)}"
+	)
+	if not done:
+		reasons = "; ".join(item["reason"] for item in failed)
+		frappe.throw(_(UNDO_ALL_FAILED).format(reasons=reasons), frappe.ValidationError)
+	name = messages.add_redo_order(ticket, messages.redo_text(done, plan["keep"], failed))
+	return {"message": name, "done": len(done), "failed": len(failed)}

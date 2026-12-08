@@ -193,6 +193,8 @@ class TestTicketPanelRead(FrappeTestCase):
 				"erp_ai.ticket_panel.decide_proposal",
 				"erp_ai.ticket_panel.decide_result",
 				"erp_ai.ticket_panel.approve_steps",  # CHG-019 (panel buttons): "Cho bot làm"
+				"erp_ai.ticket_panel.undo_preview",  # CHG-022: "Gỡ", what would be undone
+				"erp_ai.ticket_panel.undo_work",  # CHG-022: "Gỡ và làm lại"
 			),
 		)
 		for method in PANEL_METHODS:

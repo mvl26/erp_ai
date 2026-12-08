@@ -14,7 +14,7 @@ function setupForm({ doc, call, router }) {
 		const TEXT_LOADING = "Đang tải…";
 		const TEXT_BOT_LABEL = "Bot";
 		const TEXT_BOT_GUIDANCE =
-			'Bot có thể không trả lời khi đang tắt, đang ở chế độ chỉ ghi nhận, phiếu không dùng AI hoặc thuộc nhóm loại trừ, đã hết lượt hôm nay, hoặc đang trả lời tin trước của phiếu này (khi đó hãy gửi lại sau). Nhận định và hướng xử lý của bot là tin trong ngăn này. Bot còn bước tự làm được thì dưới tin mới nhất có danh sách các bước và nút "Cho bot làm" cho người có vai trò ERP AI Instructor hoặc người được giao phiếu; bot làm xong thì có nút "Xác nhận xong, đóng phiếu".';
+			'Bot có thể không trả lời khi đang tắt, đang ở chế độ chỉ ghi nhận, phiếu không dùng AI hoặc thuộc nhóm loại trừ, đã hết lượt hôm nay, hoặc đang trả lời tin trước của phiếu này (khi đó hãy gửi lại sau). Nhận định và hướng xử lý của bot là tin trong ngăn này. Bot còn bước tự làm được thì dưới tin mới nhất có danh sách các bước và nút "Cho bot làm" cho người có vai trò ERP AI Instructor hoặc người được giao phiếu; bot làm xong thì có nút "Xác nhận xong, đóng phiếu". Khi bot làm chưa đúng, người có vai trò ERP AI Instructor hoặc người được giao phiếu bấm "Gỡ" để gỡ việc bot đã làm và cho bot đề xuất hướng khác.';
 		// CHG-019: the steps the bot waits to be approved for, listed under each message that stored them; the newest
 		// message of the bot alone gets "Cho bot làm" (ticket_panel.approve_steps sends the stored steps).
 		const TEXT_STEPS_TITLE = "Các bước chờ duyệt:";
@@ -30,6 +30,15 @@ function setupForm({ doc, call, router }) {
 			"Người tạo phiếu hoặc người có vai trò ERP AI Instructor xác nhận đóng phiếu.";
 		const TEXT_RESULT_LINKS = "Bot đã tạo hoặc sửa (bấm để mở):";
 		const TEXT_RESULT_FAILED = "Không ghi được kết quả duyệt; hãy thử lại.";
+		// CHG-022: "Gỡ" next to "Chưa đạt" and under the open Tasks, for who may order the bot: what the server would
+		// undo and keep (ticket_panel.undo_preview), then "Gỡ và làm lại" (ticket_panel.undo_work).
+		const TEXT_UNDO = "Gỡ";
+		const TEXT_UNDO_REDO = "Gỡ và làm lại";
+		const TEXT_UNDO_CANCEL = "Thôi";
+		const TEXT_UNDO_LIST = "Bot sẽ gỡ:";
+		const TEXT_UNDO_KEEP = "Giữ lại:";
+		const TEXT_UNDO_DELETED = "Bản ghi bị xóa vẫn còn trong Deleted Document.";
+		const TEXT_UNDO_FAILED = "Không gỡ được; hãy thử lại.";
 		const TEXT_LOAD_FAILED = "Không tải được dữ liệu của khu vực. Hãy đóng rồi mở lại.";
 		const TEXT_INPUT_PLACEHOLDER =
 			"Nhập câu hỏi cho bot. Enter để gửi, Shift+Enter để xuống dòng.";
@@ -223,6 +232,8 @@ function setupForm({ doc, call, router }) {
 			".erp-ai-panel .erp-ai-links-title{font-size:12px;color:#4b5563}",
 			".erp-ai-panel .erp-ai-steps{margin-top:6px;font-size:12px;color:#374151}",
 			".erp-ai-panel .erp-ai-steps-title{color:#4b5563}",
+			// CHG-022: the "Gỡ" list scrolls into view clear of the send box stuck to the bottom of the panel.
+			".erp-ai-panel .erp-ai-undo{scroll-margin-bottom:96px}",
 			".erp-ai-panel .erp-ai-sys{align-self:center;margin-top:10px;text-align:center;font-size:11.5px;color:#6b7280}",
 			".erp-ai-panel .erp-ai-sys--failed{color:#b91c1c}",
 			".erp-ai-panel .erp-ai-card{margin-top:10px;padding:8px 10px;border:1px solid #e5e7eb;border-radius:10px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.04)}",
@@ -270,6 +281,8 @@ function setupForm({ doc, call, router }) {
 			deciding: false,
 			// CHG-019: the refusal of a click, shown again once the reload it asked for has drawn the thread.
 			keptError: undefined,
+			// CHG-022: the answer of "Gỡ", {ticket, message, data}, drawn under that message until Thôi or the undo.
+			undoPreview: undefined,
 			decisionButtons: [],
 			errorEl: null,
 			inputEl: null,
@@ -1618,6 +1631,10 @@ function setupForm({ doc, call, router }) {
 				} else {
 					row.append(noteLine(TEXT_CONFIRM_WHO));
 				}
+				// CHG-022: "Gỡ" after "Chưa đạt", for who may order the bot, while some of its work can be undone.
+				if (viewer?.can_order && message?.undo_count > 0) {
+					actions.append(undoButton(message, row, viewer));
+				}
 			} else if (message?.actions === "blocked") {
 				// What keeps the ticket open, for everyone: the counts, then a link to each open Task (CHG-019).
 				row.append(noteLine(String(message?.blockers?.text ?? "")));
@@ -1625,9 +1642,19 @@ function setupForm({ doc, call, router }) {
 				if (box) {
 					row.append(box);
 				}
+				// CHG-022: under the open Tasks, the same "Gỡ": undoing the Tasks the bot opened unblocks the ticket.
+				if (viewer?.can_order && message?.undo_count > 0) {
+					actions.append(undoButton(message, row, viewer));
+				}
 			}
 			if (actions.childElementCount > 0) {
 				row.append(actions);
+			}
+			if (message?.actions === "confirm" || message?.actions === "blocked") {
+				const preview = undoBox(message, row, viewer);
+				if (preview) {
+					row.append(preview);
+				}
 			}
 			return row;
 		};
@@ -2107,6 +2134,181 @@ function setupForm({ doc, call, router }) {
 			}
 		};
 
+		// CHG-022: "Gỡ" asks the server what it would undo and keep (ticket_panel.undo_preview writes nothing); the
+		// answer is kept for this ticket and message, and the message's row is drawn again with it.
+		const previewUndo = (message, row, viewer) => {
+			try {
+				const panel = state.panel;
+				const ticket = state.ticket;
+				if (panel.deciding || !ticket || !message?.name) {
+					return;
+				}
+				panel.deciding = true;
+				panel.errorEl.textContent = "";
+				const done = (data, error) => {
+					try {
+						panel.deciding = false;
+						if (ticket !== state.ticket) {
+							return;
+						}
+						if (error !== undefined) {
+							// A refusal names its reason (nothing left, who may click); the thread is read again.
+							panel.undoPreview = undefined;
+							panel.keptError = refusalText(error, TEXT_UNDO_FAILED);
+							panel.errorEl.textContent = panel.keptError;
+							reload();
+							return;
+						}
+						panel.undoPreview = { ticket, message: message.name, data };
+						// A reload while waiting has drawn the thread anew: read it again to show the preview.
+						if (row.isConnected) {
+							const drawn = messageRow(message, true, viewer);
+							row.replaceWith(drawn);
+							// The list sits under the buttons, often below what the panel shows.
+							drawn.lastElementChild?.scrollIntoView({ block: "nearest" });
+						} else {
+							reload();
+						}
+					} catch (e) {
+						// A panel handler must never break the ticket page (ADR-009 decision 4).
+					}
+				};
+				state.call("erp_ai.ticket_panel.undo_preview", { ticket }).then(
+					(data) => done(data),
+					(error) => done(undefined, error ?? null)
+				);
+			} catch (e) {
+				state.panel.deciding = false;
+			}
+		};
+
+		// CHG-022: "Gỡ và làm lại" undoes what the preview listed: the server refuses a token a newer bot write or an
+		// earlier click has made stale, then posts the person's message that calls the bot. One call at a time, then
+		// the preview is gone and the thread is read again.
+		const runUndo = (token) => {
+			try {
+				const panel = state.panel;
+				const ticket = state.ticket;
+				if (panel.deciding || !ticket || typeof token !== "string") {
+					return;
+				}
+				panel.deciding = true;
+				panel.errorEl.textContent = "";
+				const done = (error) => {
+					try {
+						panel.deciding = false;
+						if (ticket !== state.ticket) {
+							return;
+						}
+						panel.undoPreview = undefined;
+						panel.keptError =
+							error === undefined ? undefined : refusalText(error, TEXT_UNDO_FAILED);
+						panel.errorEl.textContent = panel.keptError ?? "";
+						reload();
+					} catch (e) {
+						// A panel handler must never break the ticket page (ADR-009 decision 4).
+					}
+				};
+				state.call("erp_ai.ticket_panel.undo_work", { ticket, token }).then(
+					() => done(),
+					(error) => done(error ?? null)
+				);
+			} catch (e) {
+				state.panel.deciding = false;
+			}
+		};
+
+		const undoButton = (message, row, viewer) => {
+			const button = document.createElement("button");
+			button.type = "button";
+			button.className = BUTTON_CLASS + "danger";
+			button.textContent = TEXT_UNDO;
+			button.addEventListener("click", () => {
+				try {
+					previewUndo(message, row, viewer);
+				} catch (e) {
+					// A panel handler must never break the ticket page (ADR-009 decision 4).
+				}
+			});
+			return button;
+		};
+
+		// CHG-022: the preview kept for this ticket and message, as text: what "Gỡ và làm lại" undoes, what it keeps
+		// and why, the Deleted Document note when it deletes; a preview of another ticket or message draws nothing.
+		const undoBox = (message, row, viewer) => {
+			const preview = state.panel.undoPreview;
+			if (
+				!viewer?.can_order ||
+				preview?.ticket !== state.ticket ||
+				preview?.message !== message?.name
+			) {
+				return null;
+			}
+			const undo = Array.isArray(preview.data?.undo) ? preview.data.undo : [];
+			const keep = Array.isArray(preview.data?.keep) ? preview.data.keep : [];
+			const box = document.createElement("div");
+			box.className = "erp-ai-steps erp-ai-undo";
+			const addList = (title, lines) => {
+				const head = document.createElement("div");
+				head.className = "erp-ai-steps-title";
+				head.textContent = title;
+				box.append(head);
+				for (const text of lines) {
+					const line = document.createElement("div");
+					line.className = "erp-ai-pre";
+					line.textContent = "- " + text;
+					box.append(line);
+				}
+			};
+			addList(
+				TEXT_UNDO_LIST,
+				undo.map((item) => String(item?.label ?? ""))
+			);
+			if (keep.length > 0) {
+				addList(
+					TEXT_UNDO_KEEP,
+					keep.map(
+						(item) =>
+							String(item?.label ?? "") + " (" + String(item?.reason ?? "") + ")"
+					)
+				);
+			}
+			if (undo.some((item) => item?.kind === "delete")) {
+				box.append(noteLine(TEXT_UNDO_DELETED));
+			}
+			const buttons = document.createElement("div");
+			buttons.className = "erp-ai-actions";
+			const redoEl = document.createElement("button");
+			redoEl.type = "button";
+			redoEl.className = BUTTON_CLASS + "danger";
+			redoEl.textContent = TEXT_UNDO_REDO;
+			redoEl.addEventListener("click", () => {
+				try {
+					runUndo(preview.data?.token);
+				} catch (e) {
+					// A panel handler must never break the ticket page (ADR-009 decision 4).
+				}
+			});
+			const cancelEl = document.createElement("button");
+			cancelEl.type = "button";
+			cancelEl.className = BUTTON_CLASS + "subtle";
+			cancelEl.textContent = TEXT_UNDO_CANCEL;
+			cancelEl.addEventListener("click", () => {
+				try {
+					if (state.panel.deciding) {
+						return;
+					}
+					state.panel.undoPreview = undefined;
+					row.replaceWith(messageRow(message, true, viewer));
+				} catch (e) {
+					// A panel handler must never break the ticket page (ADR-009 decision 4).
+				}
+			});
+			buttons.append(redoEl, cancelEl);
+			box.append(buttons);
+			return box;
+		};
+
 		// A header click flips the panel; the host bot (onHostToggle) first leaves the state its card wants in hostWants.
 		const togglePanel = () => {
 			try {
@@ -2202,6 +2404,7 @@ function setupForm({ doc, call, router }) {
 			}
 			panel.deciding = false;
 			panel.keptError = undefined;
+			panel.undoPreview = undefined;
 			clearProposals();
 			if (panel.inputEl) {
 				panel.inputEl.value = "";

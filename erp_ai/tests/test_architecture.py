@@ -5808,9 +5808,10 @@ class TestArchitecture(unittest.TestCase):
 		self.assertTrue({(PANEL_FILE, "get_panel_data"), (PANEL_FILE, "send_message")} <= found, found)
 		self.assertEqual(check_whitelisted_methods_declare_http_methods(self.sources), [])
 
-	def test_ticket_panel_has_exactly_five_whitelisted_methods(self):
+	def test_ticket_panel_has_exactly_seven_whitelisted_methods(self):
 		# ADR-044 QĐ 1 (CHG-008), CHG-017: the panel gains a decision method and a result method; POST only, no guest
 		# CHG-019 (panel buttons): and approve_steps, the "Cho bot làm" click
+		# CHG-022: and undo_preview / undo_work, the "Gỡ" and "Gỡ và làm lại" clicks
 		self.assertEqual(
 			sorted(PANEL_METHODS),
 			[
@@ -5819,6 +5820,8 @@ class TestArchitecture(unittest.TestCase):
 				"erp_ai.ticket_panel.decide_result",
 				"erp_ai.ticket_panel.get_panel_data",
 				"erp_ai.ticket_panel.send_message",
+				"erp_ai.ticket_panel.undo_preview",
+				"erp_ai.ticket_panel.undo_work",
 			],
 		)
 		self.assertEqual(check_ticket_panel_whitelist(self.sources), [])
@@ -6376,6 +6379,50 @@ class TestArchitecture(unittest.TestCase):
 			with self.subTest(gone=gone):
 				self.assertNotIn(gone, script)
 		self.assertEqual(messages.STEPS_LABEL, "Các bước chờ duyệt:")
+
+	def test_status_script_undo_button_chg022(self):
+		# CHG-022: "Gỡ" under the confirm and the blocked message for who may order the bot, while something can be
+		# undone; the preview is drawn under that message only, as text; one call at a time, a refusal in its words.
+		script = self.status_script()
+		for needle in (
+			'TEXT_UNDO = "Gỡ";',
+			'TEXT_UNDO_REDO = "Gỡ và làm lại";',
+			'TEXT_UNDO_CANCEL = "Thôi";',
+			'TEXT_UNDO_LIST = "Bot sẽ gỡ:";',
+			'TEXT_UNDO_KEEP = "Giữ lại:";',
+			'TEXT_UNDO_DELETED = "Bản ghi bị xóa vẫn còn trong Deleted Document.";',
+			'TEXT_UNDO_FAILED = "Không gỡ được; hãy thử lại.";',
+			'Khi bot làm chưa đúng, người có vai trò ERP AI Instructor hoặc người được giao phiếu bấm "Gỡ" để gỡ '
+			"việc bot đã làm và cho bot đề xuất hướng khác.';",
+			"panel.undoPreview = { ticket, message: message.name, data };",
+			"refusalText(error, TEXT_UNDO_FAILED)",
+			'item?.kind === "delete"',
+		):
+			with self.subTest(needle=needle):
+				self.assertIn(needle, script)
+		for pattern in (
+			r'state\s*\.call\("erp_ai\.ticket_panel\.undo_preview", \{ ticket \}\)',
+			r'state\s*\.call\("erp_ai\.ticket_panel\.undo_work", \{ ticket, token \}\)',
+			# a preview of another ticket or message is ignored
+			r"preview\?\.ticket !== state\.ticket \|\|\s*preview\?\.message !== message\?\.name",
+			# the undo and its preview share the one lock of the panel's clicks
+			r"const previewUndo = [^;]*;\s*const ticket = state\.ticket;\s*if \(panel\.deciding \|\|",
+			r"const runUndo = [^;]*;\s*const ticket = state\.ticket;\s*if \(panel\.deciding \|\|",
+			# a click handler never throws into the ticket page (ADR-009 decision 4)
+			r'addEventListener\("click", \(\) => \{\s*try \{\s*previewUndo\(',
+			r'addEventListener\("click", \(\) => \{\s*try \{\s*runUndo\(',
+			# a left ticket forgets the preview
+			r"panel\.keptError = undefined;\s*panel\.undoPreview = undefined;",
+			# the list is drawn under the buttons, often below what the panel shows: it is scrolled into view, clear of
+			# the send box that sticks to the bottom of the panel
+			r"row\.replaceWith\(drawn\);\s*(//[^\n]*\n\s*)?drawn\.lastElementChild\?\.scrollIntoView\(\{ block: \"nearest\" \}\);",
+			r'box\.className = "erp-ai-steps erp-ai-undo";',
+			r'"\.erp-ai-panel \.erp-ai-undo\{scroll-margin-bottom:96px\}"',
+		):
+			with self.subTest(pattern=pattern):
+				self.assertIsNotNone(re.search(pattern, script), pattern)
+		# the same button, under the confirm (after "Chưa đạt") and under the open Tasks
+		self.assertEqual(script.count("viewer?.can_order && message?.undo_count > 0"), 2)
 
 	def test_status_script_constants_match_the_server_values(self):
 		# CHG-008 F-2: a drifting action or status value would fail every click or show the wrong buttons
@@ -8328,6 +8375,11 @@ class TestScannersCatchViolations(unittest.TestCase):
 			# CHG-019 (panel buttons): + approve_steps
 			"@frappe.whitelist(methods=['POST'])\n"
 			"def approve_steps(ticket, message):\n\treturn 1\n"
+			# CHG-022: + undo_preview, undo_work
+			"@frappe.whitelist(methods=['POST'])\n"
+			"def undo_preview(ticket):\n\treturn 1\n"
+			"@frappe.whitelist(methods=['POST'])\n"
+			"def undo_work(ticket, token):\n\treturn 1\n"
 		)
 	}
 
@@ -8339,6 +8391,8 @@ class TestScannersCatchViolations(unittest.TestCase):
 			'state.call("erp_ai.ticket_panel.decide_proposal", {});\n'
 			'state.call("erp_ai.ticket_panel.decide_result", {});\n'
 			'state.call("erp_ai.ticket_panel.approve_steps", {});\n'  # CHG-019 (panel buttons)
+			'state.call("erp_ai.ticket_panel.undo_preview", {});\n'  # CHG-022
+			'state.call("erp_ai.ticket_panel.undo_work", {});\n'  # CHG-022
 			'state.call("erp_ai.ticket_panel.send_message", {});'
 		)
 		self.assertEqual(check_call_allow_list(good, allowed, self.PANEL_SOURCES), [])

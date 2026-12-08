@@ -1,11 +1,19 @@
 """CHG-022: the run the "Gỡ và làm lại" message started proposes another way and has no write tool."""
 
+import json
 from unittest.mock import patch
 
 import frappe
 
 from erp_ai.agent import authority, messages, prompts, runner
-from erp_ai.agent.test_agent_runner import INSTRUCTOR, GuidanceTestBase
+from erp_ai.agent.test_agent_runner import (
+	INSTRUCTOR,
+	GuidanceTestBase,
+	make_instructor,
+	tool_turn,
+	tool_use,
+)
+from erp_ai.constants import AGENT_USER, MESSAGE_DOCTYPE
 from erp_ai.test_utils import make_model_result, set_agent_settings
 
 # the message the panel posts after an undo, as messages.redo_text builds it
@@ -15,6 +23,13 @@ REDO = messages.redo_text(
 	[],
 )
 WRITE_TOOLS = ("api_create_record", "api_update_record", "create_task")
+# R12: a proposal of the redo run on a ticket that has its guidance: grounds and confidence, no "Hướng xử lý" section
+NEW_WAY = (
+	"**Căn cứ:** Task cũ tạo sai mẫu in, người dùng đã gỡ.\n"
+	"**Nhận định:** lần này sửa mẫu in có sẵn thay vì tạo Task mới.\n"
+	"Độ tin cậy: 80%"
+)
+NEW_STEPS = ["Sửa Print Format Phiếu giao hàng: thêm cột Số lô"]
 
 
 class TestRedoRun(GuidanceTestBase):
@@ -30,6 +45,8 @@ class TestRedoRun(GuidanceTestBase):
 			console_enabled=1,
 		)
 		self.latest_classification.return_value = ("A", 90)
+		# a real user: the run's log rows link the instructor, so a run goes to its end
+		make_instructor(self)
 		built = patch.object(runner, "build_initial_message", wraps=prompts.build_initial_message)
 		self.build = built.start()
 		self.addCleanup(built.stop)
@@ -91,3 +108,31 @@ class TestRedoRun(GuidanceTestBase):
 		self.assertLessEqual({"api_create_record", "api_update_record"}, names)
 		self.assertIs(self.build.call_args.kwargs["redo"], False)
 		self.assertNotIn(prompts.TASK_REDO, call["messages"][0]["content"])
+
+	def test_redo_run_after_the_guidance_posts_its_proposal_with_steps(self):
+		# R12: the ticket has the bot's guidance, so the run is work-only (ADR-036); a de_xuat without the
+		# "Hướng xử lý" section still posts, its steps stored for the "Cho bot làm" button
+		self._guidance_by_hand()
+		redo = self._message(REDO)
+		self.gateway.results = [
+			tool_turn(
+				tool_use("t_new", "post_comment", kind="de_xuat", content=NEW_WAY, approval_steps=NEW_STEPS)
+			),
+			make_model_result(),
+		]
+		with patch.object(authority, "run_instructor", return_value=INSTRUCTOR):
+			runner.run_for_ticket(self.ticket.name, "comment_mention", message_name=redo)
+		self.assertIs(self._tool_results(-1)["t_new"]["ok"], True)
+		(row,) = frappe.get_all(
+			MESSAGE_DOCTYPE,
+			filters={"ticket": self.ticket.name, "owner": AGENT_USER, "content": NEW_WAY},
+			fields=["approval_steps", "reply_kind"],
+		)
+		self.assertEqual(messages.stored_steps(row.approval_steps), NEW_STEPS)
+		self.assertEqual(row.reply_kind, "de_xuat")
+		reason = next(call for call in self.gateway.calls if call["task"] == "reason")
+		first = reason["messages"][0]["content"]
+		# the run was work-only: the ticket's guidance is still a fact of its data
+		self.assertIs(json.JSONDecoder().raw_decode(first)[0]["ticket"]["guidance_posted"], True)
+		self.assertIn(prompts.TASK_REDO, first)
+		self.assertNotIn(prompts.TASK_AFTER_GUIDANCE, first)

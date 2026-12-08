@@ -1483,3 +1483,17 @@ class TestRedoTask(FrappeTestCase):
 				self.assertNotIn(prompts.TASK_REDO, plain)
 				if trigger != TRIGGER_COMMENT_MENTION:
 					self.assertEqual(self._message(trigger, instructor_tools=REDO_TOOLS, redo=True), plain)
+
+	def test_redo_after_guidance_keeps_the_fact_without_the_work_only_line(self):
+		# R12: the redo run proposes another way, so "không viết lại hướng xử lý" is not joined; the fact stays data
+		redo = self._message(TRIGGER_COMMENT_MENTION, guidance_posted=True, redo=True)
+		self.assertIn(prompts.TASK_REDO, redo.rsplit("\n\n", 1)[1])
+		self.assertNotIn(prompts.TASK_AFTER_GUIDANCE, redo)
+		self.assertIs(_payload(redo)["ticket"]["guidance_posted"], True)
+		plain = self._message(TRIGGER_COMMENT_MENTION, guidance_posted=True)
+		self.assertTrue(plain.endswith(f"\n\n{prompts.TASK_COMMENT}\n{prompts.TASK_AFTER_GUIDANCE}"), plain)
+		self.assertEqual(self._message(TRIGGER_COMMENT_MENTION, guidance_posted=True, redo=False), plain)
+		# redo means nothing on another trigger: the line stays
+		insert = self._message(TRIGGER_TICKET_INSERT, guidance_posted=True)
+		self.assertIn(prompts.TASK_AFTER_GUIDANCE, insert)
+		self.assertEqual(self._message(TRIGGER_TICKET_INSERT, guidance_posted=True, redo=True), insert)

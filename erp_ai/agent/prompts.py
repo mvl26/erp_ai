@@ -776,8 +776,8 @@ def build_initial_message(
 	`propose_now` adds TASK_PROPOSE_NOW on the ticket-creation and @ai runs only (CHG-007). `instructor_tools`, the
 	tools an instructor's message would have opened, adds no_instructor_text right after the task of an @ai run
 	(BUG-010), then on every trigger the steps_tools_text line (CHG-019). `redo` (CHG-022), on an @ai run only: the
-	"Gỡ và làm lại" message called the bot, TASK_REDO replaces the task and `instructor_tools` (the tools the "Cho bot
-	làm" click would open) give the steps_tools_text line alone."""
+	"Gỡ và làm lại" message called the bot, TASK_REDO replaces the task, `instructor_tools` (the tools the "Cho bot
+	làm" click would open) give the steps_tools_text line alone and TASK_AFTER_GUIDANCE is not joined."""
 	payload = {
 		"ticket": {
 			"subject": ticket.get("subject"),
@@ -832,7 +832,8 @@ def build_initial_message(
 		task += "\n" + TASK_TICKET_IS_ORDER
 	if guidance_posted:
 		payload["ticket"]["guidance_posted"] = True
-		task += "\n" + TASK_AFTER_GUIDANCE
+		if not redo:  # CHG-022 R12: the redo run proposes another way, the fact stays data
+			task += "\n" + TASK_AFTER_GUIDANCE
 	if conversation:
 		task += "\n" + TASK_CONVERSATION
 	if lessons:

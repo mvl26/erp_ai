@@ -7,7 +7,15 @@ from frappe.tests.utils import FrappeTestCase
 from helpdesk.test_utils import make_ticket
 
 from erp_ai.agent import lifecycle, messages, prompts, run_log
-from erp_ai.agent.messages import add_message, history, is_plan_approval, thread, typed_by_people
+from erp_ai.agent.messages import (
+	add_message,
+	button_message,
+	history,
+	is_plan_approval,
+	thread,
+	typed_by_people,
+)
+from erp_ai.agent.ops_data import BA_NOTE_MARKER
 from erp_ai.agent.prompts import APPROVE_STEPS_TEXT
 from erp_ai.agent.tools import write_ticket
 from erp_ai.agent.tools.write_ticket import GUIDANCE_MARKER
@@ -286,16 +294,37 @@ class TestLastMessageActions(ResultCase):
 	def _last(self):
 		return thread(self.ticket)[-1]
 
-	def test_order_only_on_the_last_message(self):
+	def test_order_stays_under_the_reply_when_a_notice_follows(self):
+		# CHG-021: a notice of the bot (no reply kind) is no reply: the buttons stay under the newest reply
 		self._bot("Kế hoạch", steps=["Bước A"])
 		self.assertEqual(self._actions(), ["order"])
 		frappe.set_user(AGENT_USER)
 		write_ticket._say(self.ticket, "Hết lượt chạy hôm nay.")
 		frappe.set_user("Administrator")
+		self._bot(f"{BA_NOTE_MARKER}\nPhân tích", reply_kind=None)
 		rows = thread(self.ticket)
-		self.assertEqual([m["actions"] for m in rows], ["", ""])
+		self.assertEqual([m["actions"] for m in rows], ["order", "", ""])
 		self.assertEqual(rows[0]["approval_steps"], ["Bước A"])
 		self.assertEqual(rows[1]["approval_steps"], [])
+		self.assertEqual(button_message(rows)["name"], rows[0]["name"])
+
+	def test_a_person_after_the_notices_takes_the_buttons_away(self):
+		self._bot("Kế hoạch", steps=["Bước A"])
+		self._bot("Nhắc hạn: phiếu đã quá hạn.", reply_kind=None)
+		self._person("Khoan đã")
+		self.assertEqual(self._actions(), ["", "", ""])
+		self.assertEqual(button_message(thread(self.ticket))["name"], thread(self.ticket)[-1]["name"])
+
+	def test_confirm_stays_when_a_result_line_follows(self):
+		post_bot_guidance(self.ticket)
+		self._bot("kết quả đề xuất CP-1: Đã áp dụng", reply_kind=None)
+		self.assertEqual(self._actions(), ["confirm", ""])
+
+	def test_only_notices_give_no_button(self):
+		self._bot("Bot đã phân loại phiếu.", reply_kind=None)
+		self.assertEqual(self._actions(), [""])
+		self.assertIsNone(button_message(thread(self.ticket)))
+		self.assertIsNone(button_message([]))
 
 	def test_a_question_with_steps_gets_the_order_button(self):
 		# CHG-019 Task 9: the ask-only question of an act_now site may carry steps

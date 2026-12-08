@@ -200,16 +200,17 @@ def decide_proposal(name=None, action=None) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def approve_steps(ticket: str, message: str) -> dict:
-	"""CHG-019: "Cho bot làm" under the bot's newest message: the steps stored on it join the conversation as the
-	caller's message (`messages.order_text`), which calls the bot like any message; the run checks the caller's
-	right to order again (BUG-009).
+	"""CHG-019: "Cho bot làm" under the bot's newest reply (`messages.button_message`, CHG-021: the bot's notices
+	after it do not count): the steps stored on it join the conversation as the caller's message
+	(`messages.order_text`), which calls the bot like any message; the run checks the caller's right to order again
+	(BUG-009).
 
 	Input: ticket name; `message`, the name of the bot's message whose steps are ordered.
 	Output: {"message": <ERP AI Message name>}.
-	Errors, each writing nothing: ValidationError (missing ticket; `message` is not the newest message of the
-	ticket, not the bot's, or has no steps: ORDER_STALE; the bot is off, does not take the ticket or still runs on
-	it: `lifecycle.order_refusal`, ORDER_BUSY); PermissionError (the panel gate, the agent account, or
-	no right to order: ORDER_DENIED).
+	Errors, each writing nothing: ValidationError (missing ticket; `message` is not the ticket's button message,
+	not the bot's, or has no steps: ORDER_STALE; the bot is off, does not take the ticket or still runs on it:
+	`lifecycle.order_refusal`, ORDER_BUSY); PermissionError (the panel gate, the agent account, or no right to
+	order: ORDER_DENIED).
 	"""
 	if not isinstance(ticket, str) or not ticket.strip():
 		frappe.throw(_("Thiếu mã phiếu."), frappe.ValidationError)
@@ -218,8 +219,7 @@ def approve_steps(ticket: str, message: str) -> dict:
 	if not lifecycle.order_giver(frappe.session.user, ticket):
 		_log_denied("order", ticket, "not_instructor")
 		frappe.throw(_(ORDER_DENIED), frappe.PermissionError)
-	thread = messages.thread(ticket)
-	last = thread[-1] if thread else None
+	last = messages.button_message(messages.thread(ticket))
 	if last is None or last["name"] != message or last["actions"] != messages.ACTION_ORDER:
 		frappe.throw(_(ORDER_STALE), frappe.ValidationError)
 	# Final review: a click that cannot start its own run is refused, so the order is not written and lost.

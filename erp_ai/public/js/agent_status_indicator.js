@@ -1540,9 +1540,9 @@ function setupForm({ doc, call, router }) {
 			return note;
 		};
 
-		// One message of the thread, with the steps it stored (CHG-019); `isLast` gives the newest message the
-		// buttons its `actions` names, shown only to who may click (`viewer`), else a line saying who may.
-		const messageRow = (message, isLast, viewer) => {
+		// One message of the thread, with the steps it stored (CHG-019); `withButtons` gives the one message the
+		// server put buttons on (its `actions`), shown only to who may click (`viewer`), else a line saying who may.
+		const messageRow = (message, withButtons, viewer) => {
 			const row = document.createElement("div");
 			row.className = message?.is_bot
 				? "erp-ai-msg erp-ai-msg--bot"
@@ -1577,10 +1577,10 @@ function setupForm({ doc, call, router }) {
 				}
 				row.append(list);
 			}
-			if (!isLast) {
+			if (!withButtons) {
 				return row;
 			}
-			// The buttons under the newest message sit in one row; only one kind shows (CHG-019).
+			// The message's buttons sit in one row; only one kind shows (CHG-019).
 			const actions = document.createElement("div");
 			actions.className = "erp-ai-actions";
 			if (message?.actions === "order") {
@@ -1818,13 +1818,14 @@ function setupForm({ doc, call, router }) {
 					after === null || after === undefined ? first : below.get(after) || last;
 				place.push(systemLine(line));
 			}
-			// CHG-019: only the newest message carries buttons; the server says which (`actions`) and who may click.
+			// CHG-019, CHG-021: one message carries buttons, the newest reply of the bot (its notices after it do not
+			// count); the server says which (`actions`) and who may click.
 			const viewer = data?.viewer;
-			const entries = messages.map((message, index) => ({
+			const entries = messages.map((message) => ({
 				created: String(message?.created ?? ""),
 				rank: 0,
 				nodes: [
-					messageRow(message, index === messages.length - 1, viewer),
+					messageRow(message, Boolean(message?.actions), viewer),
 					...(below.get(message?.name) || []),
 				],
 			}));

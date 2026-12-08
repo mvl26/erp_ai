@@ -305,18 +305,35 @@ def _blockers(ticket: str) -> dict | None:
 	}
 
 
+def is_notice(message: dict) -> bool:
+	"""CHG-021: a message of the bot that is no reply (no reply kind, not the guidance): a route line, a notice, a
+	reminder, the BA note, a proposal's result line."""
+	return message["is_bot"] and not message["reply_kind"] and message["kind"] != KIND_GUIDANCE
+
+
+def button_message(shaped: list[dict]) -> dict | None:
+	"""CHG-021: the message of `shaped` (the thread, oldest first) that may carry the buttons: the newest one once the
+	notices of the bot at the end are set aside, so a notice never takes the buttons of the reply before it; None
+	when the thread holds nothing else."""
+	for message in reversed(shaped):
+		if not is_notice(message):
+			return message
+	return None
+
+
 def last_message_actions(ticket: str, shaped: list[dict]) -> dict:
-	"""CHG-019: the buttons of the newest message of `shaped` (the thread, oldest first): `{actions, blockers,
-	result_links}`, `actions` one of "order" (its steps wait for "Cho bot làm"), "confirm" (the result may be
-	confirmed), "blocked" (the result waits for open Tasks or proposals, `blockers` says which) or "" (no button).
+	"""CHG-019: the buttons of `button_message(shaped)` (CHG-021: the newest message but the bot's notices at the
+	end): `{actions, blockers, result_links}`, `actions` one of "order" (its steps wait for "Cho bot làm"), "confirm"
+	(the result may be confirmed), "blocked" (the result waits for open Tasks or proposals, `blockers` says which) or
+	"" (no button).
 
 	Only a message of the bot gets one. "order" when it has steps; else a reply of the bot (guidance or de_xuat)
 	gets "confirm" or "blocked" when the ticket has a result, no "Chưa đạt" is left unanswered and a person may still
 	resolve it (`lifecycle.result_refusal`)."""
 	none = {"actions": "", "blockers": None, "result_links": []}
-	if not shaped or not shaped[-1]["is_bot"]:
+	last = button_message(shaped)
+	if last is None or not last["is_bot"]:
 		return none
-	last = shaped[-1]
 	if last["approval_steps"]:
 		return {**none, "actions": ACTION_ORDER}
 	if (
@@ -333,7 +350,7 @@ def last_message_actions(ticket: str, shaped: list[dict]) -> dict:
 
 def thread(ticket: str) -> list[dict]:
 	"""The newest THREAD_LIMIT messages, oldest first, shaped for the panel; CHG-019: each with its stored steps and
-	reply kind, and only the newest with the buttons `last_message_actions` gives it."""
+	reply kind, and only `button_message` with the buttons `last_message_actions` gives it (CHG-021)."""
 	shaped = []
 	for row in reversed(_rows(ticket, THREAD_LIMIT)):
 		kind, text = _shown(row)
@@ -353,6 +370,6 @@ def thread(ticket: str) -> list[dict]:
 				"result_links": [],
 			}
 		)
-	if shaped:
-		shaped[-1].update(last_message_actions(ticket, shaped))
+	if (carrier := button_message(shaped)) is not None:
+		carrier.update(last_message_actions(ticket, shaped))
 	return shaped

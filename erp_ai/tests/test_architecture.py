@@ -346,8 +346,9 @@ STATUS_SCRIPT_REQUIRED = (
 	r"Nhận định và hướng xử lý của bot là tin trong ngăn này\. Bot còn bước tự làm được thì dưới tin mới nhất có "
 	r"danh sách các bước và nút \"Cho bot làm\" cho người có vai trò ERP AI Instructor hoặc người được giao "
 	r"phiếu; bot làm xong thì có nút \"Xác nhận xong, đóng phiếu\"\.",
-	# CHG-019: only the newest message gets buttons; the click calls approve_steps with that message.
-	r"messageRow\(message, index === messages\.length - 1, viewer\)",
+	# CHG-019, CHG-021: only the message the server put buttons on (its `actions`) gets them; the click calls
+	# approve_steps with that message.
+	r"messageRow\(message, Boolean\(message\?\.actions\), viewer\)",
 	r'\.call\("erp_ai\.ticket_panel\.approve_steps", \{ ticket, message: message\.name \}\)',
 	r'TEXT_LOAD_FAILED = "Không tải được dữ liệu của khu vực\. Hãy đóng rồi mở lại\."',
 	r"\(docked \? state\.panel\.slotEl : document\.body\)\.appendChild\(el\)",

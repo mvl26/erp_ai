@@ -108,6 +108,14 @@ class TestResultButtonsShown(ResultCase):
 		with patch("erp_ai.agent.policy.latest_classification", return_value=("E", 0)):
 			self.assertEqual(self._flags(), [""])  # CHG-019
 
+	def test_confirm_stays_when_a_notice_of_the_bot_follows(self):
+		# CHG-021: the result line of a proposal or a reminder is a message of the bot, after its reply
+		post_bot_guidance(self.ticket)
+		_say(self.ticket, "kết quả đề xuất CP-1: Đã áp dụng", AGENT_USER)
+		self.assertEqual(self._flags(), ["confirm", ""])
+
+		self.assertIn("message", self._decide("reject"))
+
 	def test_hidden_while_the_bot_is_to_answer_and_after_a_reject_until_the_person_answers(self):
 		# CHG-019: the buttons sit under the newest message only, and only under a reply of the bot
 		post_bot_guidance(self.ticket)
@@ -310,6 +318,16 @@ class TestApproveSteps(OrderCase):
 			self.assertIn(ticket_panel.ORDER_STALE, str(stale.exception))
 		self.assertEqual(ticket_panel.ORDER_STALE, "Bot đã có tin mới hơn hoặc tin này không còn chờ duyệt.")
 		self.assertEqual(self._count(), 3)
+
+	def test_approve_steps_accepts_the_reply_a_notice_follows(self):
+		# CHG-021: a reminder or a result line of the bot comes after the steps; the click still orders them
+		message = self._bot(steps=list(self.STEPS))
+		self._bot("Nhắc hạn: phiếu đã quá hạn.", reply_kind=None)
+		self.assertEqual([m["actions"] for m in messages.thread(self.ticket)], ["order", ""])
+
+		self.assertIn("message", self._order(message))
+		self.assertEqual(self._count(), 3)
+		self.enqueue.assert_called_once()
 
 	def test_second_click_is_refused(self):
 		message = self._bot(steps=list(self.STEPS))

@@ -780,13 +780,14 @@ def _ba_note_refusal(content: str, ctx: ToolContext) -> dict | None:
 	return None
 
 
-def ba_note_count(ticket_name: str) -> int:
-	"""The agent's BA notes of the ticket, read under the ticket lock: its messages with the marker at position 0
-	(CHG-021) and its comments so marked from before; another person's note or an `Info` row never counts."""
+def _ba_note_filters(ticket_name: str) -> tuple[dict, dict]:
+	"""The agent's BA note of the ticket, the marker at position 0: (its messages, CHG-021; its comments from before).
+	Another person's note or an `Info` row never counts."""
 	marked = ["like", f"{BA_NOTE_MARKER}%"]
-	return locked_count(
-		ticket_name, MESSAGE_DOCTYPE, {**_agent_message_filters(ticket_name), "content": marked}
-	) + locked_count(ticket_name, "Comment", {**_agent_comment_filters(ticket_name), "content": marked})
+	return (
+		{**_agent_message_filters(ticket_name), "content": marked},
+		{**_agent_comment_filters(ticket_name), "content": marked},
+	)
 
 
 def _ba_note_content(content: str) -> str:
@@ -823,12 +824,15 @@ def post_comment_tool(args: dict, ctx: ToolContext) -> dict:
 	# Step (3b): once the ticket has its guidance, a comment only reports the work just done (AC-65 (c)).
 	if ctx.run_id in frappe.flags.get(_WORK_ONLY_FLAG, set()) and section_text(content, GUIDANCE_HEADER):
 		return _fail(REASON_GUIDANCE_HEADER)
-	# The BA note (AC-62, w1.md:121): once per ticket, the dedup read is ba_note_count's; said on its own, also in a
+	# The BA note (AC-62, w1.md:121): once per ticket, the dedup reads are locked_count's; said on its own, also in a
 	# guidance run, never held for the guidance message; a message of the bot with no kind and no steps (CHG-021).
 	if kind == "ba_note":
 		if refusal := _ba_note_refusal(content, ctx):
 			return refusal
-		if ba_note_count(ctx.ticket_name):
+		said, commented = _ba_note_filters(ctx.ticket_name)
+		if locked_count(ctx.ticket_name, MESSAGE_DOCTYPE, said) or locked_count(
+			ctx.ticket_name, "Comment", commented
+		):
 			return _fail(REASON_BA_NOTE_EXISTS)
 		return _post_message(_ba_note_content(content), ctx)
 	if kind == "de_xuat" and (outcome := _hold_or_refuse(content, ctx, steps)):

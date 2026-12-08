@@ -8,7 +8,7 @@ from frappe.tests.utils import FrappeTestCase
 from frappe.utils import now_datetime
 from helpdesk.test_utils import make_ticket
 
-from erp_ai.agent import run_log, runner, undo_work
+from erp_ai.agent import redact, run_log, runner, undo_work
 from erp_ai.agent.tools import site_api
 from erp_ai.agent.undo_work import TOOL_UNDO, plan
 from erp_ai.constants import (
@@ -100,6 +100,51 @@ def _person_edit(doctype, name, **values) -> None:
 	doc = frappe.get_doc(doctype, name)
 	doc.update(values)
 	doc.save()
+
+
+def _comment(doctype, name) -> None:
+	"""The session user comments on the record in Desk."""
+	frappe.get_doc(doctype, name).add_comment("Comment", "ERPAI-TEST người ghi chú")
+
+
+def _attach(doctype, name) -> str:
+	"""The session user attaches a file to the record by its link, as Desk's "Attach" does (no file on disk)."""
+	return (
+		frappe.get_doc(
+			{
+				"doctype": "File",
+				"file_url": "https://files.miyano.test/erpai-test.pdf",
+				"attached_to_doctype": doctype,
+				"attached_to_name": name,
+			}
+		)
+		.insert(ignore_permissions=True)
+		.name
+	)
+
+
+def _assign(doctype, name) -> str:
+	"""The session user assigns the record, as Desk's "Assign to" does (one ToDo)."""
+	return (
+		frappe.get_doc(
+			{
+				"doctype": "ToDo",
+				"allocated_to": "Administrator",
+				"reference_type": doctype,
+				"reference_name": name,
+				"description": "ERPAI-TEST giao việc",
+			}
+		)
+		.insert(ignore_permissions=True)
+		.name
+	)
+
+
+def _drop_comments(doctype, name, comment_type) -> None:
+	"""Remove the comment Frappe added with a file or an assignment, so only that record points at `name`."""
+	frappe.db.delete(
+		"Comment", {"reference_doctype": doctype, "reference_name": name, "comment_type": comment_type}
+	)
 
 
 def _proposal(ticket, status, kind) -> str:
@@ -309,6 +354,190 @@ class TestPlan(FrappeTestCase):
 
 		self.assertEqual(result["undo"], [])
 		self.assertEqual(result["keep"], [_kept("Task", task, "người đã sửa sau bot")])
+
+	def _bot_task(self) -> str:
+		task = _bot_record("Task", subject="ERPAI-TEST bot task", description="x", ai_ticket=self.ticket)
+		_reason_row(
+			self.ticket, [_entry(CREATE_TASK, "Task", task, after={"subject": "ERPAI-TEST bot task"})]
+		)
+		return task
+
+	def _assert_kept_by_person(self, task):
+		# Frappe added it without touching the Task's `modified` or writing a Version: only what points at it shows it
+		self.assertEqual(frappe.db.get_value("Task", task, "modified_by"), AGENT_USER)
+		self.assertFalse(frappe.db.exists("Version", {"ref_doctype": "Task", "docname": task}))
+		result = plan(self.ticket)
+		self.assertEqual(result["undo"], [])
+		self.assertEqual(result["keep"], [_kept("Task", task, "người đã sửa sau bot")])
+
+	def test_person_comment_on_a_created_record_is_kept(self):
+		# R14: delete_doc would delete the person's comment with the Task, outside Deleted Document
+		task = self._bot_task()
+		_comment("Task", task)
+
+		self._assert_kept_by_person(task)
+
+	def test_person_attachment_on_a_created_record_is_kept(self):
+		# R14: delete_doc would delete the person's file with the Task
+		task = self._bot_task()
+		_attach("Task", task)
+		_drop_comments("Task", task, "Attachment")
+
+		self._assert_kept_by_person(task)
+
+	def test_person_assignment_on_a_created_record_is_kept(self):
+		# R14: delete_doc would delete the person's assignment with the Task
+		task = self._bot_task()
+		_assign("Task", task)
+		_drop_comments("Task", task, "Assigned")
+
+		self._assert_kept_by_person(task)
+
+	def test_the_bots_own_comment_file_and_assignment_still_delete(self):
+		task = self._bot_task()
+		_as_agent(lambda: (_comment("Task", task), _attach("Task", task), _assign("Task", task)))
+		for doctype, column in (
+			("Comment", "reference_name"),
+			("File", "attached_to_name"),
+			("ToDo", "reference_name"),
+		):
+			self.assertTrue(frappe.db.exists(doctype, {column: task}))
+
+		self.assertEqual(plan(self.ticket)["undo"], [_delete("Task", task)])
+
+	def test_person_edit_between_two_bot_updates_is_kept(self):
+		# R15: bot A → B, a person corrects it to P, bot P → C: undoing to A would lose P
+		corrected = _bot_record("Note", title="C")
+		_bot_write(self.ticket, UPDATE, "Note", corrected, before={"title": "A"}, after={"title": "B"})
+		_bot_write(self.ticket, UPDATE, "Note", corrected, before={"title": "P"}, after={"title": "C"})
+		# B → X by the bot on another ticket in between: undoing to A here would undo that ticket's change too
+		shared = _bot_record("Note", title="C")
+		_bot_write(self.ticket, UPDATE, "Note", shared, before={"title": "A"}, after={"title": "B"})
+		other = make_ticket(subject="ERPAI-TEST undo other").name
+		_bot_write(other, UPDATE, "Note", shared, before={"title": "B"}, after={"title": "X"})
+		_bot_write(self.ticket, UPDATE, "Note", shared, before={"title": "X"}, after={"title": "C"})
+
+		result = plan(self.ticket)
+
+		self.assertEqual(result["undo"], [])
+		self.assertEqual(
+			result["keep"],
+			[_kept("Note", shared, "người đã sửa sau bot"), _kept("Note", corrected, "người đã sửa sau bot")],
+		)
+
+	def test_two_updates_of_one_record_in_one_row_pair_by_key_number(self):
+		# the first call's snapshot is `#1`, whatever order the column holds the keys in
+		note = _bot_record("Note", title="C")
+		first, second = f"{UPDATE}#1", f"{UPDATE}#2"
+		_reason_row(
+			self.ticket,
+			[
+				_entry(UPDATE, "Note", note, before={"title": "A"}, after={"title": "B"}),
+				_entry(UPDATE, "Note", note, before={"title": "B"}, after={"title": "C"}),
+			],
+			before={second: {"name": note, "title": "B"}, first: {"name": note, "title": "A"}},
+			after={second: {"name": note, "title": "C"}, first: {"name": note, "title": "B"}},
+		)
+
+		result = plan(self.ticket)
+
+		self.assertEqual(result["undo"], [_restore("Note", note, "Title", {"title": "A"}, {"title": "C"})])
+		self.assertEqual(result["keep"], [])
+
+	def test_key_numbers_sort_as_numbers(self):
+		# `#10` is the later call, though it sorts before `#2` as text
+		note = _bot_record("Note", title="C")
+		earlier, later = f"{UPDATE}#2", f"{UPDATE}#10"
+		_reason_row(
+			self.ticket,
+			[
+				_entry(UPDATE, "Note", note, before={"title": "A"}, after={"title": "B"}),
+				_entry(UPDATE, "Note", note, before={"title": "B"}, after={"title": "C"}),
+			],
+			before={earlier: {"name": note, "title": "A"}, later: {"name": note, "title": "B"}},
+			after={earlier: {"name": note, "title": "B"}, later: {"name": note, "title": "C"}},
+		)
+
+		result = plan(self.ticket)
+
+		self.assertEqual(result["undo"], [_restore("Note", note, "Title", {"title": "A"}, {"title": "C"})])
+		self.assertEqual(result["keep"], [])
+
+	def test_the_tickets_own_changes_are_never_listed(self):
+		# R17: the record tool changed the run's own ticket; "Gỡ" leaves the ticket alone (a restore would save it as
+		# the person and record a lesson), as it does set_classification
+		subject = frappe.db.get_value("HD Ticket", self.ticket, "subject")
+		_bot_write(
+			self.ticket,
+			UPDATE,
+			"HD Ticket",
+			self.ticket,
+			before={"subject": "ERPAI-TEST cũ"},
+			after={"subject": subject},
+		)
+
+		result = plan(self.ticket)
+
+		self.assertEqual((result["undo"], result["keep"]), ([], []))
+
+	def test_schema_records_the_bot_changed_are_kept_to_undo_by_hand(self):
+		# R19: saving a DocType or a Custom Field runs DDL (which commits), a Property Setter changes another
+		# DocType's fields: a person undoes them
+		self.addCleanup(frappe.clear_cache, doctype="Note")
+		_bot_write(
+			self.ticket,
+			UPDATE,
+			"DocType",
+			"Note",
+			before={"description": "ERPAI-TEST cũ"},
+			after={"description": frappe.db.get_value("DocType", "Note", "description")},
+		)
+		field = frappe.db.get_value("Custom Field", {"dt": "Task", "fieldname": "ai_ticket"})
+		_bot_write(
+			self.ticket,
+			UPDATE,
+			"Custom Field",
+			field,
+			before={"label": "ERPAI-TEST cũ"},
+			after={"label": frappe.db.get_value("Custom Field", field, "label")},
+		)
+		setter = frappe.get_doc(
+			{
+				"doctype": "Property Setter",
+				"doctype_or_field": "DocField",
+				"doc_type": "Note",
+				"field_name": "title",
+				"property": "bold",
+				"property_type": "Check",
+				"value": "1",
+			}
+		).insert(ignore_permissions=True)
+		_bot_write(
+			self.ticket, UPDATE, "Property Setter", setter.name, before={"value": "0"}, after={"value": "1"}
+		)
+		made = _bot_record(
+			"Property Setter",
+			doctype_or_field="DocField",
+			doc_type="Note",
+			field_name="public",
+			property="bold",
+			property_type="Check",
+			value="1",
+		)
+		_bot_write(self.ticket, CREATE, "Property Setter", made, after={"value": "1"})
+
+		result = plan(self.ticket)
+
+		self.assertEqual(result["undo"], [])
+		self.assertEqual(
+			result["keep"],
+			[
+				_kept("Property Setter", made, "gỡ tay"),
+				_kept("Property Setter", setter.name, "gỡ tay"),
+				_kept("Custom Field", field, "gỡ tay"),
+				_kept("DocType", "Note", "gỡ tay"),
+			],
+		)
 
 	def test_record_changed_after_this_ticket_last_named_it_is_kept(self):
 		# R4 (b): created on this ticket, then changed by the bot in a run on another ticket
@@ -725,6 +954,28 @@ class TestRun(FrappeTestCase):
 			undo_work.run(self.ticket, PERSON, [_delete("ToDo", todo)])
 
 		self.assertEqual(self._bot_row(), [])
+
+	def test_a_failed_reason_has_its_secrets_masked(self):
+		# R20: the reason reaches the redo message (the panel and the model) as the log entry has it
+		secret = "sk-live-1234567890abcdef1234"
+		cut = "sk-abcdefghijklmnopqrstuvwxyz"
+		for text, hidden in (
+			(f"Không kết nối được: api_key={secret} bị từ chối", secret),
+			# the reason is cut to 140 characters: a secret across the cut leaves no part of it
+			(f"{'x' * 130} {cut}", cut[:6]),
+		):
+			with self.subTest(text=text):
+				frappe.db.delete("ERP AI Log", {"ticket": self.ticket, "entry_type": "bot_action"})
+				todo = _bot_record("ToDo", description="ERPAI-TEST bot")
+				with patch.object(frappe, "delete_doc", side_effect=frappe.ValidationError(text)):
+					result = undo_work.run(self.ticket, PERSON, [_delete("ToDo", todo)])
+
+				(failed,) = result["failed"]
+				self.assertNotIn(hidden, failed["reason"])
+				self.assertIn(redact.MASK, failed["reason"])
+				(row,) = self._bot_row()
+				(entry,) = json.loads(row.actions)
+				self.assertEqual(entry["reason"], failed["reason"])
 
 	def test_failure_without_a_message_gives_the_exception_class(self):
 		todo = _bot_record("ToDo", description="ERPAI-TEST bot")

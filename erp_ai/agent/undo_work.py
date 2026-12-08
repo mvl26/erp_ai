@@ -16,6 +16,7 @@ from frappe.model import data_fieldtypes, table_fields
 from frappe.utils import get_datetime, strip_html
 
 from erp_ai.agent import run_log
+from erp_ai.agent.redact import redact_secrets
 from erp_ai.agent.run_log import ENTRY_TYPE_BOT_ACTION
 from erp_ai.agent.tools import site_api
 from erp_ai.agent.tools.registry import release_savepoint, rollback_to_savepoint
@@ -57,9 +58,13 @@ KEPT_TOOL_REASONS = {
 	SUBMIT_TOOL: REASON_SUBMITTED,
 }
 WORK_TOOLS = (*CREATE_TOOLS, UPDATE_TOOL, *KEPT_TOOL_REASONS)
-# Records the bot created that are not deleted here: deleting a DocType drops its table and every record in it, a
-# Custom Field its column and what people typed in it.
-BY_HAND_DOCTYPES = ("DocType", "Custom Field")
+# Schema records the bot created or changed, never deleted or restored here: deleting a DocType drops its table and
+# every record in it, a Custom Field its column and what people typed in it; saving either runs the DocType's DDL,
+# which commits (R19); a Property Setter changes another DocType's fields. A person undoes them by hand.
+BY_HAND_DOCTYPES = ("DocType", "Custom Field", "Property Setter")
+# R17: the run's own ticket is never listed, whatever the bot wrote to it (spec "Không làm": the ticket's own changes
+# stay; a restore would save it as the person and record a lesson), as set_classification is not.
+TICKET_DOCTYPE = "HD Ticket"
 # A proposal not done yet or applied: its own card rejects or undoes it.
 KEPT_PROPOSAL_STATUSES = (
 	CHANGE_STATUS_PENDING,
@@ -74,6 +79,14 @@ REASON_MAX = 140
 # ADR-024 Ràng buộc 1 (CHG-022): the one product reader of Version. A Version of a record the bot created, written by
 # someone else, keeps the record; Version only ever adds a reason to keep, never makes anything undone.
 VERSION_DOCTYPE = "Version"
+# R14: what Frappe adds to a record without touching its `modified` or writing a Version (a comment; a file and its
+# "Attachment" comment; an assignment and its "Assigned" comment), and delete_doc deletes with the record, none of it
+# into Deleted Document: (DocType, column naming the record's DocType, column naming the record).
+ADDED_TO_RECORD = (
+	("Comment", "reference_doctype", "reference_name"),
+	("File", "attached_to_doctype", "attached_to_name"),
+	("ToDo", "reference_type", "reference_name"),
+)
 
 
 @dataclass(frozen=True)
@@ -96,12 +109,14 @@ def plan(ticket: str) -> dict:
 	Each record the bot wrote (since its newest undo) gives at most one item: a record it created a `delete` item,
 	one it only changed a `restore` item (`fields`: each field's value before the bot's first change of it, `after`:
 	its value after the bot's last), or a kept item (`kind` "", with `reason`). A record no longer there is not
-	listed, save one the bot deleted without having created it. The ticket's proposals not done yet or applied are
-	kept. `undo` and the kept records are newest bot write first. `token` changes whenever `undo` does, or a newer
-	bot write is made on one of its records.
+	listed, save one the bot deleted without having created it; nor is `ticket` itself (R17). The ticket's proposals
+	not done yet or applied are kept. `undo` and the kept records are newest bot write first. `token` changes
+	whenever `undo` does, or a newer bot write is made on one of its records.
 	"""
 	undo, keep, stamps = [], [], []
 	for (doctype, name), writes in reversed(_bot_writes(ticket).items()):
+		if (doctype, name) == (TICKET_DOCTYPE, ticket):
+			continue
 		item = _item(doctype, name, writes)
 		if item is None:
 			continue
@@ -119,8 +134,9 @@ def run(ticket: str, person: str, items: list[dict]) -> dict:
 	row when `items` is not empty: `{"done": [item], "failed": [item with "reason"]}`.
 
 	Each item is done in its own savepoint, so one that fails leaves nothing of its own behind and does not stop the
-	others; a commit inside it (a Custom Field's DDL) keeps what it did, as `site_api._write` does. Raises the
-	item's error when its savepoint is gone, without a log row."""
+	others; a commit inside it (DDL, which `plan` no longer lists: R19) keeps what it did, as `site_api._write` does.
+	Raises the item's error when its savepoint is gone, without a log row. A failed item's `reason` is the log
+	entry's, secrets masked (R20)."""
 	done, failed, entries = [], [], []
 	for item in items:
 		before, after, reason = _undo_item(item)
@@ -186,7 +202,11 @@ def _value_fields(doc) -> list:
 
 
 def _failure_reason(exc: Exception) -> str:
-	return strip_html(str(exc)).strip()[:REASON_MAX] or type(exc).__name__
+	"""The error's text, its secrets masked (R20): `failed[].reason` and the log entry's are this one text. Masked
+	before the cut, so the cut never leaves part of a secret; masked again after it, so a cut through a mask reads as
+	the log entry has it (action_entry masks its reason once more)."""
+	text = redact_secrets(strip_html(str(exc)).strip())
+	return redact_secrets(text[:REASON_MAX]) or type(exc).__name__
 
 
 def _bot_writes(ticket: str) -> dict:
@@ -283,24 +303,25 @@ def _item(doctype: str, name: str, writes: list) -> dict | None:
 			return _kept(doctype, name, KEPT_TOOL_REASONS[tool])
 	if any(write.unpaired for write in writes):
 		return _kept(doctype, name, REASON_UNKNOWN)
+	if doctype in BY_HAND_DOCTYPES:
+		return _kept(doctype, name, REASON_BY_HAND)
 	if created:
 		return _delete_item(doc, doctype, name, writes[-1].at)
 	return _restore_item(doc, doctype, name, writes)
 
 
 def _delete_item(doc, doctype: str, name: str, named_at: datetime) -> dict:
-	"""A record the bot created: deleted, unless it is a DocType or Custom Field, submitted, or changed by someone
-	else: a person wrote it last, anyone wrote it after `named_at` (the creation of this ticket's newest log row
-	naming it: a run on another ticket changed it), or a Version of it is not the agent's (a person changed it between
-	two bot writes)."""
-	if doctype in BY_HAND_DOCTYPES:
-		return _kept(doctype, name, REASON_BY_HAND)
+	"""A record the bot created: deleted, unless it is submitted or someone else changed it or added to it: a person
+	wrote it last, anyone wrote it after `named_at` (the creation of this ticket's newest log row naming it: a run on
+	another ticket changed it), a Version of it is not the agent's (a person changed it between two bot writes), or a
+	comment, file or assignment on it is not the agent's (R14: delete_doc would delete it too)."""
 	if doc.docstatus != 0:
 		return _kept(doctype, name, REASON_SUBMITTED)
 	if (
 		doc.modified_by != AGENT_USER
 		or get_datetime(doc.modified) > named_at
 		or _changed_by_another(doctype, name)
+		or _added_by_another(doctype, name)
 	):
 		return _kept(doctype, name, REASON_PERSON_EDIT)
 	return {"doctype": doctype, "name": name, "kind": KIND_DELETE, "label": f"Xóa {doctype} {name}"}
@@ -316,14 +337,23 @@ def _changed_by_another(doctype: str, name: str) -> bool:
 	)
 
 
+def _added_by_another(doctype: str, name: str) -> bool:
+	"""A comment, file or assignment pointing at the record was made by someone other than the agent account."""
+	return any(
+		frappe.db.exists(added, {type_column: doctype, name_column: name, "owner": ("!=", AGENT_USER)})
+		for added, type_column, name_column in ADDED_TO_RECORD
+	)
+
+
 def _restore_item(doc, doctype: str, name: str, writes: list) -> dict | None:
 	"""A record the bot only changed: each changed field back to its value before the bot's first change of it,
-	unless the record is submitted, an old value is missing, or a field no longer holds what the bot left."""
+	unless the record is submitted, an old value is missing, someone changed a field between two bot writes, or a
+	field no longer holds what the bot left."""
 	if doc.docstatus != 0:
 		return _kept(doctype, name, REASON_SUBMITTED)
 	values = _restore_values(writes)
-	if values is None:
-		return _kept(doctype, name, REASON_NO_OLD_VALUE)
+	if isinstance(values, str):
+		return _kept(doctype, name, values)
 	fields, after = values
 	if not fields:
 		return None
@@ -343,20 +373,25 @@ def _restore_item(doc, doctype: str, name: str, writes: list) -> dict | None:
 	}
 
 
-def _restore_values(writes: list) -> tuple[dict, dict] | None:
-	"""`(fields, after)` of the bot's updates of one record, oldest first; None when a changed field has no value
-	before the bot's first change of it or after its last."""
+def _restore_values(writes: list) -> tuple[dict, dict] | str:
+	"""`(fields, after)` of the bot's updates of one record, oldest first, or the reason to keep the record:
+	REASON_NO_OLD_VALUE when a changed field has no value before the bot's first change of it or after its last;
+	REASON_PERSON_EDIT when a field held, before a bot update, another value than the bot's previous update of it
+	left (R15: a person, or the bot on another ticket, changed it in between; going back to the first value would
+	undo that too)."""
 	fields, after = {}, {}
 	for write in writes:
 		before_snapshot, after_snapshot = write.before or {}, write.after or {}
 		changed = _changed_fields(write.entry, before_snapshot, after_snapshot)
 		if changed is None:
-			return None
+			return REASON_NO_OLD_VALUE
 		for field in changed:
 			if field not in after_snapshot or (field not in fields and field not in before_snapshot):
-				return None
+				return REASON_NO_OLD_VALUE
 			if field not in fields:
 				fields[field] = before_snapshot[field]
+			elif field in before_snapshot and before_snapshot[field] != after[field]:
+				return REASON_PERSON_EDIT
 			after[field] = after_snapshot[field]
 	return fields, after
 

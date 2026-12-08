@@ -299,7 +299,7 @@ class TestLastMessageActions(ResultCase):
 		self._bot("Kế hoạch", steps=["Bước A"])
 		self.assertEqual(self._actions(), ["order"])
 		frappe.set_user(AGENT_USER)
-		write_ticket._say(self.ticket, "Hết lượt chạy hôm nay.")
+		write_ticket._say(self.ticket, "Nhắc hạn: phiếu còn dưới 24 giờ tới hạn.")
 		frappe.set_user("Administrator")
 		self._bot(f"{BA_NOTE_MARKER}\nPhân tích", reply_kind=None)
 		rows = thread(self.ticket)
@@ -319,6 +319,19 @@ class TestLastMessageActions(ResultCase):
 		post_bot_guidance(self.ticket)
 		self._bot("kết quả đề xuất CP-1: Đã áp dụng", reply_kind=None)
 		self.assertEqual(self._actions(), ["confirm", ""])
+
+	def test_a_run_status_notice_still_takes_the_buttons_away(self):
+		# CHG-019 kept: a status notice of a run (limit, budget, failed run, ask fallback) says the bot's state changed
+		for kind, prefix in write_ticket.NOTICE_PREFIXES.items():
+			with self.subTest(kind=kind):
+				frappe.db.delete(MESSAGE_DOCTYPE, {"ticket": self.ticket})
+				self._bot("Kế hoạch", steps=["Bước A"])
+				self._bot(f"{prefix} lý do", reply_kind=None)
+				self.assertEqual(self._actions(), ["", ""])
+				frappe.db.delete(MESSAGE_DOCTYPE, {"ticket": self.ticket})
+				post_bot_guidance(self.ticket)
+				self._bot(f"{prefix} lý do", reply_kind=None)
+				self.assertEqual(self._actions(), ["", ""])
 
 	def test_only_notices_give_no_button(self):
 		self._bot("Bot đã phân loại phiếu.", reply_kind=None)

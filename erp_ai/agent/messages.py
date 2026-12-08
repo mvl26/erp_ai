@@ -306,9 +306,19 @@ def _blockers(ticket: str) -> dict | None:
 
 
 def is_notice(message: dict) -> bool:
-	"""CHG-021: a message of the bot that is no reply (no reply kind, not the guidance): a route line, a notice, a
-	reminder, the BA note, a proposal's result line."""
-	return message["is_bot"] and not message["reply_kind"] and message["kind"] != KIND_GUIDANCE
+	"""CHG-021: a message of the bot that is no reply (no reply kind, not the guidance): a route line, a reminder, the
+	BA note, an automatic close, a proposal's result line. A status notice of a run (`write_ticket.NOTICE_PREFIXES`:
+	limit, budget, failed run, ask fallback) is none: it says the bot's state changed, so it still takes the buttons
+	away (CHG-019)."""
+	# Imported on call: write_ticket imports add_message from this module.
+	from erp_ai.agent.tools.write_ticket import NOTICE_PREFIXES
+
+	return (
+		message["is_bot"]
+		and not message["reply_kind"]
+		and message["kind"] != KIND_GUIDANCE
+		and not (message["text"] or "").startswith(tuple(NOTICE_PREFIXES.values()))
+	)
 
 
 def button_message(shaped: list[dict]) -> dict | None:

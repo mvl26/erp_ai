@@ -120,6 +120,7 @@ THREAD_KEYS = {
 	"actions",
 	"blockers",
 	"result_links",
+	"undo_count",
 }
 
 

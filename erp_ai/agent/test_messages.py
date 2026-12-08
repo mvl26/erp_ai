@@ -212,6 +212,7 @@ class TestMessages(FrappeTestCase):
 				"actions",
 				"blockers",
 				"result_links",
+				"undo_count",
 			},
 		)
 		self.assertEqual(
@@ -458,3 +459,64 @@ class TestLastMessageActions(ResultCase):
 		rows = thread(self.ticket)
 		self.assertEqual([m["actions"] for m in rows], [""])
 		self.assertNotIn("approvable", rows[0])
+
+
+class TestRedoText(FrappeTestCase):
+	"""CHG-022: the message of "Gỡ và làm lại"."""
+
+	def setUp(self):
+		self.addCleanup(frappe.db.rollback)
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.ticket = make_ticket(subject="ERPAI-TEST redo").name
+
+	def _post(self, text, ticket=None):
+		return messages.add_message(ticket or self.ticket, text, trusted=True)
+
+	def test_header_then_done_kept_failed_lines_in_that_order(self):
+		text = messages.redo_text(
+			[{"label": "Xóa ToDo 1"}],
+			[{"label": "Task 2", "reason": "đã submit"}],
+			[{"label": "Xóa Task 3", "reason": "lỗi"}],
+		)
+
+		self.assertEqual(
+			text.split("\n"),
+			[
+				prompts.UNDO_REDO_TEXT,
+				"- Đã gỡ: Xóa ToDo 1",
+				"- Giữ lại: Task 2 (đã submit)",
+				"- Gỡ lỗi: Xóa Task 3 (lỗi)",
+			],
+		)
+
+	def test_more_than_thirty_lines_are_cut(self):
+		done = [{"label": f"Xóa ToDo {i}"} for i in range(35)]
+
+		lines = messages.redo_text(done, [], []).split("\n")
+
+		self.assertEqual(len(lines), 1 + 30 + 1)
+		self.assertEqual(lines[30], "- Đã gỡ: Xóa ToDo 29")
+		self.assertEqual(lines[-1], "- … và 5 việc khác")
+
+	def test_is_redo_order(self):
+		text = messages.redo_text([{"label": "Xóa ToDo 1"}], [], [])
+		other = make_ticket(subject="ERPAI-TEST redo other").name
+		cases = {
+			"redo": (self._post(text), True),
+			"header only": (self._post(prompts.UNDO_REDO_TEXT), False),
+			"order": (self._post(messages.order_text(["Bước A"])), False),
+			"typed": (self._post("Gỡ và làm lại\n- Đã gỡ: x"), False),
+			"loose line": (self._post(text + "\nthêm"), False),
+		}
+		for label, (name, expected) in cases.items():
+			with self.subTest(label):
+				self.assertIs(messages.is_redo_order(self.ticket, name), expected)
+		self.assertIs(messages.is_redo_order(other, cases["redo"][0]), False)
+		self.assertIs(messages.is_redo_order(self.ticket, None), False)
+
+	def test_add_redo_order_writes_the_message(self):
+		text = messages.redo_text([{"label": "Xóa ToDo 1"}], [], [])
+
+		name = messages.add_redo_order(self.ticket, text)
+
+		self.assertIs(messages.is_redo_order(self.ticket, name), True)

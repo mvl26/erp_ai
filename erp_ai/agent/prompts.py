@@ -128,6 +128,8 @@ RULE_6_ASK = "6. Lần này chỉ hỏi: không ghi gì, đăng đúng một com
 # message, one "- " line each (messages.order_text): an order of that person to do those steps. It replaced the
 # "Duyệt hướng xử lý" text and the offer sentence the panel used to look for (ADR-050, CHG-010).
 APPROVE_STEPS_TEXT = "Cho bot làm các bước sau, đúng phạm vi đã nêu:"
+# CHG-022: the first line of the message of "Gỡ và làm lại", then one "- " line per undone, kept or failed item.
+UNDO_REDO_TEXT = "Gỡ và làm lại: tôi đã gỡ việc bot làm, bot đề xuất hướng khác."
 # CHG-017: the two buttons under a finished plan. The reject click sends the first text as a message (it calls the
 # bot); the approve click writes the second as the closing line of the conversation, which calls nothing.
 # CHG-019: the buttons are "Xác nhận xong, đóng phiếu" and "Chưa đạt" now; each reader also knows the text written

@@ -21,6 +21,7 @@ from erp_ai.constants import (
 )
 from erp_ai.test_utils import (
 	keep_agent_settings,
+	make_log_entry,
 	post_bot_guidance,
 	set_agent_settings,
 	set_result_confirm_ready,
@@ -241,6 +242,63 @@ class TestResultLinks(ResultCase):
 			(guidance,) = messages.thread(self.ticket)
 
 		self.assertEqual(guidance["result_links"], [])
+
+
+class TestUndoCount(ResultCase):
+	"""CHG-022: the button message says how many records "Gỡ" would undo."""
+
+	def _bot_record(self, doctype, **values) -> str:
+		frappe.set_user(AGENT_USER)
+		try:
+			return frappe.get_doc({"doctype": doctype, **values}).insert(ignore_permissions=True).name
+		finally:
+			frappe.set_user("Administrator")
+
+	def _reason(self, tool, doctype, name):
+		make_log_entry(
+			entry_type="reason",
+			trigger="comment_mention",
+			ticket=self.ticket,
+			actions=[run_log.action_entry(tool, doctype, name, True, value_after={"x": 1})],
+			value_before={f"{tool}#1": None},
+			value_after={f"{tool}#1": {"name": name}},
+		)
+
+	def test_confirm_counts_what_can_be_undone(self):
+		post_bot_guidance(self.ticket)
+		todo = self._bot_record("ToDo", description="ERPAI-TEST bot")
+		self._reason("api_create_record", "ToDo", todo)
+
+		(guidance,) = messages.thread(self.ticket)
+
+		self.assertEqual((guidance["actions"], guidance["undo_count"]), ("confirm", 1))
+
+	def test_blocked_counts_the_open_task_the_bot_created(self):
+		post_bot_guidance(self.ticket)
+		task = self._bot_record("Task", subject="ERPAI-TEST bot task", description="x", ai_ticket=self.ticket)
+		self._reason("create_task", "Task", task)
+
+		(guidance,) = messages.thread(self.ticket)
+
+		self.assertEqual((guidance["actions"], guidance["undo_count"]), ("blocked", 1))
+
+	def test_nothing_left_of_the_bots_work_counts_zero(self):
+		post_bot_guidance(self.ticket)
+
+		(guidance,) = messages.thread(self.ticket)
+
+		self.assertEqual((guidance["actions"], guidance["undo_count"]), ("confirm", 0))
+
+	def test_an_order_message_counts_zero(self):
+		todo = self._bot_record("ToDo", description="ERPAI-TEST bot")
+		self._reason("api_create_record", "ToDo", todo)
+		_say(self.ticket, "Kế hoạch", AGENT_USER, "de_xuat")
+		name = frappe.get_all(MESSAGE_DOCTYPE, filters={"ticket": self.ticket}, pluck="name")[0]
+		frappe.db.set_value(MESSAGE_DOCTYPE, name, "approval_steps", '["Bước A"]')
+
+		(order,) = messages.thread(self.ticket)
+
+		self.assertEqual((order["actions"], order["undo_count"]), ("order", 0))
 
 
 class OrderCase(ResultCase):

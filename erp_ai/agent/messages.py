@@ -10,6 +10,7 @@ from erp_ai.agent.prompts import (
 	APPROVE_STEPS_TEXT,
 	MAX_COMMENTS,
 	RESULT_REJECTED_TEXTS,
+	UNDO_REDO_TEXT,
 )
 from erp_ai.agent.run_status import announce_message
 from erp_ai.constants import (
@@ -25,6 +26,8 @@ from erp_ai.constants import (
 )
 
 THREAD_LIMIT = 200
+# CHG-022: the most item lines the message of "Gỡ và làm lại" holds; the rest is one count line.
+REDO_LINES_MAX = 30
 # ADR-050: the kind of the bot's guidance message in the panel's thread (the script holds the same value); any other
 # message has kind "".
 KIND_GUIDANCE = "guidance"
@@ -115,6 +118,31 @@ def order_text(steps: list[str]) -> str:
 	return APPROVE_STEPS_TEXT + "".join(f"\n- {step}" for step in steps)
 
 
+def redo_text(done: list[dict], keep: list[dict], failed: list[dict]) -> str:
+	"""CHG-022: the message of "Gỡ và làm lại": UNDO_REDO_TEXT, then a "- " line per item (undone, kept with its
+	reason, failed with its reason), at most REDO_LINES_MAX of them and a count of the rest."""
+	lines = (
+		[f"- Đã gỡ: {item['label']}" for item in done]
+		+ [f"- Giữ lại: {item['label']} ({item['reason']})" for item in keep]
+		+ [f"- Gỡ lỗi: {item['label']} ({item['reason']})" for item in failed]
+	)
+	if len(lines) > REDO_LINES_MAX:
+		lines = lines[:REDO_LINES_MAX] + [f"- … và {len(lines) - REDO_LINES_MAX} việc khác"]
+	return UNDO_REDO_TEXT + "".join(f"\n{line}" for line in lines)
+
+
+def is_redo_order(ticket: str, message_name: str | None) -> bool:
+	"""CHG-022: the "Gỡ và làm lại" message of this ticket, `redo_text` output: UNDO_REDO_TEXT alone on the first
+	line, then at least one "- " line and nothing else."""
+	if not message_name:
+		return False
+	content = frappe.db.get_value(MESSAGE_DOCTYPE, {"name": message_name, "ticket": ticket}, "content")
+	if content is None:
+		return False
+	first, *lines = content.strip().split("\n")
+	return first == UNDO_REDO_TEXT and bool(lines) and all(line.startswith("- ") for line in lines)
+
+
 def _with_steps(content: str, raw_steps: str | None) -> str:
 	steps = stored_steps(raw_steps)
 	if not steps:
@@ -157,6 +185,12 @@ def add_order(ticket: str, steps: list[str]) -> str:
 	"""CHG-019: the "Cho bot làm" click's message, the steps as stored on the bot's message (the panel method has
 	checked who may and that the message is the newest)."""
 	return add_message(ticket, order_text(steps), trusted=True)
+
+
+def add_redo_order(ticket: str, text: str) -> str:
+	"""CHG-022: the message of "Gỡ và làm lại", `redo_text` of what the undo did (the panel method has checked who
+	may)."""
+	return add_message(ticket, text, trusted=True)
 
 
 def add_result_line(ticket: str, text: str) -> str:
@@ -333,14 +367,15 @@ def button_message(shaped: list[dict]) -> dict | None:
 
 def last_message_actions(ticket: str, shaped: list[dict]) -> dict:
 	"""CHG-019: the buttons of `button_message(shaped)` (CHG-021: the newest message but the bot's notices at the
-	end): `{actions, blockers, result_links}`, `actions` one of "order" (its steps wait for "Cho bot làm"), "confirm"
+	end): `{actions, blockers, result_links, undo_count}` (CHG-022: how many records "Gỡ" would undo, 0 unless
+	"confirm" or "blocked"), `actions` one of "order" (its steps wait for "Cho bot làm"), "confirm"
 	(the result may be confirmed), "blocked" (the result waits for open Tasks or proposals, `blockers` says which) or
 	"" (no button).
 
 	Only a message of the bot gets one. "order" when it has steps; else a reply of the bot (guidance or de_xuat)
 	gets "confirm" or "blocked" when the ticket has a result, no "Chưa đạt" is left unanswered and a person may still
 	resolve it (`lifecycle.result_refusal`)."""
-	none = {"actions": "", "blockers": None, "result_links": []}
+	none = {"actions": "", "blockers": None, "result_links": [], "undo_count": 0}
 	last = button_message(shaped)
 	if last is None or not last["is_bot"]:
 		return none
@@ -353,9 +388,18 @@ def last_message_actions(ticket: str, shaped: list[dict]) -> dict:
 		or not _has_result(ticket, shaped)
 	):
 		return none
+	# Imported on call: write_ticket imports add_message from this module.
+	from erp_ai.agent import undo_work
+
+	undo_count = len(undo_work.plan(ticket)["undo"])
 	if blockers := _blockers(ticket):
-		return {**none, "actions": ACTION_BLOCKED, "blockers": blockers}
-	return {**none, "actions": ACTION_CONFIRM, "result_links": result_links(ticket)}
+		return {**none, "actions": ACTION_BLOCKED, "blockers": blockers, "undo_count": undo_count}
+	return {
+		**none,
+		"actions": ACTION_CONFIRM,
+		"result_links": result_links(ticket),
+		"undo_count": undo_count,
+	}
 
 
 def thread(ticket: str) -> list[dict]:
@@ -378,6 +422,7 @@ def thread(ticket: str) -> list[dict]:
 				"actions": "",
 				"blockers": None,
 				"result_links": [],
+				"undo_count": 0,
 			}
 		)
 	if (carrier := button_message(shaped)) is not None:

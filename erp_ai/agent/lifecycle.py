@@ -11,7 +11,14 @@ import frappe
 from frappe.utils import extract_email_id, get_datetime, now_datetime
 
 from erp_ai.agent import authority, policy, run_log
-from erp_ai.constants import AGENT_USER, LOG_DOCTYPE, LOGGER_NAME, ROLE_INSTRUCTOR, SETTING_DOCTYPE
+from erp_ai.constants import (
+	AGENT_USER,
+	LOG_DOCTYPE,
+	LOGGER_NAME,
+	MESSAGE_DOCTYPE,
+	ROLE_INSTRUCTOR,
+	SETTING_DOCTYPE,
+)
 
 STATUS_RESOLVED = "Resolved"
 STATUS_CLOSED = "Closed"
@@ -266,6 +273,15 @@ def _log_refusal(ticket_name: str, job: str, refusal: str) -> None:
 	)
 
 
+def _say(ticket_name: str, content: str) -> str:
+	"""One notice of the bot in the ticket's conversation, under the agent session the job entered (CHG-021: no ticket
+	comment); returns the message name."""
+	# Imported on call: messages imports this module.
+	from erp_ai.agent import messages
+
+	return messages.add_message(ticket_name, content)
+
+
 def _resolve_if_tasks_done(ticket_name: str, ls: LifecycleSettings) -> None:
 	"""Steps (4)-(8) of run_task_lifecycle; the bot_action row, written last, is the one commit."""
 	if _locked_status_category(ticket_name) == RESOLVED_CATEGORY:
@@ -282,7 +298,7 @@ def _resolve_if_tasks_done(ticket_name: str, ls: LifecycleSettings) -> None:
 	doc.status = STATUS_RESOLVED
 	doc.save()
 	content = COMMENT_RESOLVED.format(completed=completed)
-	comment = doc.new_comment(content)
+	message = _say(ticket_name, content)
 	run_log.write_bot_action(
 		trigger=run_log.TRIGGER_SCHEDULED_JOB,
 		ticket=ticket_name,
@@ -296,7 +312,7 @@ def _resolve_if_tasks_done(ticket_name: str, ls: LifecycleSettings) -> None:
 				value_after={"status": STATUS_RESOLVED},
 			),
 			run_log.action_entry(
-				TOOL_LIFECYCLE_COMMENT, "Comment", comment, True, value_after={"content": content}
+				TOOL_LIFECYCLE_COMMENT, MESSAGE_DOCTYPE, message, True, value_after={"content": content}
 			),
 		],
 	)
@@ -447,7 +463,7 @@ def _close_if_silent(ticket_name: str, ls: LifecycleSettings, cutoff) -> None:
 	doc.status = STATUS_CLOSED
 	doc.save()
 	content = COMMENT_SILENT_CLOSED.format(days=ls.close_silent_f_days)
-	comment = doc.new_comment(content)
+	message = _say(ticket_name, content)
 	run_log.write_bot_action(
 		trigger=run_log.TRIGGER_SCHEDULED_JOB,
 		ticket=ticket_name,
@@ -464,7 +480,7 @@ def _close_if_silent(ticket_name: str, ls: LifecycleSettings, cutoff) -> None:
 				value_after={"status": STATUS_CLOSED},
 			),
 			run_log.action_entry(
-				TOOL_LIFECYCLE_COMMENT, "Comment", comment, True, value_after={"content": content}
+				TOOL_LIFECYCLE_COMMENT, MESSAGE_DOCTYPE, message, True, value_after={"content": content}
 			),
 		],
 	)

@@ -10,8 +10,15 @@ from frappe.utils import get_datetime
 from helpdesk.helpdesk.doctype.hd_ticket.hd_ticket import HDTicket
 from helpdesk.test_utils import make_ticket
 
-from erp_ai.agent import authority, lifecycle, policy
-from erp_ai.constants import AGENT_USER, CATEGORIES, LOG_DOCTYPE, SETTING_DOCTYPE, TRIGGER_TICKET_INSERT
+from erp_ai.agent import authority, lifecycle, messages, policy
+from erp_ai.constants import (
+	AGENT_USER,
+	CATEGORIES,
+	LOG_DOCTYPE,
+	MESSAGE_DOCTYPE,
+	SETTING_DOCTYPE,
+	TRIGGER_TICKET_INSERT,
+)
 from erp_ai.test_utils import keep_agent_settings, make_log_entry, pin_agent_roles, set_agent_settings
 
 # A real HD Ticket field erp_ai installs (Small Text), so no test creates a Custom Field (its ALTER TABLE commits).
@@ -183,6 +190,15 @@ class LifecycleTestCase(FrappeTestCase):
 			fields=["name", "owner", "content"],
 		)
 
+	def _notices(self, ticket) -> list:
+		"""The messages of the ticket's conversation (CHG-021: the lifecycle notices are the bot's messages)."""
+		return frappe.get_all(
+			MESSAGE_DOCTYPE,
+			filters={"ticket": ticket},
+			fields=["name", "owner", "content", "reply_kind"],
+			order_by="creation asc",
+		)
+
 	def _rows(self, ticket) -> list:
 		"""The ticket's bot_action rows of ERP AI Log, `actions` decoded."""
 		rows = frappe.get_all(
@@ -206,7 +222,21 @@ class LifecycleTestCase(FrappeTestCase):
 	def _assert_unchanged(self, ticket, status="Open") -> None:
 		self.assertEqual(self._status(ticket), status)
 		self.assertEqual(self._comments(ticket), [])
+		self.assertEqual(self._notices(ticket), [])
 		self.assertEqual(self._rows(ticket), [])
+
+	def _fail_message_once(self):
+		"""Patch the conversation's one writer to raise on its first call; real otherwise."""
+		real = messages.add_message
+		failed = []
+
+		def add_message(*args, **kwargs):
+			if not failed:
+				failed.append(True)
+				raise frappe.ValidationError("ERPAI-TEST injected failure")
+			return real(*args, **kwargs)
+
+		return patch.object(messages, "add_message", add_message)
 
 	def _fail_once(self, method_name: str, when=lambda doc: True):
 		"""Patch HDTicket.<method_name> to raise once, on the first call where `when(doc)` holds; real otherwise."""
@@ -442,7 +472,7 @@ class TestStatusGuard(LifecycleTestCase):
 		return len(rows)
 
 	def test_every_status_change_has_log_and_one_comment(self):
-		"""AC-42 (d), ADR-033 Ràng buộc: each path logs one bot_action row and one comment, all by the agent."""
+		"""AC-42 (d), ADR-033 Ràng buộc: each path logs one bot_action row and one message, all by the agent."""
 		self._email_settings()
 		self._settings(enabled=1, resolve_on_tasks_done_enabled=1, close_silent_f_enabled=1)
 		for path, status in ((PATH_TASK, "Resolved"), (PATH_SILENT, "Closed")):
@@ -455,8 +485,9 @@ class TestStatusGuard(LifecycleTestCase):
 					frappe.db.get_value("HD Ticket", ticket, ["status", "modified_by"]), (status, AGENT_USER)
 				)
 				self.assertEqual(len(self._rows(ticket)), 1)
-				(comment,) = self._comments(ticket)
-				self.assertEqual(comment.owner, AGENT_USER)
+				(notice,) = self._notices(ticket)
+				self.assertEqual(notice.owner, AGENT_USER)
+				self.assertEqual(self._comments(ticket), [])
 				sent = frappe.get_all(
 					"Communication",
 					filters={"reference_name": ticket, "sent_or_received": "Sent"},
@@ -580,8 +611,12 @@ class TestResolveOnTasksDone(LifecycleTestCase):
 			(values.status, values.status_category, values.modified_by), ("Resolved", "Resolved", AGENT_USER)
 		)
 		content = lifecycle.COMMENT_RESOLVED.format(completed=completed)
-		comments = self._comments(ticket)
-		self.assertEqual([(c.owner, c.content) for c in comments], [(AGENT_USER, content)])
+		# CHG-021: the notice is a message of the bot in the panel, never a ticket comment
+		self.assertEqual(self._comments(ticket), [])
+		notices = self._notices(ticket)
+		self.assertEqual(
+			[(n.owner, n.content, n.reply_kind or "") for n in notices], [(AGENT_USER, content, "")]
+		)
 		rows = self._rows(ticket)
 		self.assertEqual(len(rows), 1)
 		self.assertEqual((rows[0].trigger, rows[0].cost_usd), ("scheduled_job", 0))
@@ -599,8 +634,8 @@ class TestResolveOnTasksDone(LifecycleTestCase):
 				},
 				{
 					"tool": "lifecycle_comment",
-					"doctype": "Comment",
-					"name": comments[0].name,
+					"doctype": MESSAGE_DOCTYPE,
+					"name": notices[0].name,
 					"ok": True,
 					"value_before": None,
 					"value_after": {"content": content},
@@ -699,7 +734,7 @@ class TestResolveOnTasksDone(LifecycleTestCase):
 		ticket = self._ticket(category="C")
 		self._task(ticket, "Completed")
 
-		with self._fail_once("new_comment"):
+		with self._fail_message_once():
 			self._run(ticket)
 			self._assert_unchanged(ticket)
 			self.assertEqual(self._error_logs(ticket), 1)
@@ -745,16 +780,24 @@ class TestSilentClose(LifecycleTestCase):
 			"bot messages": len(sent),
 			"emails": frappe.db.count("Email Queue", {"communication": ("in", sent)}) if sent else 0,
 			"comments": len(self._comments(ticket)),
+			"notices": len(self._notices(ticket)),
 			"rows": len(self._rows(ticket)),
 			"status": self._status(ticket),
 		}
 
 	def _closed(self) -> dict:
 		"""The counts of a ticket of `_silent_f` once closed: its old message plus one notice and its email."""
-		return {"bot messages": 2, "emails": 1, "comments": 1, "rows": 1, "status": "Closed"}
+		return {"bot messages": 2, "emails": 1, "comments": 0, "notices": 1, "rows": 1, "status": "Closed"}
 
 	def _untouched(self, status="Open", bot_messages=1) -> dict:
-		return {"bot messages": bot_messages, "emails": 0, "comments": 0, "rows": 0, "status": status}
+		return {
+			"bot messages": bot_messages,
+			"emails": 0,
+			"comments": 0,
+			"notices": 0,
+			"rows": 0,
+			"status": status,
+		}
 
 	def test_2d23h_not_closed(self):
 		ticket = self._silent_f()
@@ -779,8 +822,8 @@ class TestSilentClose(LifecycleTestCase):
 		self.assertEqual((notice.recipients, notice.owner), (requester, AGENT_USER))
 		self.assertIn(notice_text, notice.content)
 		content = lifecycle.COMMENT_SILENT_CLOSED.format(days=DAYS)
-		(comment,) = self._comments(ticket)
-		self.assertEqual((comment.owner, comment.content), (AGENT_USER, content))
+		(notice_message,) = self._notices(ticket)
+		self.assertEqual((notice_message.owner, notice_message.content), (AGENT_USER, content))
 		(row,) = self._rows(ticket)
 		self.assertEqual((row.trigger, row.cost_usd), ("scheduled_job", 0))
 		self.assertEqual(
@@ -806,8 +849,8 @@ class TestSilentClose(LifecycleTestCase):
 				},
 				{
 					"tool": "lifecycle_comment",
-					"doctype": "Comment",
-					"name": comment.name,
+					"doctype": MESSAGE_DOCTYPE,
+					"name": notice_message.name,
 					"ok": True,
 					"value_before": None,
 					"value_after": {"content": content},
@@ -1039,11 +1082,11 @@ class TestFixRound1(LifecycleTestCase):
 		self._task(ticket, "Completed")
 		callback = lambda: None  # noqa: E731
 
-		def new_comment(doc, *args, **kwargs):
+		def add_message(*args, **kwargs):
 			frappe.db.after_commit.add(callback)
 			raise frappe.ValidationError("ERPAI-TEST injected failure")
 
-		with patch.object(HDTicket, "new_comment", new_comment):
+		with patch.object(messages, "add_message", add_message):
 			lifecycle.run_task_lifecycle(ticket)
 		frappe.set_user("Administrator")
 

@@ -2,14 +2,13 @@ import json
 from unittest.mock import patch
 
 import frappe
-from frappe.model.document import Document
 from frappe.tests.utils import FrappeTestCase
 from helpdesk.test_utils import create_agent, make_ticket
-from helpdesk.utils import is_agent
 
-from erp_ai.agent import authority
+from erp_ai.agent import authority, messages
 from erp_ai.agent.changes import result_comment
 from erp_ai.constants import (
+	AGENT_USER,
 	CHANGE_KIND_CODE,
 	CHANGE_KIND_COMMAND,
 	CHANGE_OP_CREATE,
@@ -25,6 +24,7 @@ from erp_ai.constants import (
 	CHANGE_STATUS_STALE,
 	CHANGE_STATUS_UNDOING,
 	CHANGE_STATUS_UNDONE,
+	MESSAGE_DOCTYPE,
 	PROPOSAL_DOCTYPE,
 	RESTART_STATUS_CONFIRMED,
 	RESTART_STATUS_LAUNCH_FAILED,
@@ -183,40 +183,59 @@ class ResultCommentTestCase(FrappeTestCase):
 			fields=["name", "comment_type", "owner", "comment_email", "content"],
 		)
 
+	def said(self, ticket=None):
+		"""The messages of the ticket's conversation (CHG-021: the result line is a message of the bot)."""
+		return frappe.get_all(
+			MESSAGE_DOCTYPE,
+			filters={"ticket": ticket or self.ticket},
+			fields=["name", "owner", "content", "reply_kind", "approval_steps"],
+			order_by="creation asc",
+		)
+
+	def post_as_agent(self, name):
+		"""`post_result` in the agent session the change job enters before it (CHG-021); then Administrator."""
+		frappe.set_user(AGENT_USER)
+		try:
+			return result_comment.post_result(name)
+		finally:
+			frappe.set_user("Administrator")
+
+	def content_of(self, message):
+		return frappe.db.get_value(MESSAGE_DOCTYPE, message, "content")
+
 
 class TestPostResult(ResultCommentTestCase):
-	def test_post_result_writes_one_info_activity_as_session_user(self):
+	def test_post_result_says_one_bot_message_and_writes_no_comment(self):
 		path = "custom_app/pkg/<b>x</b>.py"
 		name = self.proposal(file_path=path, diff=f"--- DIFF-MARKER {TOKEN_URL}")
-		before = {row.name for row in self.ticket_comments()}
-		frappe.set_user(APPROVER)
-		self.assertFalse(is_agent(APPROVER))
+		comments_before = self.ticket_comments()
 
-		comment = result_comment.post_result(name)
+		message = self.post_as_agent(name)
 
-		frappe.set_user("Administrator")
-		new = [row for row in self.ticket_comments() if row.name not in before]
-		self.assertEqual(len(new), 1)
-		row = new[0]
-		self.assertEqual(row.name, comment)
-		self.assertEqual(row.comment_type, result_comment.COMMENT_TYPE_INFO)
-		self.assertEqual(result_comment.COMMENT_TYPE_INFO, "Info")
-		self.assertEqual(row.owner, APPROVER)
-		self.assertEqual(row.comment_email, APPROVER)
-		expected = frappe.utils.escape_html(
-			f"kết quả đề xuất {name} (sửa {path}): Đã áp dụng; commit 0123456789ab"
-		)
-		self.assertEqual(row.content, expected)
-		self.assertNotIn("<b>", row.content)
-		self.assertIn("&lt;b&gt;", row.content)
+		(row,) = self.said()
+		self.assertEqual((row.name, row.owner), (message, AGENT_USER))
+		self.assertFalse(row.reply_kind)
+		self.assertFalse(row.approval_steps)
+		# plain text: the panel shows a message as text, so nothing is escaped
+		self.assertEqual(row.content, f"kết quả đề xuất {name} (sửa {path}): Đã áp dụng; commit 0123456789ab")
 		self.assertNotIn("DIFF-MARKER", row.content)
+		self.assertEqual(self.ticket_comments(), comments_before)
 
 		# Errors reach the caller (the job logs them, design 4 step 3).
 		with (
-			patch.object(Document, "add_comment", side_effect=RuntimeError("boom")),
+			patch.object(messages, "add_message", side_effect=RuntimeError("boom")),
 			self.assertRaises(RuntimeError),
 		):
+			self.post_as_agent(name)
+
+	def test_post_result_refused_outside_the_agent_session(self):
+		# A message of a person calls the bot: the result line is only ever the bot's (CHG-021).
+		name = self.proposal()
+		frappe.set_user(APPROVER)
+		with self.assertRaises(frappe.PermissionError):
 			result_comment.post_result(name)
+		frappe.set_user("Administrator")
+		self.assertEqual(self.said(), [])
 
 	def test_reason_with_url_email_or_token_is_masked(self):
 		def stale(reason):
@@ -266,56 +285,33 @@ class TestPostResult(ResultCommentTestCase):
 				apply_commit_sha="",
 				failure_reason=f"push {TOKEN_URL} tới {EMAIL} lỗi " + "w" * 1000,
 			)
-			content = frappe.db.get_value("Comment", result_comment.post_result(name), "content")
+			content = self.content_of(self.post_as_agent(name))
 			for part in ("x-token-FAKE", "host/repo", "real.person", "example.com", "://", "@"):
 				self.assertNotIn(part, content)
 			self.assertEqual(content.count(MASK), 2)
 			self.assertNotIn("w" * (REASON_MAX + 1), content)
 
-	def test_post_result_publishes_no_realtime(self):
-		name = self.proposal()
-		with (
-			patch.object(frappe, "publish_realtime") as publish,
-			patch("frappe.realtime.publish_realtime", publish),
-		):
-			comment = result_comment.post_result(name)
-			# Nothing but Frappe's own after-commit refresh of the new Comment row (`Document.notify_update`,
-			# sent for every inserted document): no timeline push, no agent status signal, nothing to the ticket.
-			self.assertEqual(
-				[
-					(call.args[0], call.kwargs.get("doctype"), call.kwargs.get("docname"))
-					for call in publish.call_args_list
-				],
-				[("doc_update", "Comment", comment), ("list_update", None, None)],
-			)
-			self.assertEqual(publish.call_args_list[1].args[1]["name"], comment)
-			self.assertTrue(all(call.kwargs.get("after_commit") for call in publish.call_args_list))
-			# The stub sees the timeline push of a comment type that sends it, so its absence above is real.
-			publish.reset_mock()
-			frappe.get_doc("HD Ticket", self.ticket).add_comment("Like", "x")
-			self.assertIn("docinfo_update", [call.args[0] for call in publish.call_args_list])
-
 	def test_post_result_without_ticket_or_deleted_ticket_returns_none(self):
 		def count():
-			return frappe.db.count("Comment")
+			return frappe.db.count("Comment") + frappe.db.count(MESSAGE_DOCTYPE)
 
 		with self.subTest("no proposal"):
 			before = count()
-			self.assertIsNone(result_comment.post_result("ERP AI Change Proposal that does not exist"))
+			self.assertIsNone(self.post_as_agent("ERP AI Change Proposal that does not exist"))
 			self.assertEqual(count(), before)
 
 		with self.subTest("proposal without ticket"):
 			name = self.proposal()
 			frappe.db.set_value(PROPOSAL_DOCTYPE, name, "ticket", "", update_modified=False)
 			before = count()
-			self.assertIsNone(result_comment.post_result(name))
+			self.assertIsNone(self.post_as_agent(name))
 			self.assertEqual(count(), before)
 
 		with self.subTest("ticket deleted"):
 			name = self.proposal()
 			frappe.db.delete("HD Ticket", {"name": self.ticket})
 			before = count()
-			self.assertIsNone(result_comment.post_result(name))
+			self.assertIsNone(self.post_as_agent(name))
 			self.assertEqual(count(), before)
 
 
@@ -383,8 +379,8 @@ class TestLegacyResult(ResultCommentTestCase):
 				name = self.proposal(kind, **fields)
 				self.assertFalse(frappe.get_doc(PROPOSAL_DOCTYPE, name).get("operations"))
 				self.assertFalse(frappe.db.get_value(PROPOSAL_DOCTYPE, name, "command_list"))
-				content = frappe.db.get_value("Comment", result_comment.post_result(name), "content")
-				self.assertEqual(content, frappe.utils.escape_html(pinned.format(name=name)))
+				content = self.content_of(self.post_as_agent(name))
+				self.assertEqual(content, pinned.format(name=name))
 
 
 JS_PATH = "custom_app/public/js/form.js"
@@ -481,12 +477,13 @@ class TestBlockResult(ResultCommentTestCase):
 		return result_comment.result_lines(fields, doc=frappe.get_doc(PROPOSAL_DOCTYPE, name))
 
 	def posted(self, name):
-		"""The content of the one new comment `post_result` writes."""
-		before = {row.name for row in self.ticket_comments()}
-		comment = result_comment.post_result(name)
-		new = [row for row in self.ticket_comments() if row.name not in before]
-		self.assertEqual([row.name for row in new], [comment])
-		self.assertEqual(new[0].comment_type, "Info")
+		"""The content of the one new message `post_result` writes (CHG-021: of the bot, no comment)."""
+		before = {row.name for row in self.said()}
+		comments = self.ticket_comments()
+		message = self.post_as_agent(name)
+		new = [row for row in self.said() if row.name not in before]
+		self.assertEqual([(row.name, row.owner) for row in new], [(message, AGENT_USER)])
+		self.assertEqual(self.ticket_comments(), comments)
 		return new[0].content
 
 	def test_one_result_comment_per_outcome_with_items_commit_exit_codes_restart_todo(self):
@@ -571,7 +568,7 @@ class TestBlockResult(ResultCommentTestCase):
 		for label, (operations, commands, results, state, expected) in cases.items():
 			with self.subTest(label):
 				name = self.block(operations, commands, results, **state)
-				self.assertEqual(self.posted(name), frappe.utils.escape_html(expected.format(name=name)))
+				self.assertEqual(self.posted(name), expected.format(name=name))
 
 	def test_command_timeout_names_command_keeps_files_no_restart(self):
 		name = self.block(
@@ -847,7 +844,7 @@ class TestBlockResult(ResultCommentTestCase):
 			with self.subTest(label):
 				name = self.block(operations, commands, results, **state)
 				expected = sample.format(name=name, site=frappe.local.site)
-				self.assertEqual(self.posted(name), frappe.utils.escape_html(expected))
+				self.assertEqual(self.posted(name), expected)
 
 	def test_item_state_follows_commits(self):
 		item = f"sửa {FILE_PATH}: "
@@ -1068,162 +1065,6 @@ NOTICE_BRANCH = "develop"
 NOTICE_REMOTE = "https://x-token-FAKE@host.example/custom_app.git"
 
 
-class TestRestartNotice(ResultCommentTestCase):
-	"""The comment written before a restart (CHG-002 AC-46 b, design 3.7, addendum-3 RQ-4)."""
-
-	def notice_proposal(self, **fields):
-		values = {
-			"app": NOTICE_APP,
-			"target_branch": NOTICE_BRANCH,
-			"applied_branch": NOTICE_BRANCH,
-			"upstream_ref": NOTICE_REMOTE,
-			"undo_commit_sha": UNDO_SHA,
-			**fields,
-		}
-		return self.proposal(**values)
-
-	def new_comments(self, action, name):
-		before = {row.name for row in self.ticket_comments()}
-		comment = result_comment.post_restart_notice(name, action)
-		new = [row for row in self.ticket_comments() if row.name not in before]
-		self.assertEqual(len(new), 1)
-		self.assertEqual(new[0].name, comment)
-		return new[0]
-
-	@staticmethod
-	def expected(name, verb, sha):
-		return frappe.utils.escape_html(
-			f"Đề xuất {name} đã {verb}: commit {sha[:12]} trên nhánh {NOTICE_BRANCH} của app {NOTICE_APP}. "
-			"Hệ thống sắp restart bench. Nếu site không lên sau vài phút: trên máy chủ chạy "
-			f"`git -C apps/{NOTICE_APP} revert --no-edit {sha}` rồi `bench restart`."
-		)
-
-	def test_apply_notice_text_commit_branch_recovery(self):
-		name = self.notice_proposal()
-		row = self.new_comments("apply", name)
-		self.assertEqual(row.content, self.expected(name, "áp dụng", APPLY_SHA))
-		self.assertIn(f"commit {APPLY_SHA[:12]} trên nhánh", row.content)
-		self.assertIn(f"revert --no-edit {APPLY_SHA}`", row.content)
-		self.assertNotIn(UNDO_SHA, row.content)
-
-	def test_undo_notice_uses_undo_commit(self):
-		name = self.notice_proposal()
-		row = self.new_comments("undo", name)
-		self.assertEqual(row.content, self.expected(name, "hoàn tác", UNDO_SHA))
-		self.assertIn("hoàn tác", row.content)
-		self.assertNotIn(APPLY_SHA[:12], row.content)
-
-	@staticmethod
-	def expected_without_commit(name, verb):
-		"""The no-commit template of addendum-5 P-2."""
-		return (
-			f"Đề xuất {name} đã {verb}. Hệ thống sắp restart bench. "
-			"Nếu site không lên sau vài phút: trên máy chủ chạy `bench restart`."
-		)
-
-	def assert_names_no_commit(self, text):
-		for part in ("None", "commit", "git -C", "apps/", "nhánh", NOTICE_APP, NOTICE_BRANCH):
-			self.assertNotIn(part, text)
-
-	def test_command_only_apply_notice_has_no_commit_branch_app(self):
-		for sha in (None, ""):
-			with self.subTest(sha=sha):
-				fields = frappe._dict(
-					name="P-9",
-					ticket="T-1",
-					app=None,
-					target_branch=None,
-					applied_branch=None,
-					apply_commit_sha=sha,
-					undo_commit_sha=None,
-				)
-				text = result_comment.restart_notice_text(fields, "apply")
-				self.assertEqual(text, self.expected_without_commit("P-9", "áp dụng"))
-				self.assert_names_no_commit(text)
-
-	def test_undo_without_commit_notice_text(self):
-		for sha in (None, ""):
-			with self.subTest(sha=sha):
-				fields = frappe._dict(
-					name="P-9",
-					ticket="T-1",
-					app=None,
-					target_branch=None,
-					applied_branch=None,
-					apply_commit_sha=APPLY_SHA,
-					undo_commit_sha=sha,
-				)
-				text = result_comment.restart_notice_text(fields, "undo")
-				self.assertEqual(text, self.expected_without_commit("P-9", "hoàn tác"))
-				self.assert_names_no_commit(text)
-		name = self.notice_proposal(undo_commit_sha="")
-		row = self.new_comments("undo", name)
-		self.assertEqual(
-			row.content, frappe.utils.escape_html(self.expected_without_commit(name, "hoàn tác"))
-		)
-		self.assert_names_no_commit(row.content)
-
-	def test_apply_without_commit_comment_on_ticket(self):
-		name = self.notice_proposal(apply_commit_sha="")
-		row = self.new_comments("apply", name)
-		self.assertEqual(row.content, frappe.utils.escape_html(self.expected_without_commit(name, "áp dụng")))
-		self.assert_names_no_commit(row.content)
-
-	def test_no_remote_url_or_token(self):
-		name = self.notice_proposal()
-		for action in ("apply", "undo"):
-			with self.subTest(action):
-				content = self.new_comments(action, name).content
-				for part in ("x-token-FAKE", "host.example", "://", "@", ".git"):
-					self.assertNotIn(part, content)
-
-	def test_info_comment_session_user_not_result_prefix(self):
-		"""Addendum-5 P-2 (RQ-4): 0 calls of its own to `frappe.set_user`, `frappe.publish_realtime` and
-		`new_comment`; the only realtime events are the `doc_update` and `list_update` Frappe sends when the
-		new Comment is inserted (`Document.notify_update`), as for `post_result`."""
-		name = self.notice_proposal()
-		frappe.set_user(APPROVER)
-		with (
-			patch.object(frappe, "set_user") as set_user,
-			patch.object(frappe, "publish_realtime") as publish,
-			patch("frappe.realtime.publish_realtime", publish),
-		):
-			row = self.new_comments("apply", name)
-			set_user.assert_not_called()
-			# 0 calls of its own; the only events are `doc_update` and `list_update` that Frappe sends
-			# on `insert` of the new Comment (`Document.notify_update`), the same as `post_result`.
-			self.assertEqual(
-				[
-					(call.args[0], call.kwargs.get("doctype"), call.kwargs.get("docname"))
-					for call in publish.call_args_list
-				],
-				[("doc_update", "Comment", row.name), ("list_update", None, None)],
-			)
-		self.assertEqual(row.comment_type, "Info")
-		self.assertEqual(row.owner, frappe.session.user)
-		self.assertEqual(row.owner, APPROVER)
-		self.assertFalse(row.content.startswith(TRIGGER_KEYWORD))
-
-	def test_write_failure_logged_not_raised(self):
-		name = self.notice_proposal()
-		with (
-			patch.object(Document, "add_comment", side_effect=RuntimeError("boom")),
-			patch.object(frappe, "log_error") as log_error,
-		):
-			self.assertIsNone(result_comment.post_restart_notice(name, "apply"))
-		log_error.assert_called_once_with(
-			result_comment.TITLE_RESULT_COMMENT_FAILED,
-			f"proposal={name} action=apply error=RuntimeError",
-		)
-
-	def test_no_ticket_returns_none(self):
-		name = self.notice_proposal()
-		frappe.db.set_value(PROPOSAL_DOCTYPE, name, "ticket", "", update_modified=False)
-		before = frappe.db.count("Comment")
-		self.assertIsNone(result_comment.post_restart_notice(name, "apply"))
-		self.assertEqual(frappe.db.count("Comment"), before)
-
-
 class TestResultIsNotAnInstruction(ResultCommentTestCase):
 	def setUp(self):
 		super().setUp()
@@ -1240,23 +1081,19 @@ class TestResultIsNotAnInstruction(ResultCommentTestCase):
 			call for call in self.enqueue.call_args_list if call.args and call.args[0] == RUN_FOR_TICKET_PATH
 		]
 
-	def test_result_activity_enqueues_no_agent_run_and_is_not_an_instruction(self):
+	def test_result_message_enqueues_no_agent_run_and_is_not_an_instruction(self):
 		name = self.proposal()
 		self.enqueue.reset_mock()
-		frappe.set_user(INSTRUCTOR)
 
-		comment = result_comment.post_result(name)
+		message = self.post_as_agent(name)
 
-		content = frappe.db.get_value("Comment", comment, "content")
+		content = self.content_of(message)
 		self.assertIn(TRIGGER_KEYWORD, content)
 		self.assertEqual(self.agent_runs(), [])
-		frappe.set_user("Administrator")
-		fetched = {row["name"] for row in authority.fetch_ticket_comments(self.ticket)}
-		self.assertNotIn(comment, fetched)
-		self.assertIsNone(authority.run_instructor(self.ticket, TRIGGER_COMMENT_MENTION, comment))
+		self.assertIsNone(authority.run_instructor(self.ticket, TRIGGER_COMMENT_MENTION, message))
 
-		# The same text as a human Comment from the same person does start a run and is an instruction,
-		# so the zeros above come from the Info type, not from the setup.
+		# The same text as a human Comment from a person does start a run and is an instruction,
+		# so the zeros above come from the bot owning the message, not from the setup.
 		frappe.set_user(INSTRUCTOR)
 		human = frappe.get_doc("HD Ticket", self.ticket).add_comment("Comment", content).name
 		(run,) = self.agent_runs()

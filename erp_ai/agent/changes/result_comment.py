@@ -1,7 +1,7 @@
 """The result line of a change proposal on its ticket (AC-28, CHG-001 design 3).
 
-One core `Comment` of type `Info` under the session user (the approver or undoer): it starts no agent
-run, is never read as an instruction and publishes no realtime event (design "Quyết định").
+CHG-021: one message of the bot in the ticket's conversation, written in the agent session the change job enters
+for it: a message of the bot starts no agent run and is never read as an instruction. No ticket comment.
 
 A block proposal (CHG-002 design 3.7, addendum-7 P7-1..P7-8) adds one element per item, its commits, the
 commands that ran, the restart and what a person still has to do; it reads the stored doc for them, and of
@@ -17,6 +17,7 @@ import frappe
 from erp_ai.agent import change_text
 from erp_ai.agent.changes import block
 from erp_ai.constants import (
+	AGENT_USER,
 	CHANGE_KIND_CODE,
 	CHANGE_OP_RENAME,
 	CHANGE_STATUS_APPLIED,
@@ -31,7 +32,6 @@ from erp_ai.constants import (
 	RESTART_TIMEOUT_S,
 )
 
-COMMENT_TYPE_INFO = "Info"
 TITLE_RESULT_COMMENT_FAILED = "erp_ai: ghi kết quả đề xuất lên phiếu lỗi"
 TICKET_DOCTYPE = "HD Ticket"
 LINE_SEPARATOR = "; "
@@ -281,71 +281,20 @@ def _built(result: dict, app) -> bool:
 
 
 def post_result(proposal_name: str) -> str | None:
-	"""Write one `Info` line on the proposal's ticket as the session user and return the Comment name.
+	"""Say the result line in the proposal's ticket's conversation as the bot and return the message name.
 
-	The stored doc is passed to `result_lines`, so a block gets its own elements (addendum-3 RQ-3).
-	No proposal, no ticket or a deleted ticket → None, nothing written. Never commits and never catches:
+	The stored doc is passed to `result_lines`, so a block gets its own elements (addendum-3 RQ-3). Plain text: the
+	panel shows a message as text. No proposal, no ticket or a deleted ticket → None, nothing written. Any session
+	but the agent's → PermissionError (a person's message would call the bot). Never commits and never catches:
 	the caller (the change job) commits, or rolls back and logs.
 	"""
+	if frappe.session.user != AGENT_USER:
+		raise frappe.PermissionError("result line outside the agent session")
 	fields = frappe.db.get_value(PROPOSAL_DOCTYPE, proposal_name, list(RESULT_FIELDS), as_dict=True)
 	if not fields or not fields.ticket or not frappe.db.exists(TICKET_DOCTYPE, fields.ticket):
 		return None
 	doc = frappe.get_doc(PROPOSAL_DOCTYPE, proposal_name)
-	text = frappe.utils.escape_html(LINE_SEPARATOR.join(result_lines(fields, doc=doc)))
-	return frappe.get_doc(TICKET_DOCTYPE, fields.ticket).add_comment(COMMENT_TYPE_INFO, text).name
+	# Imported on call: loading messages first is circular (messages → lifecycle → run_log → … → write_ticket).
+	from erp_ai.agent import messages
 
-
-# CHG-002 design 3.7: the only fields the restart notice reads; never `upstream_ref` (a remote URL).
-NOTICE_FIELDS = (
-	"name",
-	"ticket",
-	"app",
-	"target_branch",
-	"applied_branch",
-	"apply_commit_sha",
-	"undo_commit_sha",
-)
-NOTICE_ACTIONS = {"apply": ("áp dụng", "apply_commit_sha"), "undo": ("hoàn tác", "undo_commit_sha")}
-
-
-def restart_notice_text(fields: dict, action: str) -> str:
-	"""The comment written before a restart (CHG-002 design 3.7, AC-46 b); pure, unknown action → KeyError.
-
-	The action's sha set → the commit template: commit, branch, app and the `git revert` recovery.
-	The sha empty (`None` or "") → the no-commit template of addendum-5 P-2: only `bench restart`, and
-	neither `app` nor a branch is read.
-	"""
-	verb, sha_field = NOTICE_ACTIONS[action]
-	sha = fields.get(sha_field) or ""
-	if not sha:
-		return (
-			f"Đề xuất {fields.get('name')} đã {verb}. Hệ thống sắp restart bench. "
-			"Nếu site không lên sau vài phút: trên máy chủ chạy `bench restart`."
-		)
-	app = fields.get("app")
-	branch = fields.get("applied_branch") or fields.get("target_branch")
-	return (
-		f"Đề xuất {fields.get('name')} đã {verb}: commit {sha[:SHORT_SHA_CHARS]} trên nhánh {branch} của app {app}. "
-		"Hệ thống sắp restart bench. Nếu site không lên sau vài phút: trên máy chủ chạy "
-		f"`git -C apps/{app} revert --no-edit {sha}` rồi `bench restart`."
-	)
-
-
-def post_restart_notice(name: str, action: str) -> str | None:
-	"""Write one `Info` notice on the proposal's ticket as the session user and return the Comment name.
-
-	Same `add_comment` call as `post_result` (addendum-3 RQ-4). No proposal or no ticket → None. A failed
-	write is logged like the job logs `post_result` and returns None: the restart still goes ahead (STD-ERR-1).
-	Never commits: the caller does.
-	"""
-	try:
-		fields = frappe.db.get_value(PROPOSAL_DOCTYPE, name, list(NOTICE_FIELDS), as_dict=True)
-		if not fields or not fields.ticket or not frappe.db.exists(TICKET_DOCTYPE, fields.ticket):
-			return None
-		text = frappe.utils.escape_html(restart_notice_text(fields, action))
-		return frappe.get_doc(TICKET_DOCTYPE, fields.ticket).add_comment(COMMENT_TYPE_INFO, text).name
-	except Exception as exc:
-		frappe.log_error(
-			TITLE_RESULT_COMMENT_FAILED, f"proposal={name} action={action} error={type(exc).__name__}"
-		)
-		return None
+	return messages.add_message(fields.ticket, LINE_SEPARATOR.join(result_lines(fields, doc=doc)))

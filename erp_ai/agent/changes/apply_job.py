@@ -15,7 +15,7 @@ from frappe.utils import cstr, get_fullname
 from frappe.utils.file_lock import LockTimeoutError
 from frappe.utils.synchronization import filelock
 
-from erp_ai.agent import change_text, policy
+from erp_ai.agent import authority, change_text, policy
 from erp_ai.agent.authority import NEVER_AUTHORITY
 from erp_ai.agent.changes import block, file_writer, process_runner, result_comment, transitions
 from erp_ai.agent.redact import redact_secrets
@@ -148,22 +148,27 @@ def _log_counts(proposal_name: str) -> tuple[int, int, str]:
 
 
 def _post_result(proposal_name: str, action: str) -> str:
-	"""Write the result line on the ticket after the final status was committed (AC-28, CHG-001 design 4).
+	"""Say the result line in the ticket's conversation after the final status was committed (AC-28, CHG-001 design
+	4). CHG-021: the bot says it, in `authority.agent_session` (the change itself ran as the approver, ADR-013); no
+	agent account → nothing written.
 
-	Returns the Comment name, `-` when nothing was written, or `error`.
+	Returns the message name, `-` when nothing was written, or `error`.
 	"""
-	try:
-		name = result_comment.post_result(proposal_name)
-		frappe.db.commit()
-	except Exception as exc:
-		# STD-ERR-1: the final status is already committed and is the job's real result; a failed result line
-		# only loses that line (rolled back), so it is logged and the job ends normally instead of re-raising.
-		frappe.db.rollback()
-		frappe.log_error(
-			result_comment.TITLE_RESULT_COMMENT_FAILED,
-			f"proposal={proposal_name} action={action} error={type(exc).__name__}",
-		)
-		return "error"
+	with authority.agent_session() as entered:
+		if not entered:
+			return "-"
+		try:
+			name = result_comment.post_result(proposal_name)
+			frappe.db.commit()
+		except Exception as exc:
+			# STD-ERR-1: the final status is already committed and is the job's real result; a failed result line
+			# only loses that line (rolled back), so it is logged and the job ends normally instead of re-raising.
+			frappe.db.rollback()
+			frappe.log_error(
+				result_comment.TITLE_RESULT_COMMENT_FAILED,
+				f"proposal={proposal_name} action={action} error={type(exc).__name__}",
+			)
+			return "error"
 	return name or "-"
 
 

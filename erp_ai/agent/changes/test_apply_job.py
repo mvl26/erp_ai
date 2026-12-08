@@ -35,10 +35,12 @@ from erp_ai.constants import (
 	CHANGE_STATUS_UNDONE,
 	COMMAND_TIMEOUT_S,
 	LOG_DOCTYPE,
+	MESSAGE_DOCTYPE,
 	PROPOSAL_DOCTYPE,
 	ROLE_AGENT,
 	ROLE_INSTRUCTOR,
 )
+from erp_ai.erp_ai_agent.doctype.erp_ai_change_proposal import erp_ai_change_proposal as proposal_form
 from erp_ai.test_utils import (
 	GIT_SANDBOX_EMAIL,
 	GitSandbox,
@@ -2843,7 +2845,7 @@ class TestCommitCrossChecks(RealCoreReposUntouchedMixin, ApplyJobTestCase):
 		# A `.py` file needs a restart command the tool does not take yet (design 3.2 step 4): a text file.
 		text_rel = "pkg/mod.txt"
 		self.sandbox.commit_file(APP, text_rel, BEFORE)
-		# The proposal comes from the propose tool, which writes its own ticket comment (design 3.8, 3.9).
+		# The proposal comes from the propose tool; its notes show on its card in the panel (CHG-021).
 		frappe.set_user(PROPOSER)
 		result = execute_tool(
 			"propose_file_change",
@@ -2893,31 +2895,35 @@ class TestCommitCrossChecks(RealCoreReposUntouchedMixin, ApplyJobTestCase):
 		self.assertIn("origin/main", notes)
 		fields = json.dumps(doc.as_dict(), ensure_ascii=False, default=str)
 		self.assertIn(commits["apply"], fields)
-		# The store is not empty: the proposal comment with its notes is read below.
-		ticket_comments = frappe.get_all(
-			"Comment", filters=authority.ticket_comment_filters(ticket), pluck="content"
-		)
-		self.assertEqual(len(ticket_comments), 1, ticket_comments)
-		self.assertIn(name, ticket_comments[0])
-		self.assertIn("Nhánh này theo origin/main", ticket_comments[0])
+		# The store is not empty: the proposal's card with its notes is read below.
+		(card,) = [card for card in proposal_form.panel_cards(ticket) if card["name"] == name]
+		self.assertIn("Nhánh này theo origin/main", "\n".join(card["notes"]))
 		comments = json.dumps(
-			frappe.get_all(
-				"Comment",
-				filters={"reference_name": ("in", [name, legacy, doc.ticket])},
-				fields=["content", "subject"],
-			)
-			+ frappe.get_all(
-				"HD Ticket Comment", filters={"reference_ticket": doc.ticket}, fields=["content"]
-			)
-			+ frappe.get_all(
-				LOG_DOCTYPE,
-				filters={"change_proposal": ("in", [name, legacy])},
-				fields=["value_before", "value_after", "error"],
-			),
+			[
+				card,
+				*frappe.get_all(
+					"Comment",
+					filters={"reference_name": ("in", [name, legacy, doc.ticket])},
+					fields=["content", "subject"],
+				),
+				*frappe.get_all(MESSAGE_DOCTYPE, filters={"ticket": doc.ticket}, fields=["content"]),
+				*frappe.get_all(
+					"HD Ticket Comment", filters={"reference_ticket": doc.ticket}, fields=["content"]
+				),
+				*frappe.get_all(
+					LOG_DOCTYPE,
+					filters={"change_proposal": ("in", [name, legacy])},
+					fields=["value_before", "value_after", "error"],
+				),
+			],
 			ensure_ascii=False,
 			default=str,
 		)
-		for where, text in (("__onload", notes), ("trường đề xuất", fields), ("comment và log", comments)):
+		for where, text in (
+			("__onload", notes),
+			("trường đề xuất", fields),
+			("thẻ, tin, comment và log", comments),
+		):
 			for leak in (HOME_EMAIL, HOME_NAME, APPROVER_NAME_EMAIL, "x-token-FAKE", "host/r.git", "://"):
 				with self.subTest(where=where, leak=leak):
 					self.assertNotIn(leak, text)
@@ -3014,9 +3020,9 @@ class TestNoKeyLeak(ApplyJobTestCase):
 			frappe.get_doc(PROPOSAL_DOCTYPE, name).as_dict() for name in [*names, code, block_command]
 		]
 		logs = frappe.get_all(LOG_DOCTYPE, filters={"change_proposal": ["in", names]}, fields=["*"])
-		comments = frappe.get_all(
-			"Comment", filters=authority.ticket_comment_filters(ticket), pluck="content"
-		)
+		# CHG-021: the proposals' notes are on their cards, the result lines are messages of the bot
+		cards = proposal_form.panel_cards(ticket)
+		said = frappe.get_all(MESSAGE_DOCTYPE, filters={"ticket": ticket}, pluck="content")
 		commits = self.sandbox.git(APP, "log", "--format=%an%ae%cn%ce%B", f"{base}..HEAD")
 		bench_envs = [env for kind, _argv, env in calls if kind == "bench"]
 		git_envs = [env for kind, _argv, env in calls if kind == "git"]
@@ -3024,7 +3030,9 @@ class TestNoKeyLeak(ApplyJobTestCase):
 		# Each store is not empty: a "0 occurrences" below reads real content.
 		self.assertIn("PATH=", proposals[1]["command_output"])
 		self.assertEqual(len(logs), 5, logs)
-		self.assertEqual(len(comments), 2, comments)
+		self.assertEqual(len(cards), 4, cards)
+		self.assertEqual(len(said), 3, said)
+		self.assertEqual(frappe.get_all("Comment", filters=authority.ticket_comment_filters(ticket)), [])
 		self.assertEqual(int(self.sandbox.git(APP, "rev-list", "--count", f"{base}..HEAD")), 2)
 		self.assertEqual(commits.count(BOT_GIT_EMAIL), 4, commits)
 		self.assertEqual(len(bench_envs), 1)
@@ -3038,7 +3046,8 @@ class TestNoKeyLeak(ApplyJobTestCase):
 			"tool_result": text(results),
 			"proposal": text(proposals),
 			"log": text(logs),
-			"comment": text(comments),
+			"card": text(cards),
+			"message": text(said),
 			"commit": commits,
 			"bench_env": text(bench_envs),
 			"git_env": text(git_envs),
@@ -3065,9 +3074,9 @@ class TestNoKeyLeak(ApplyJobTestCase):
 			),
 			("git env", patch.object(source, "git_env", side_effect=git_env_with_key), {"git_env", "commit"}),
 			(
-				"comment",
+				"card",
 				patch.object(change_text, "proposal_notes", return_value=[f"ghi chú {FAKE_KEY}"]),
-				{"comment"},
+				{"card"},
 			),
 		)
 		for label, leak, stores in planted:
@@ -3183,15 +3192,23 @@ class TestActorRecheckAndLock(ApplyJobTestCase):
 
 
 class TestResultComment(ApplyJobTestCase):
-	"""AC-28, CHG-001 design 4 and 8: after every outcome the job writes one `Info` result line on the ticket."""
+	"""AC-28, CHG-001 design 4 and 8: after every outcome the job says one result line in the ticket's conversation;
+	CHG-021: a message of the bot, never a ticket comment."""
 
 	def info_rows(self, name):
+		"""The bot's messages on the proposal's ticket (the result lines)."""
 		ticket = frappe.db.get_value(PROPOSAL_DOCTYPE, name, "ticket")
 		return frappe.get_all(
-			"Comment",
-			filters={"reference_doctype": "HD Ticket", "reference_name": ticket, "comment_type": "Info"},
+			MESSAGE_DOCTYPE,
+			filters={"ticket": ticket, "owner": AGENT_USER},
 			fields=["name", "content", "owner"],
 			order_by="creation asc",
+		)
+
+	def ticket_comments(self, name):
+		ticket = frappe.db.get_value(PROPOSAL_DOCTYPE, name, "ticket")
+		return frappe.get_all(
+			"Comment", filters={"reference_doctype": "HD Ticket", "reference_name": ticket}, pluck="name"
 		)
 
 	def fresh_repo(self):
@@ -3309,17 +3326,21 @@ class TestResultComment(ApplyJobTestCase):
 				name, action, context = prepare()
 				runner = frappe.session.user
 				before = {row.name for row in self.info_rows(name)}
+				comments_before = self.ticket_comments(name)
 
 				with context:
 					run = self.run_job(name, action)
+				# CHG-021: the job hands the session back after the bot's line
+				self.assertEqual(frappe.session.user, runner)
 				frappe.set_user(ACTOR)
+				self.assertEqual(self.ticket_comments(name), comments_before)
 
 				state = self.state(name)
 				self.assertEqual((state.change_status, state.failure_reason), (status, reason))
 				new_rows = [row for row in self.info_rows(name) if row.name not in before]
 				self.assertEqual(len(new_rows), 1, new_rows)
 				row = new_rows[0]
-				self.assertEqual(row.owner, runner)
+				self.assertEqual(row.owner, AGENT_USER)
 				self.assertIn(f"kết quả đề xuất {name} ", row.content)
 				self.assertIn(f": {status}", row.content)
 				run["posted"].assert_called_once_with(name)

@@ -553,6 +553,24 @@ class TestEnterAgentSession(FrappeTestCase):
 		log_error.assert_called_once_with(authority.TITLE_WRONG_USER, "Sai tài khoản: Administrator")
 		self.assertEqual(frappe.session.user, "Administrator")
 
+	def test_agent_session_hands_the_session_back(self):
+		# CHG-021: a job that runs as a person (the change job) says one line as the bot, then goes on as that person.
+		with patch.object(frappe, "log_error") as log_error, authority.agent_session() as entered:
+			self.assertIs(entered, True)
+			self.assertEqual(frappe.session.user, AGENT_USER)
+		self.assertEqual(frappe.session.user, "Administrator")
+		log_error.assert_not_called()
+
+		with self.assertRaises(RuntimeError), authority.agent_session():
+			raise RuntimeError("boom")
+		self.assertEqual(frappe.session.user, "Administrator")
+
+	def test_agent_session_without_the_agent_yields_false(self):
+		frappe.db.set_value("User", AGENT_USER, "enabled", 0)
+		with patch.object(frappe, "log_error"), authority.agent_session() as entered:
+			self.assertIs(entered, False)
+		self.assertEqual(frappe.session.user, "Administrator")
+
 	def test_title_is_the_runner_title(self):
 		# The title moved here; the old name `runner.TITLE_WRONG_USER` stays the same object (U1.md:264).
 		self.assertIs(runner.TITLE_WRONG_USER, authority.TITLE_WRONG_USER)

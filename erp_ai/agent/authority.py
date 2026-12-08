@@ -1,4 +1,5 @@
 import json
+from contextlib import contextmanager
 
 import frappe
 
@@ -34,6 +35,18 @@ def enter_agent_session() -> bool:
 		frappe.log_error(TITLE_WRONG_USER, f"Sai tài khoản: {frappe.session.user}")
 		return False
 	return True
+
+
+@contextmanager
+def agent_session():
+	"""CHG-021: the agent session for what the bot says inside a job that runs as a person (the change job's result
+	line), through `enter_agent_session`; that person's session comes back when the block ends, also on an error.
+	Yields whether the switch worked: False means write nothing."""
+	person = frappe.session.user
+	try:
+		yield enter_agent_session()
+	finally:
+		frappe.set_user(person)
 
 
 def ticket_comment_filters(ticket_name: str) -> dict:

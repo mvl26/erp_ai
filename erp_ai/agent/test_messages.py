@@ -514,6 +514,24 @@ class TestRedoText(FrappeTestCase):
 		self.assertIs(messages.is_redo_order(other, cases["redo"][0]), False)
 		self.assertIs(messages.is_redo_order(self.ticket, None), False)
 
+	def test_a_newline_in_a_label_or_reason_stays_on_its_line(self):
+		text = messages.redo_text(
+			[{"label": "Xóa ToDo 1\n- x"}],
+			[{"label": "Task 2", "reason": "a\n\tb"}],
+			[{"label": "Xóa Task 3", "reason": "lỗi\nchi tiết"}],
+		)
+
+		self.assertEqual(
+			text.split("\n"),
+			[
+				prompts.UNDO_REDO_TEXT,
+				"- Đã gỡ: Xóa ToDo 1 - x",
+				"- Giữ lại: Task 2 (a b)",
+				"- Gỡ lỗi: Xóa Task 3 (lỗi chi tiết)",
+			],
+		)
+		self.assertIs(messages.is_redo_order(self.ticket, self._post(text)), True)
+
 	def test_add_redo_order_writes_the_message(self):
 		text = messages.redo_text([{"label": "Xóa ToDo 1"}], [], [])
 

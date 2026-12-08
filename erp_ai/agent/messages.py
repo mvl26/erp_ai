@@ -121,10 +121,14 @@ def order_text(steps: list[str]) -> str:
 def redo_text(done: list[dict], keep: list[dict], failed: list[dict]) -> str:
 	"""CHG-022: the message of "Gỡ và làm lại": UNDO_REDO_TEXT, then a "- " line per item (undone, kept with its
 	reason, failed with its reason), at most REDO_LINES_MAX of them and a count of the rest."""
+
+	def one(text) -> str:  # a line break would end the "- " line: whitespace collapses to single spaces
+		return " ".join(str(text).split())
+
 	lines = (
-		[f"- Đã gỡ: {item['label']}" for item in done]
-		+ [f"- Giữ lại: {item['label']} ({item['reason']})" for item in keep]
-		+ [f"- Gỡ lỗi: {item['label']} ({item['reason']})" for item in failed]
+		[f"- Đã gỡ: {one(item['label'])}" for item in done]
+		+ [f"- Giữ lại: {one(item['label'])} ({one(item['reason'])})" for item in keep]
+		+ [f"- Gỡ lỗi: {one(item['label'])} ({one(item['reason'])})" for item in failed]
 	)
 	if len(lines) > REDO_LINES_MAX:
 		lines = lines[:REDO_LINES_MAX] + [f"- … và {len(lines) - REDO_LINES_MAX} việc khác"]

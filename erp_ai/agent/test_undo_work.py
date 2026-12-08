@@ -631,8 +631,13 @@ class TestRun(FrappeTestCase):
 		user = "undo.roles@example.com"
 		_make_user(user)
 		doc = frappe.get_doc("User", user)
-		before = site_api.snapshot(doc, ["roles"])
 		doc.append("roles", {"role": "Blogger"})
+		doc.save(ignore_permissions=True)
+		before = site_api.snapshot(frappe.get_doc("User", user), ["roles"])
+		self.assertTrue(before["roles"])
+		# the bot replaced the role
+		doc = frappe.get_doc("User", user)
+		doc.set("roles", [{"role": "Newsletter Manager"}])
 		doc.save(ignore_permissions=True)
 		after = site_api.snapshot(frappe.get_doc("User", user), ["roles"])
 		note = _bot_record("Note", title="B")
@@ -649,7 +654,10 @@ class TestRun(FrappeTestCase):
 
 		self.assertEqual(result["failed"], [])
 		self.assertEqual(len(result["done"]), 2)
-		self.assertEqual(site_api.snapshot(frappe.get_doc("User", user), ["roles"])["roles"], before["roles"])
+		self.assertEqual(
+			frappe.get_all("Has Role", filters={"parent": user, "parenttype": "User"}, pluck="role"),
+			["Blogger"],
+		)
 		self.assertEqual(frappe.db.get_value("Note", note, "title"), "A")
 
 	def test_one_failure_does_not_stop_the_others(self):
@@ -672,6 +680,51 @@ class TestRun(FrappeTestCase):
 		self.assertFalse(frappe.db.exists("ToDo", names[0]))
 		self.assertTrue(frappe.db.exists("ToDo", names[1]))
 		self.assertFalse(frappe.db.exists("ToDo", names[2]))
+
+	def test_a_failed_item_leaves_no_message_for_the_person(self):
+		todo = _bot_record("ToDo", description="ERPAI-TEST bot")
+		queued = list(frappe.local.message_log)
+
+		def delete_doc(*args, **kwargs):
+			frappe.throw("Cannot delete: linked", frappe.LinkExistsError)
+
+		with patch.object(frappe, "delete_doc", side_effect=delete_doc):
+			result = undo_work.run(self.ticket, PERSON, [_delete("ToDo", todo)])
+
+		self.assertEqual(len(result["failed"]), 1)
+		self.assertEqual(frappe.local.message_log, queued)
+
+	def test_a_failed_item_is_rolled_back_and_the_others_stay_done(self):
+		first = _bot_record("ToDo", description="ERPAI-TEST first")
+		broken = _bot_record("ToDo", description="ERPAI-TEST broken")
+		last = _bot_record("ToDo", description="ERPAI-TEST last")
+		real = frappe.delete_doc
+
+		def delete_doc(doctype, name, *args, **kwargs):
+			if name == broken:
+				frappe.db.set_value("ToDo", broken, "description", "half done")
+				frappe.throw("no", frappe.LinkExistsError)
+			return real(doctype, name, *args, **kwargs)
+
+		with patch.object(frappe, "delete_doc", side_effect=delete_doc):
+			result = undo_work.run(
+				self.ticket, PERSON, [_delete("ToDo", name) for name in (first, broken, last)]
+			)
+
+		self.assertEqual([item["name"] for item in result["done"]], [first, last])
+		self.assertEqual(frappe.db.get_value("ToDo", broken, "description"), "ERPAI-TEST broken")
+
+	def test_a_lost_savepoint_raises_and_logs_nothing(self):
+		todo = _bot_record("ToDo", description="ERPAI-TEST bot")
+
+		with (
+			patch.object(frappe, "delete_doc", side_effect=frappe.QueryDeadlockError()),
+			patch.object(undo_work, "rollback_to_savepoint", return_value=False),
+			self.assertRaises(frappe.QueryDeadlockError),
+		):
+			undo_work.run(self.ticket, PERSON, [_delete("ToDo", todo)])
+
+		self.assertEqual(self._bot_row(), [])
 
 	def test_failure_without_a_message_gives_the_exception_class(self):
 		todo = _bot_record("ToDo", description="ERPAI-TEST bot")

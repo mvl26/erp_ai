@@ -119,7 +119,8 @@ def run(ticket: str, person: str, items: list[dict]) -> dict:
 	row when `items` is not empty: `{"done": [item], "failed": [item with "reason"]}`.
 
 	Each item is done in its own savepoint, so one that fails leaves nothing of its own behind and does not stop the
-	others; a commit inside it (a Custom Field's DDL) keeps what it did, as `site_api._write` does."""
+	others; a commit inside it (a Custom Field's DDL) keeps what it did, as `site_api._write` does. Raises the
+	item's error when its savepoint is gone, without a log row."""
 	done, failed, entries = [], [], []
 	for item in items:
 		before, after, reason = _undo_item(item)
@@ -149,6 +150,7 @@ def run(ticket: str, person: str, items: list[dict]) -> dict:
 def _undo_item(item: dict) -> tuple[dict | None, dict | None, str | None]:
 	"""Do one item: `(values before, values after, None)`, or `(values before or None, None, reason)` when it fails."""
 	before = None
+	queued = len(frappe.local.message_log)
 	frappe.db.savepoint(SAVEPOINT)
 	try:
 		doc = frappe.get_doc(item["doctype"], item["name"])
@@ -164,7 +166,12 @@ def _undo_item(item: dict) -> tuple[dict | None, dict | None, str | None]:
 			doc.save()
 			after = site_api.snapshot(doc, fields)
 	except Exception as exc:
-		rollback_to_savepoint(SAVEPOINT)
+		# frappe.throw queued its message before raising; left there it reaches the person as an error dialog
+		del frappe.local.message_log[queued:]
+		if not rollback_to_savepoint(SAVEPOINT):
+			# the savepoint is gone (a commit inside the item, or a deadlock rolled back everything): what is done
+			# or kept is not known, so no row claims it
+			raise
 		return before, None, _failure_reason(exc)
 	release_savepoint(SAVEPOINT)
 	return before, after, None

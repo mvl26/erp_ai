@@ -4814,11 +4814,13 @@ RESULT_PREFIX = "kết quả đề xuất {proposal}"
 
 
 def _result_lines(ticket, proposal):
-	"""The ticket's `Info` comments whose content, past its leading HTML tags, opens with the result line prefix of
-	`proposal` (ADR-038 QĐ 3, result_comment.py; design-w1-fixes-20 Điểm 3.2)."""
+	"""The bot's messages on the ticket that open with the result line prefix of `proposal` (ADR-038 QĐ 3,
+	result_comment.py; design-w1-fixes-20 Điểm 3.2; CHG-021: a message of the bot, no longer an `Info` comment)."""
 	return sum(
 		1
-		for content in _info_comments(ticket)
+		for content in frappe.get_all(
+			MESSAGE_DOCTYPE, filters={"ticket": ticket, "owner": AGENT_USER}, pluck="content"
+		)
 		if _LEADING_TAGS.sub("", content or "").startswith(RESULT_PREFIX.format(proposal=proposal))
 	)
 
@@ -5322,8 +5324,8 @@ class TestOneGuidance(GuidanceTestBase):
 
 		self.assertEqual(frappe.db.get_value(PROPOSAL_DOCTYPE, proposal.name, "change_status"), "Đã áp dụng")
 		self.assertEqual(_result_lines(self.ticket.name, proposal.name), 1)
-		# no restart in the block: no notice line besides the result
-		self.assertEqual(len(_info_comments(self.ticket.name)), 1)
+		# CHG-021: the result is a message of the bot; the ticket gets no `Info` line
+		self.assertEqual(_info_comments(self.ticket.name), [])
 		self.assertEqual(self._guidance(), 1)
 
 	def test_guidance_comment_sections_e2e_no_evidence_no_decide(self):

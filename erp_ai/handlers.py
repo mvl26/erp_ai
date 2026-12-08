@@ -240,6 +240,21 @@ def ticket_after_delete(doc, method=None):
 		raise_ticket_series(number)
 
 
+# CHG-021: the bot says everything in the "Trao đổi với bot" panel; a ticket comment of the agent account is refused.
+AGENT_COMMENT_REFUSED = "Bot không ghi comment lên phiếu; bot nói trong khung Trao đổi với bot."
+
+
+def comment_before_insert(doc, method=None):
+	"""CHG-021: refuse a `Comment` of the agent account on a ticket, whatever wrote it (a tool, the generic API of
+	full-power mode). Frappe's own rows (Info, Assigned, …) and comments on other doctypes pass."""
+	if (
+		doc.comment_type == HUMAN_COMMENT_TYPE
+		and doc.reference_doctype == TICKET_DOCTYPE
+		and frappe.session.user == AGENT_USER
+	):
+		frappe.throw(AGENT_COMMENT_REFUSED, frappe.PermissionError)
+
+
 def comment_after_insert(doc, method=None):
 	# Step 0: this hook fires for every Comment on the site; return before any DB read.
 	if doc.reference_doctype != TICKET_DOCTYPE or doc.comment_type != HUMAN_COMMENT_TYPE:

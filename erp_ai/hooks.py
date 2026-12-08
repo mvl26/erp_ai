@@ -147,6 +147,8 @@ doc_events = {
 		"after_delete": "erp_ai.handlers.ticket_after_delete",
 	},
 	"Comment": {
+		# CHG-021: no ticket comment of the agent account
+		"before_insert": "erp_ai.handlers.comment_before_insert",
 		"after_insert": "erp_ai.handlers.comment_after_insert",
 	},
 	"ERP AI Message": {

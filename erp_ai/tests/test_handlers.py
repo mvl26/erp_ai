@@ -193,14 +193,15 @@ class TestTicketHandlers(HandlerTestCase):
 
 		self.assertEqual(len(self._jobs()), 1)
 
-	def test_agent_created_ticket_and_comment_no_job(self):
+	def test_agent_created_ticket_no_job_and_its_comment_refused(self):
 		frappe.set_user(AGENT_USER)
 		ticket = make_ticket(subject=f"{PREFIX}by agent")
 		self.assertEqual(ticket.owner, AGENT_USER)
 		self.assertEqual(self._jobs(), [])
 
-		comment = self._comment(ticket.name, f"{KEYWORD} please look")
-		self.assertEqual(comment.owner, AGENT_USER)
+		# CHG-021: the agent account writes no ticket comment at all, so none can call the bot
+		with self.assertRaises(frappe.PermissionError):
+			self._comment(ticket.name, f"{KEYWORD} please look")
 		self.assertEqual(self._jobs(), [])
 		self.assertEqual(self._messages(ticket.name), [])
 
@@ -466,6 +467,49 @@ class TestCommentHandler(HandlerTestCase):
 		self.assertNotIn("SECRET", logged)
 		self.assertIn("comment_mention", logged)
 		self.assertIn("copied", logged)
+
+
+class TestAgentWritesNoTicketComment(HandlerTestCase):
+	"""CHG-021: the bot says everything in the panel; the server refuses a ticket comment of the agent account,
+	whatever path writes it (a tool, the generic API of full-power mode)."""
+
+	def test_hook_is_registered(self):
+		self.assertEqual(
+			hooks.doc_events["Comment"]["before_insert"], "erp_ai.handlers.comment_before_insert"
+		)
+
+	def test_agent_comment_on_a_ticket_is_refused(self):
+		ticket = self._ticket_without_job()
+		frappe.set_user(AGENT_USER)
+		for write in (
+			lambda: frappe.get_doc("HD Ticket", ticket.name).add_comment("Comment", "x"),
+			lambda: frappe.get_doc("HD Ticket", ticket.name).new_comment("x"),
+			lambda: self._comment(ticket.name, "x"),
+		):
+			with self.subTest(write=write), self.assertRaises(frappe.PermissionError) as refused:
+				write()
+			self.assertIn(handlers.AGENT_COMMENT_REFUSED, str(refused.exception))
+		frappe.set_user("Administrator")
+		self.assertEqual(
+			frappe.get_all(
+				"Comment",
+				filters={"reference_name": ticket.name, "comment_type": "Comment", "owner": AGENT_USER},
+			),
+			[],
+		)
+
+	def test_other_comments_still_save(self):
+		ticket = self._ticket_without_job()
+		task = frappe.get_doc({"doctype": "Task", "subject": "ERPAI-TEST guard", "description": "x"}).insert(
+			ignore_permissions=True
+		)
+		frappe.set_user(AGENT_USER)
+		# Frappe's own rows of an agent action, and a comment of the agent on another doctype
+		self.assertTrue(frappe.get_doc("HD Ticket", ticket.name).add_comment("Info", "x").name)
+		self.assertTrue(self._comment(task.name, "x", reference_doctype="Task").name)
+		frappe.set_user("Administrator")
+		# a person's comment on the ticket
+		self.assertTrue(self._comment(ticket.name, "Ghi chú của người").name)
 
 
 class TestExcludedTitle(HandlerTestCase):
@@ -1410,7 +1454,8 @@ class TestHandlerRefusalRows(HandlerTestCase):
 				with patch.object(handlers, "html_to_plain_text", return_value=" \n"):
 					self._comment(ticket, f"{KEYWORD} <b></b>")
 				frappe.set_user(AGENT_USER)
-				self._comment(ticket, f"{KEYWORD} bot tự viết")
+				with self.assertRaises(frappe.PermissionError):  # CHG-021: refused before any row
+					self._comment(ticket, f"{KEYWORD} bot tự viết")
 				frappe.set_user("Administrator")
 
 				self.assertEqual(frappe.db.count(LOG_DOCTYPE), count)

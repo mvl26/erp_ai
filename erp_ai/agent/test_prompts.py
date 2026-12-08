@@ -1438,3 +1438,48 @@ class TestConciseActFirst(FrappeTestCase):
 			with self.subTest(trigger=trigger, is_order=is_order):
 				message = prompts.build_initial_message(ticket, [], trigger, None, ticket_is_order=is_order)
 				self.assertEqual(order in message, expected)
+
+
+REDO_TOOLS = ("api_create_record", "api_update_record")
+
+
+class TestRedoTask(FrappeTestCase):
+	"""CHG-022: the run "Gỡ và làm lại" started is told the old way failed and proposes another way, its write steps
+	in approval_steps; never that its message has no authority."""
+
+	@staticmethod
+	def _message(trigger, **extra):
+		return prompts.build_initial_message(TICKET, COMMENTS, trigger, None, **extra)
+
+	def test_redo_task_text(self):
+		self.assertEqual(
+			getattr(prompts, "TASK_REDO", None),
+			"Người dùng đã gỡ việc bạn làm trên phiếu: tin cuối của khối conversation liệt kê việc đã gỡ và việc giữ "
+			"lại. Hướng cũ không đạt, không làm lại y như cũ. Đăng bằng post_comment kind=de_xuat một hướng xử lý "
+			"khác, nói ngắn khác hướng cũ ở đâu; bước bot làm ghi vào approval_steps để người bấm Cho bot làm. Không "
+			"rõ vì sao hướng cũ sai thì hỏi người dùng đúng một câu bằng post_comment kind=hoi thay vì đoán.",
+		)
+		for phrase in ("approval_steps", "kind=hoi", "kind=de_xuat", "Cho bot làm"):
+			self.assertEqual(prompts.TASK_REDO.count(phrase), 1, phrase)
+		self.assertNotIn("\n", prompts.TASK_REDO)
+
+	def test_redo_comment_run_gets_the_redo_task_and_the_steps_line_only(self):
+		message = self._message(TRIGGER_COMMENT_MENTION, instructor_tools=REDO_TOOLS, redo=True)
+		task = message.rsplit("\n\n", 1)[1]
+		self.assertIn(prompts.TASK_REDO, task)
+		self.assertNotIn(prompts.TASK_COMMENT, task)
+		self.assertNotIn(prompts.no_instructor_text(REDO_TOOLS), message)
+		self.assertEqual(message.count(prompts.steps_tools_text(REDO_TOOLS)), 1)
+		self.assertTrue(task.startswith(f"{prompts.TASK_REDO}\n{prompts.steps_tools_text(REDO_TOOLS)}"), task)
+		# the payload does not move
+		self.assertEqual(_payload(message), _payload(self._message(TRIGGER_COMMENT_MENTION)))
+
+	def test_redo_off_or_on_another_trigger_changes_nothing(self):
+		self.assertIs(inspect.signature(prompts.build_initial_message).parameters["redo"].default, False)
+		for trigger in (TRIGGER_COMMENT_MENTION, TRIGGER_TICKET_INSERT, TRIGGER_REQUESTER_REPLY):
+			with self.subTest(trigger=trigger):
+				plain = self._message(trigger, instructor_tools=REDO_TOOLS)
+				self.assertEqual(self._message(trigger, instructor_tools=REDO_TOOLS, redo=False), plain)
+				self.assertNotIn(prompts.TASK_REDO, plain)
+				if trigger != TRIGGER_COMMENT_MENTION:
+					self.assertEqual(self._message(trigger, instructor_tools=REDO_TOOLS, redo=True), plain)

@@ -412,6 +412,14 @@ TASK_RESULT_REJECTED = (
 	'một câu ngắn hỏi kết quả chưa đạt ở điểm nào, ví dụ "Kết quả chưa đạt ở điểm nào?". Không làm việc gì khác, '
 	"không gọi tool nào khác. Tin kế tiếp của người dùng là yêu cầu làm tiếp, xử lý như một tin gọi bạn bình thường."
 )
+# CHG-022: replaces TASK_COMMENT when the message that called the bot is the "Gỡ và làm lại" one (messages.redo_text);
+# that run has no write tool (registry GRANT_TABLE), the new way waits for the "Cho bot làm" click.
+TASK_REDO = (
+	"Người dùng đã gỡ việc bạn làm trên phiếu: tin cuối của khối conversation liệt kê việc đã gỡ và việc giữ lại. "
+	"Hướng cũ không đạt, không làm lại y như cũ. Đăng bằng post_comment kind=de_xuat một hướng xử lý khác, nói ngắn "
+	"khác hướng cũ ở đâu; bước bot làm ghi vào approval_steps để người bấm Cho bot làm. Không rõ vì sao hướng cũ sai "
+	"thì hỏi người dùng đúng một câu bằng post_comment kind=hoi thay vì đoán."
+)
 # U6b-fixes.md:91 (one run may follow several requester messages) and U6b.md:293.
 TASK_REQUESTER_REPLY = (
 	"Người tạo phiếu vừa trả lời tin của bạn, có thể bằng nhiều tin. Đọc mọi tin của người tạo sau tin gần nhất "
@@ -760,13 +768,16 @@ def build_initial_message(
 	propose_now: bool = False,
 	instructor_tools: tuple[str, ...] = (),
 	ticket_is_order: bool = False,
+	redo: bool = False,
 ) -> str:
 	"""The first message of the reasoning turn. The ticket fields (non-empty ones) and the "already has guidance"
 	fact are data of the ticket (AC-24, AC-65 (c)); without them the payload is the one of before. `conversation`
 	is the ticket's conversation with the bot, oldest first, plain text as typed; an empty one adds no block.
 	`propose_now` adds TASK_PROPOSE_NOW on the ticket-creation and @ai runs only (CHG-007). `instructor_tools`, the
 	tools an instructor's message would have opened, adds no_instructor_text right after the task of an @ai run
-	(BUG-010), then on every trigger the steps_tools_text line (CHG-019)."""
+	(BUG-010), then on every trigger the steps_tools_text line (CHG-019). `redo` (CHG-022), on an @ai run only: the
+	"Gỡ và làm lại" message called the bot, TASK_REDO replaces the task and `instructor_tools` (the tools the "Cho bot
+	làm" click would open) give the steps_tools_text line alone."""
 	payload = {
 		"ticket": {
 			"subject": ticket.get("subject"),
@@ -800,13 +811,16 @@ def build_initial_message(
 	if fields := _field_values(ticket_fields or {}):
 		payload["ticket"]["fields"] = fields
 	task = TASK_BY_TRIGGER.get(trigger, TASK_NEW_TICKET)
-	if (
+	redo = redo and trigger == TRIGGER_COMMENT_MENTION
+	if redo:
+		task = TASK_REDO
+	elif (
 		trigger == TRIGGER_COMMENT_MENTION
 		and conversation
 		and (conversation[-1].get("content") or "").strip() in RESULT_REJECTED_TEXTS
 	):
 		task = TASK_RESULT_REJECTED
-	if instructor_tools and trigger == TRIGGER_COMMENT_MENTION:
+	if instructor_tools and trigger == TRIGGER_COMMENT_MENTION and not redo:
 		task += "\n" + no_instructor_text(instructor_tools)
 	if instructor_tools:
 		task += "\n" + steps_tools_text(instructor_tools)  # CHG-019: every trigger

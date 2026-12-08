@@ -15,7 +15,7 @@ from erp_ai.agent.answer_delay import AnswerDelay
 from erp_ai.agent.authority import TITLE_WRONG_USER as TITLE_WRONG_USER  # re-export, U1.md:264
 from erp_ai.agent.classification import load_mapping, parse_classification, split_request_comment
 from erp_ai.agent.messages import history as conversation_history
-from erp_ai.agent.messages import is_plan_approval, typed_by_people
+from erp_ai.agent.messages import is_plan_approval, is_redo_order, typed_by_people
 from erp_ai.agent.prompts import (
 	LATER_MESSAGES_MAX,
 	TICKET_FIELD_LABELS,
@@ -402,6 +402,7 @@ def _run(ticket_name, trigger, message_name=None, communication_name=None, run_i
 				kb_draft_run=kb_run,
 				in_conversation=trigger == TRIGGER_COMMENT_MENTION,
 				approval_run=not kb_run and _approval_run(ticket_name, trigger, message_name),
+				redo_run=not kb_run and _redo_run(ticket_name, trigger, message_name),
 			)
 			# ADR-036 QĐ 7: the one count, read once; the mode is chosen once the classification is known
 			posted = count_guidance(ticket_name) > 0
@@ -563,6 +564,11 @@ def _ticket_field_values(ticket_name: str, field_map: dict[str, str]) -> dict[st
 def _approval_run(ticket_name: str, trigger: str, message_name: str | None) -> bool:
 	"""CHG-020: the run was started by the approval click ("Cho bot làm" since CHG-019)."""
 	return trigger == TRIGGER_COMMENT_MENTION and is_plan_approval(ticket_name, message_name)
+
+
+def _redo_run(ticket_name: str, trigger: str, message_name: str | None) -> bool:
+	"""CHG-022: the run was started by the "Gỡ và làm lại" message: it proposes another way and writes nothing."""
+	return trigger == TRIGGER_COMMENT_MENTION and is_redo_order(ticket_name, message_name)
 
 
 def _below_threshold(pct, threshold, instructor, act_now):
@@ -1551,11 +1557,15 @@ def _config_users(routing: dict) -> set[str]:
 def _instructor_tools(inputs, granted) -> tuple[str, ...]:
 	"""BUG-010: the tools an instructor's message would have opened in this run, in grant order; () when the run has
 	an instructor or authority would open nothing (an ask-only run without act_now, the KB draft). CHG-019 Task 9:
-	with act_now an instructor's message never runs below the threshold (policy.is_below_confidence)."""
-	if inputs.has_instructor:
+	with act_now an instructor's message never runs below the threshold (policy.is_below_confidence). CHG-022: in
+	the run "Gỡ và làm lại" started, the tools the "Cho bot làm" click would open: this run's grant without it."""
+	if inputs.redo_run:
+		opened = grant(dataclasses.replace(inputs, redo_run=False))
+	elif inputs.has_instructor:
 		return ()
-	below = inputs.below_threshold and not inputs.switches.act_now
-	opened = grant(dataclasses.replace(inputs, has_instructor=True, below_threshold=below))
+	else:
+		below = inputs.below_threshold and not inputs.switches.act_now
+		opened = grant(dataclasses.replace(inputs, has_instructor=True, below_threshold=below))
 	have = granted.names()
 	return tuple(spec.name for spec in opened.specs if spec.name not in have)
 
@@ -1648,6 +1658,7 @@ def _reason(
 				instructor_tools=_instructor_tools(inputs, granted),
 				# CHG-010: on the creation run the instructor is the ticket's creator, so the ticket is the order.
 				ticket_is_order=trigger == TRIGGER_TICKET_INSERT and bool(context.instructor),
+				redo=context.redo_run,  # CHG-022
 			),
 		}
 	]

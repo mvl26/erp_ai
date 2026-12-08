@@ -21,6 +21,7 @@ class GrantInputs:
 	reply_enabled: bool = False
 	kb_draft_run: bool = False
 	approval_run: bool = False  # CHG-020
+	redo_run: bool = False  # CHG-022
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,7 @@ class ToolContext:
 	in_conversation: bool = False
 	server_script_read: bool = False  # 2026-11-27: the read-only Server Script tools
 	approval_run: bool = False  # CHG-020: the run was started by the "Cho bot làm" click (CHG-019)
+	redo_run: bool = False  # CHG-022: the run was started by the "Gỡ và làm lại" message
 
 	def grant_inputs(self) -> GrantInputs:
 		switches = PermissionSwitches(
@@ -70,6 +72,7 @@ class ToolContext:
 			reply_enabled=self.reply_enabled,
 			kb_draft_run=self.kb_draft_run,
 			approval_run=self.approval_run,
+			redo_run=self.redo_run,
 		)
 
 
@@ -141,8 +144,8 @@ ASK_TOOL_NAMES = frozenset({"post_comment", "reply_to_requester"})
 
 
 def unrestricted_granted(inputs: GrantInputs) -> bool:
-	# The full-power switch: any level above L0, with an instructor, never over budget, below threshold or in a
-	# KB-draft run.
+	# The full-power switch: any level above L0, with an instructor, never over budget, below threshold, in a
+	# KB-draft run or in the run "Gỡ và làm lại" started (CHG-022).
 	return (
 		inputs.switches.unrestricted
 		and inputs.effective_level in LEVELS[1:]
@@ -150,6 +153,7 @@ def unrestricted_granted(inputs: GrantInputs) -> bool:
 		and not inputs.over_budget
 		and not inputs.below_threshold
 		and not inputs.kb_draft_run
+		and not inputs.redo_run
 	)
 
 
@@ -158,6 +162,7 @@ TASK_GROUP = "task_write"
 
 # ADR-011 QĐ 2, 6, ADR-023 QĐ 4, ADR-030 QĐ 3 and ADR-033 QĐ 3: the only grant table, one row per group, checked
 # above L0: (group, Callable[[GrantInputs], bool]). A KB-draft run is a fixed row: `read` and `kb_draft` only.
+# CHG-022: the run "Gỡ và làm lại" started writes nothing outside the ticket: the new way waits for "Cho bot làm".
 GRANT_TABLE = (
 	("read", lambda inputs: True),
 	("ticket_write", lambda inputs: not inputs.below_threshold and not inputs.kb_draft_run),
@@ -167,7 +172,8 @@ GRANT_TABLE = (
 		and inputs.has_instructor
 		and inputs.main_path_level in LEVELS[1:]
 		and not inputs.below_threshold
-		and not inputs.kb_draft_run,
+		and not inputs.kb_draft_run
+		and not inputs.redo_run,
 	),
 	(
 		CHANGE_GROUP,
@@ -175,7 +181,8 @@ GRANT_TABLE = (
 		and inputs.effective_level == "L3"
 		and inputs.has_instructor
 		and not inputs.below_threshold
-		and not inputs.kb_draft_run,
+		and not inputs.kb_draft_run
+		and not inputs.redo_run,
 	),
 	# CHG-010: the console switch alone (not code_change): L3, an instructor, above the threshold, no KB-draft run.
 	(
@@ -184,7 +191,8 @@ GRANT_TABLE = (
 		and inputs.effective_level == "L3"
 		and inputs.has_instructor
 		and not inputs.below_threshold
-		and not inputs.kb_draft_run,
+		and not inputs.kb_draft_run
+		and not inputs.redo_run,
 	),
 	# Generic record tools (site_api.py): the record-tools switch, level and authority, or full power.
 	(
@@ -194,7 +202,8 @@ GRANT_TABLE = (
 			or unrestricted_granted(inputs)
 		)
 		and not inputs.below_threshold
-		and not inputs.kb_draft_run,
+		and not inputs.kb_draft_run
+		and not inputs.redo_run,
 	),
 	(UNRESTRICTED_GROUP, unrestricted_granted),
 	(
@@ -242,9 +251,10 @@ def grant(inputs: GrantInputs) -> Grant:
 	# U1.md:181-187: the full-power block replaces the record block; act-now needs a power group. The reply block
 	# goes with a granted tool of the reply group (U6b.md:159).
 	# CHG-020: no create_task here, but the approval click would open it: the prompt lists the Tasks for approval.
+	# CHG-022: the click on the redo run's proposal starts a run that is no redo run.
 	task_row = next(condition for group, condition in GRANT_TABLE if group == TASK_GROUP)
 	task_approval_block = not inputs.approval_run and task_row(
-		replace(inputs, approval_run=True, has_instructor=True)
+		replace(inputs, approval_run=True, has_instructor=True, redo_run=False)
 	)
 	return Grant(
 		specs=specs,

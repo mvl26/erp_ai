@@ -377,11 +377,12 @@ class TestRegistry(FrappeTestCase):
 				("in_conversation", False),
 				("server_script_read", False),  # 2026-11-27: the read-only Server Script tools
 				("approval_run", False),  # CHG-020
+				("redo_run", False),  # CHG-022
 			],
 		)
 		self.assertEqual(
-			len(fields), 22
-		)  # CHG-010: + console; 2026-11-27: + server_script_read; CHG-020: + approval_run
+			len(fields), 23
+		)  # CHG-010: + console; 2026-11-27: + server_script_read; CHG-020: + approval_run; CHG-022: + redo_run
 
 	def test_grant_functions_take_grant_inputs_without_default(self):
 		for function in (registry.grant, get_tool_schemas):
@@ -1114,6 +1115,59 @@ class TestAskStepsBlock(FrappeTestCase):
 				self.assertIs(registry.grant(inputs).ask_steps_block, expected)
 		kb = dataclasses.replace(_inputs("L3", False, act_now=True), below_threshold=True, kb_draft_run=True)
 		self.assertIs(registry.grant(kb).ask_steps_block, False)
+
+
+# CHG-022: the groups that write outside the ticket, closed in the run "Gỡ và làm lại" started
+REDO_CLOSED_GROUPS = ("task_write", "change_propose", "console_propose", "site_admin", "site_unrestricted")
+
+
+def _every_switch_inputs(**fields):
+	"""L3, an instructor and every write switch on, "Toàn quyền" and act-now included."""
+	switches = PermissionSwitches(
+		record_tools=True, code_change=True, console=True, unrestricted=True, act_now=True
+	)
+	return registry.GrantInputs("L3", "L3", True, switches, **fields)
+
+
+def _groups(inputs) -> set[str]:
+	return {spec.group for spec in registry.grant(inputs).specs}
+
+
+class TestRedoRun(FrappeTestCase):
+	"""CHG-022: the run the "Gỡ và làm lại" message started proposes another way, it does not write."""
+
+	def test_redo_run_grants_no_write_group_whatever_the_switches(self):
+		# the same inputs without redo_run open every one of these groups
+		self.assertLessEqual(set(REDO_CLOSED_GROUPS), _groups(_every_switch_inputs(approval_run=True)))
+		for approval_run in (False, True):
+			with self.subTest(approval_run=approval_run):
+				groups = _groups(_every_switch_inputs(approval_run=approval_run, redo_run=True))
+				self.assertEqual(groups & set(REDO_CLOSED_GROUPS), set())
+				self.assertLessEqual({"read", "ticket_write"}, groups)
+
+	def test_redo_run_has_no_act_now_block(self):
+		self.assertIs(registry.grant(_every_switch_inputs()).act_now_block, True)
+		self.assertIs(registry.grant(_every_switch_inputs(redo_run=True)).act_now_block, False)
+
+	def test_redo_run_is_told_tasks_wait_for_the_approval(self):
+		# the Task row is read with redo_run off: an approval of the new way would open create_task
+		redo = _every_switch_inputs(redo_run=True)
+		self.assertIn("task_write", _groups(dataclasses.replace(redo, redo_run=False, approval_run=True)))
+		self.assertIs(registry.grant(redo).task_approval_block, True)
+		no_main_path = dataclasses.replace(redo, main_path_level="L0")
+		self.assertIs(registry.grant(no_main_path).task_approval_block, False)
+
+	def test_context_carries_redo_run_and_execute_refuses_the_write_tools(self):
+		self.addCleanup(frappe.db.rollback)
+		base = dataclasses.replace(
+			_context("L3", "boss@x.com", unrestricted=True), record_tools=True, act_now=True
+		)
+		for redo_run in (False, True):
+			with self.subTest(redo_run=redo_run):
+				context = dataclasses.replace(base, redo_run=redo_run)
+				self.assertIs(context.grant_inputs().redo_run, redo_run)
+				result = execute_tool("api_list_records", {"doctype": "Note"}, context)
+				self.assertIs(result == NOT_GRANTED, redo_run)
 
 
 class TestGrantInputs(FrappeTestCase):

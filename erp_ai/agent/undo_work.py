@@ -8,8 +8,11 @@ before and after in the same row's `value_before`/`value_after`, under `<tool>#<
 import hashlib
 import json
 from dataclasses import dataclass
+from datetime import datetime
 
 import frappe
+from frappe import _
+from frappe.utils import get_datetime
 
 from erp_ai.agent.run_log import ENTRY_TYPE_BOT_ACTION
 from erp_ai.agent.tools import site_api
@@ -30,9 +33,11 @@ ENTRY_TYPE_REASON = "reason"
 CREATE_TOOLS = ("api_create_record", "create_task")
 UPDATE_TOOL = "api_update_record"
 METHOD_TOOL = "api_call_method"
+DELETE_TOOL = "api_delete_record"
+SUBMIT_TOOL = "api_submit_record"
 # The tools whose call keeps its full snapshot under `<tool>#<n>`: runner.GENERIC_WRITE_TOOLS, kept equal by a test
 # rather than imported, so reading this list never loads the runner (the model gateway and every tool).
-SNAPSHOT_TOOLS = ("api_create_record", "api_update_record", "api_delete_record", "api_submit_record")
+SNAPSHOT_TOOLS = ("api_create_record", UPDATE_TOOL, DELETE_TOOL, SUBMIT_TOOL)
 KIND_DELETE = "delete"
 KIND_RESTORE = "restore"
 REASON_SUBMITTED = "đã submit"
@@ -45,12 +50,13 @@ REASON_NOT_UNDOABLE = "không hoàn tác được"
 # The bot's work this button never undoes, whatever the record holds now, and why.
 KEPT_TOOL_REASONS = {
 	METHOD_TOOL: "gọi hàm, không biết đã đổi gì",
-	"api_delete_record": "bot đã xóa, khôi phục tay từ Deleted Document",
-	"api_submit_record": REASON_SUBMITTED,
+	DELETE_TOOL: "bot đã xóa, khôi phục tay từ Deleted Document",
+	SUBMIT_TOOL: REASON_SUBMITTED,
 }
 WORK_TOOLS = (*CREATE_TOOLS, UPDATE_TOOL, *KEPT_TOOL_REASONS)
-# A DocType the bot created is not deleted here: its table and every record in it would go too.
-BY_HAND_DOCTYPES = ("DocType",)
+# Records the bot created that are not deleted here: deleting a DocType drops its table and every record in it, a
+# Custom Field its column and what people typed in it.
+BY_HAND_DOCTYPES = ("DocType", "Custom Field")
 # A proposal not done yet or applied: its own card rejects or undoes it.
 KEPT_PROPOSAL_STATUSES = (
 	CHANGE_STATUS_PENDING,
@@ -64,10 +70,11 @@ TOKEN_LENGTH = 16
 
 @dataclass(frozen=True)
 class _Write:
-	"""One ok call of the bot on a record: its entry, the log row holding it, and its snapshots."""
+	"""One ok call of the bot on a record: its entry, the log row holding it (name, creation), and its snapshots."""
 
 	tool: str
 	row: str
+	at: datetime
 	entry: dict
 	before: dict | None = None
 	after: dict | None = None
@@ -81,8 +88,9 @@ def plan(ticket: str) -> dict:
 	Each record the bot wrote (since its newest undo) gives at most one item: a record it created a `delete` item,
 	one it only changed a `restore` item (`fields`: each field's value before the bot's first change of it, `after`:
 	its value after the bot's last), or a kept item (`kind` "", with `reason`). A record no longer there is not
-	listed. The ticket's proposals not done yet or applied are kept. `undo` and the kept records are newest bot write
-	first. `token` changes whenever `undo` does, or a newer bot write is made on one of its records.
+	listed, save one the bot deleted without having created it. The ticket's proposals not done yet or applied are
+	kept. `undo` and the kept records are newest bot write first. `token` changes whenever `undo` does, or a newer
+	bot write is made on one of its records.
 	"""
 	undo, keep, stamps = [], [], []
 	for (doctype, name), writes in reversed(_bot_writes(ticket).items()):
@@ -105,7 +113,7 @@ def _bot_writes(ticket: str) -> dict:
 	rows = frappe.get_all(
 		LOG_DOCTYPE,
 		filters={"ticket": ticket, "entry_type": ("in", (ENTRY_TYPE_REASON, ENTRY_TYPE_BOT_ACTION))},
-		fields=["name", "entry_type", "actions", "value_before", "value_after"],
+		fields=["name", "creation", "entry_type", "actions", "value_before", "value_after"],
 		order_by="creation asc, name asc",
 	)
 	for row in rows:
@@ -145,6 +153,7 @@ def _row_writes(row, entries: list) -> list:
 		_Write(
 			entry["tool"],
 			row.name,
+			get_datetime(row.creation),
 			entry,
 			before=before.get(keys[index]) if keys.get(index) else None,
 			after=after.get(keys[index]) if keys.get(index) else None,
@@ -171,30 +180,40 @@ def _snapshot_keys(tool: str, before: dict, after: dict) -> dict:
 
 def _item(doctype: str, name: str, writes: list) -> dict | None:
 	"""The one item of a record the bot wrote, or None when the record is no longer there or the bot changed none
-	of its fields. The item names the record as the log does, so an undo entry for it matches it again."""
+	of its fields. The item names the record as the log does, so an undo entry for it matches it again.
+
+	A record the bot deleted and had not created is kept even though it is gone: a person restores it by hand. Any
+	other record no longer there is not listed, whatever the bot did to it."""
 	tools = {write.tool for write in writes}
-	for tool, reason in KEPT_TOOL_REASONS.items():
-		if tool in tools:
-			return _kept(doctype, name, reason, f"Hàm {name}" if tool == METHOD_TOOL else None)
-	if any(write.unpaired for write in writes):
-		return _kept(doctype, name, REASON_UNKNOWN)
+	created = bool(tools & set(CREATE_TOOLS))
+	if METHOD_TOOL in tools:
+		return _kept(doctype, name, KEPT_TOOL_REASONS[METHOD_TOOL], f"Hàm {name}")
+	if DELETE_TOOL in tools and not created:
+		return _kept(doctype, name, KEPT_TOOL_REASONS[DELETE_TOOL])
 	try:
 		doc = frappe.get_doc(doctype, name)
 	# ImportError: its DocType is gone too (Frappe finds no controller for it)
 	except (frappe.DoesNotExistError, ImportError):
 		return None
-	if tools & set(CREATE_TOOLS):
-		return _delete_item(doc, doctype, name)
+	for tool in (DELETE_TOOL, SUBMIT_TOOL):
+		if tool in tools:
+			return _kept(doctype, name, KEPT_TOOL_REASONS[tool])
+	if any(write.unpaired for write in writes):
+		return _kept(doctype, name, REASON_UNKNOWN)
+	if created:
+		return _delete_item(doc, doctype, name, writes[-1].at)
 	return _restore_item(doc, doctype, name, writes)
 
 
-def _delete_item(doc, doctype: str, name: str) -> dict:
-	"""A record the bot created: deleted, unless it is a DocType, submitted, or a person changed it since."""
+def _delete_item(doc, doctype: str, name: str, named_at: datetime) -> dict:
+	"""A record the bot created: deleted, unless it is a DocType or Custom Field, submitted, or changed since by a
+	person or by anyone after `named_at`, the creation of this ticket's newest log row naming it (a run on another
+	ticket changed it)."""
 	if doctype in BY_HAND_DOCTYPES:
 		return _kept(doctype, name, REASON_BY_HAND)
 	if doc.docstatus != 0:
 		return _kept(doctype, name, REASON_SUBMITTED)
-	if doc.modified_by != AGENT_USER:
+	if doc.modified_by != AGENT_USER or get_datetime(doc.modified) > named_at:
 		return _kept(doctype, name, REASON_PERSON_EDIT)
 	return {"doctype": doctype, "name": name, "kind": KIND_DELETE, "label": f"Xóa {doctype} {name}"}
 
@@ -215,7 +234,7 @@ def _restore_item(doc, doctype: str, name: str, writes: list) -> dict | None:
 	if current != after:
 		return _kept(doctype, name, REASON_PERSON_EDIT)
 	meta = frappe.get_meta(doctype)
-	labels = ", ".join(meta.get_label(field) for field in fields)
+	labels = ", ".join(_(meta.get_label(field)) for field in fields)
 	return {
 		"doctype": doctype,
 		"name": name,

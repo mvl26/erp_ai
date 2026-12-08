@@ -2,6 +2,7 @@
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
+from frappe.utils import now_datetime
 from helpdesk.test_utils import make_ticket
 
 from erp_ai.agent import run_log, runner, undo_work
@@ -230,6 +231,47 @@ class TestPlan(FrappeTestCase):
 
 		self.assertEqual((result["undo"], result["keep"]), ([], []))
 
+	def test_record_gone_after_any_bot_write_is_not_listed(self):
+		# R7: the bot created then deleted it; a write without its own snapshot; a submit; all of records now gone
+		made = _bot_record("ToDo", description="x")
+		_bot_write(self.ticket, CREATE, "ToDo", made, after={"description": "x"})
+		_bot_write(self.ticket, DELETE, "ToDo", made, before={"description": "x"})
+		frappe.delete_doc("ToDo", made)
+		_reason_row(
+			self.ticket,
+			[_entry(UPDATE, "Note", "ERPAI-TEST-gone-unpaired", before={"title": "A"}, after={"title": "B"})],
+		)
+		_bot_write(
+			self.ticket,
+			SUBMIT,
+			"ToDo",
+			"ERPAI-TEST-gone-submitted",
+			before={"docstatus": 0},
+			after={"docstatus": 1},
+		)
+
+		result = plan(self.ticket)
+
+		self.assertEqual((result["undo"], result["keep"]), ([], []))
+
+	def test_record_changed_after_this_ticket_last_named_it_is_kept(self):
+		# R4 (b): created on this ticket, then changed by the bot in a run on another ticket
+		todo = _bot_record("ToDo", description="A")
+		_bot_write(self.ticket, CREATE, "ToDo", todo, after={"description": "A"})
+		other = make_ticket(subject="ERPAI-TEST undo other").name
+		frappe.db.set_value(
+			"ToDo",
+			todo,
+			{"description": "B", "modified": now_datetime(), "modified_by": AGENT_USER},
+			update_modified=False,
+		)
+		_bot_write(other, UPDATE, "ToDo", todo, before={"description": "A"}, after={"description": "B"})
+
+		result = plan(self.ticket)
+
+		self.assertEqual(result["undo"], [])
+		self.assertEqual(result["keep"], [_kept("ToDo", todo, "người đã sửa sau bot")])
+
 	def test_doctype_record_is_kept_to_undo_by_hand(self):
 		_bot_write(self.ticket, CREATE, "DocType", "Note", after={"module": "Desk"})
 
@@ -237,6 +279,27 @@ class TestPlan(FrappeTestCase):
 
 		self.assertEqual(result["undo"], [])
 		self.assertEqual(result["keep"], [_kept("DocType", "Note", "gỡ tay")])
+
+	def test_custom_field_record_is_kept_to_undo_by_hand(self):
+		# R5: deleting a Custom Field drops its column and what people typed in it
+		field = frappe.db.get_value("Custom Field", {"dt": "Task", "fieldname": "ai_ticket"})
+		_bot_write(self.ticket, CREATE, "Custom Field", field, after={"dt": "Task", "fieldname": "ai_ticket"})
+
+		result = plan(self.ticket)
+
+		self.assertEqual(result["undo"], [])
+		self.assertEqual(result["keep"], [_kept("Custom Field", field, "gỡ tay")])
+
+	def test_field_labels_are_translated(self):
+		# R6: the label is in the reader's language, as Desk shows it
+		self.addCleanup(setattr, frappe.local, "lang", frappe.local.lang)
+		frappe.local.lang = "vi"
+		note = _bot_record("Note", title="B")
+		_bot_write(self.ticket, UPDATE, "Note", note, before={"title": "A"}, after={"title": "B"})
+
+		(item,) = plan(self.ticket)["undo"]
+
+		self.assertEqual(item["label"], f"Trả lại Note {note}: Tiêu đề")
 
 	def test_missing_snapshot_is_kept(self):
 		# the call changed `public` too (its entry says so), but its snapshot holds no old value of it

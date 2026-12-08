@@ -66,6 +66,9 @@ KEPT_PROPOSAL_STATUSES = (
 	CHANGE_STATUS_APPLIED,
 )
 TOKEN_LENGTH = 16
+# ADR-024 Ràng buộc 1 (CHG-022): the one product reader of Version. A Version of a record the bot created, written by
+# someone else, keeps the record; Version only ever adds a reason to keep, never makes anything undone.
+VERSION_DOCTYPE = "Version"
 
 
 @dataclass(frozen=True)
@@ -206,16 +209,31 @@ def _item(doctype: str, name: str, writes: list) -> dict | None:
 
 
 def _delete_item(doc, doctype: str, name: str, named_at: datetime) -> dict:
-	"""A record the bot created: deleted, unless it is a DocType or Custom Field, submitted, or changed since by a
-	person or by anyone after `named_at`, the creation of this ticket's newest log row naming it (a run on another
-	ticket changed it)."""
+	"""A record the bot created: deleted, unless it is a DocType or Custom Field, submitted, or changed by someone
+	else: a person wrote it last, anyone wrote it after `named_at` (the creation of this ticket's newest log row
+	naming it: a run on another ticket changed it), or a Version of it is not the agent's (a person changed it between
+	two bot writes)."""
 	if doctype in BY_HAND_DOCTYPES:
 		return _kept(doctype, name, REASON_BY_HAND)
 	if doc.docstatus != 0:
 		return _kept(doctype, name, REASON_SUBMITTED)
-	if doc.modified_by != AGENT_USER or get_datetime(doc.modified) > named_at:
+	if (
+		doc.modified_by != AGENT_USER
+		or get_datetime(doc.modified) > named_at
+		or _changed_by_another(doctype, name)
+	):
 		return _kept(doctype, name, REASON_PERSON_EDIT)
 	return {"doctype": doctype, "name": name, "kind": KIND_DELETE, "label": f"Xóa {doctype} {name}"}
+
+
+def _changed_by_another(doctype: str, name: str) -> bool:
+	"""A Version of the record was written by someone other than the agent account; a DocType that keeps no Version
+	gives False."""
+	return bool(
+		frappe.db.exists(
+			VERSION_DOCTYPE, {"ref_doctype": doctype, "docname": name, "owner": ("!=", AGENT_USER)}
+		)
+	)
 
 
 def _restore_item(doc, doctype: str, name: str, writes: list) -> dict | None:

@@ -26,6 +26,7 @@ SUBMIT = "api_submit_record"
 METHOD = "api_call_method"
 CREATE_TASK = "create_task"
 CUT_MARKER = "[đã cắt]"
+PERSON = "undo.person@example.com"
 
 
 def _entry(tool, doctype, name, ok=True, before=None, after=None):
@@ -66,13 +67,28 @@ def _undo_row(ticket, doctype, name, ok=True) -> str:
 	)
 
 
+def _as_agent(save):
+	"""Run `save` as the agent account, as a run of the bot does: the record's owner, modified_by and the Version
+	Frappe writes for it are the agent's."""
+	frappe.set_user(AGENT_USER)
+	try:
+		return save()
+	finally:
+		frappe.set_user("Administrator")
+
+
 def _bot_record(doctype, **values) -> str:
-	"""A real record as the bot leaves it: created and last changed by the agent account."""
-	doc = frappe.get_doc({"doctype": doctype, **values}).insert(ignore_permissions=True)
-	frappe.db.set_value(
-		doctype, doc.name, {"owner": AGENT_USER, "modified_by": AGENT_USER}, update_modified=False
+	"""A real record as the bot leaves it: created by the agent account."""
+	return _as_agent(
+		lambda: frappe.get_doc({"doctype": doctype, **values}).insert(ignore_permissions=True).name
 	)
-	return doc.name
+
+
+def _make_user(email) -> None:
+	if not frappe.db.exists("User", email):
+		frappe.get_doc(
+			{"doctype": "User", "email": email, "first_name": email.split("@")[0], "send_welcome_email": 0}
+		).insert(ignore_permissions=True)
 
 
 def _person_edit(doctype, name, **values) -> None:
@@ -253,6 +269,42 @@ class TestPlan(FrappeTestCase):
 		result = plan(self.ticket)
 
 		self.assertEqual((result["undo"], result["keep"]), ([], []))
+
+	def test_person_edit_between_two_bot_writes_is_kept(self):
+		# R10, case (i): a person changed the Task the bot created, then a later bot run on this ticket changed it
+		# again; the agent wrote last, before this ticket's newest row, so only the Task's Version shows the edit.
+		# Frappe skips Version under tests (`ignore_version` defaults to `in_test`): these saves ask for it, as a
+		# request outside tests gets it.
+		self.assertTrue(frappe.get_meta("Task").track_changes)
+		task = _bot_record("Task", subject="ERPAI-TEST bot task", description="A", ai_ticket=self.ticket)
+		_reason_row(
+			self.ticket, [_entry(CREATE_TASK, "Task", task, after={"subject": "ERPAI-TEST bot task"})]
+		)
+		_make_user(PERSON)
+		frappe.set_user(PERSON)
+		try:
+			doc = frappe.get_doc("Task", task)
+			doc.status = "Working"
+			doc.save(ignore_permissions=True, ignore_version=False)
+		finally:
+			frappe.set_user("Administrator")
+		self.assertTrue(
+			frappe.db.exists("Version", {"ref_doctype": "Task", "docname": task, "owner": PERSON})
+		)
+
+		def bot_update():
+			doc = frappe.get_doc("Task", task)
+			doc.description = "B"
+			doc.save(ignore_permissions=True, ignore_version=False)
+
+		_as_agent(bot_update)
+		_bot_write(self.ticket, UPDATE, "Task", task, before={"description": "A"}, after={"description": "B"})
+		self.assertEqual(frappe.db.get_value("Task", task, "modified_by"), AGENT_USER)
+
+		result = plan(self.ticket)
+
+		self.assertEqual(result["undo"], [])
+		self.assertEqual(result["keep"], [_kept("Task", task, "người đã sửa sau bot")])
 
 	def test_record_changed_after_this_ticket_last_named_it_is_kept(self):
 		# R4 (b): created on this ticket, then changed by the bot in a run on another ticket

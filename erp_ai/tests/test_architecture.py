@@ -4897,6 +4897,9 @@ VERSION_DOCTYPE = "Version"
 # ADR-024 Ràng buộc 1, ruling R10e (C3b): the record tool refuses Version in every mode, which enforces the rule; its
 # refused set is the one constant of product code that may name it.
 VERSION_ALLOWED_ASSIGNMENTS = {SITE_API_FILE: "RECORD_DENIED_DOCTYPES"}
+# ADR-024 Ràng buộc 1 (CHG-022): the undo list reads Version only to keep a record the bot created that someone else
+# changed; the one product file that may name it.
+VERSION_READER_FILE = "agent/undo_work.py"
 VERSION_TABLE = re.compile(r"\btabVersion\b")
 VERSION_JS = re.compile(r"""(["'`])Version\1|\btabVersion\b""")
 PRIVILEGE_CONDITION_FUNCTION = "_privilege_changes_by_agent"
@@ -5090,9 +5093,11 @@ def check_privilege_job_reads_no_other_clock(sources: dict) -> list:
 
 def check_no_version_reads(sources: dict) -> list:
 	"""ADR-024 Ràng buộc 1: product code (Python and JS) never names the `Version` DocType or its table, save the
-	constant of VERSION_ALLOWED_ASSIGNMENTS."""
+	constant of VERSION_ALLOWED_ASSIGNMENTS and the one reader VERSION_READER_FILE (CHG-022)."""
 	violations = []
 	for rel, source in sources.items():
+		if rel == VERSION_READER_FILE:
+			continue
 		if rel.endswith(".py"):
 			tree = parse(rel, source)
 			allowed = _allowed_legacy_nodes(rel, tree, VERSION_ALLOWED_ASSIGNMENTS)
@@ -6863,8 +6868,22 @@ class TestArchitecture(unittest.TestCase):
 						'import frappe\nfrappe.db.sql("select data from `tabVersion`")\n',
 					),
 					("client script", "public/js/e.js", "frappe.db.get_list('Version');\n"),
+					(
+						"a file next to the undo list",
+						"agent/undo_work_view.py",
+						'import frappe\nfrappe.get_all("Version", pluck="name")\n',
+					),
 				)
 			},
+		)
+		# CHG-022: the undo list alone may read it
+		self.assertEqual(
+			check_no_version_reads(
+				changed(
+					sample, VERSION_READER_FILE, 'import frappe\nfrappe.get_all("Version", pluck="name")\n'
+				)
+			),
+			[],
 		)
 
 		# Rule 7: the permission condition (and the tasks.py functions it calls) never filters on modified_by/owner.

@@ -23,6 +23,8 @@ REDO = messages.redo_text(
 	[],
 )
 WRITE_TOOLS = ("api_create_record", "api_update_record", "create_task")
+# R16: the requester reply emails the requester; the redo run has it neither as a tool nor in its prompt
+REPLY_TOOL = "reply_to_requester"
 # R12: a proposal of the redo run on a ticket that has its guidance: grounds and confidence, no "Hướng xử lý" section
 NEW_WAY = (
 	"**Căn cứ:** Task cũ tạo sai mẫu in, người dùng đã gỡ.\n"
@@ -32,10 +34,15 @@ NEW_WAY = (
 NEW_STEPS = ["Sửa Print Format Phiếu giao hàng: thêm cột Số lô"]
 
 
+def _system_text(call) -> str:
+	# the system prompt is a list of text blocks (prompt caching)
+	return "".join(block["text"] for block in call["system"])
+
+
 class TestRedoRun(GuidanceTestBase):
 	def setUp(self):
 		super().setUp()
-		# every write switch on, "Toàn quyền" and act-now included
+		# every write switch on, "Toàn quyền", act-now and the requester reply included
 		set_agent_settings(
 			permission_level="L3",
 			level_cap_a="L3",
@@ -43,6 +50,7 @@ class TestRedoRun(GuidanceTestBase):
 			unrestricted_enabled=1,
 			act_now_enabled=1,
 			console_enabled=1,
+			reply_enabled=1,
 		)
 		self.latest_classification.return_value = ("A", 90)
 		# a real user: the run's log rows link the instructor, so a run goes to its end
@@ -90,9 +98,10 @@ class TestRedoRun(GuidanceTestBase):
 	def test_redo_run_has_no_write_tool_and_names_what_the_click_opens(self):
 		call = self._comment_run(self._message(REDO))
 		names = {tool["name"] for tool in call["tools"]}
-		for name in WRITE_TOOLS:
+		for name in (*WRITE_TOOLS, REPLY_TOOL):
 			self.assertNotIn(name, names)
 		self.assertIn("post_comment", names)
+		self.assertNotIn(prompts.REPLY_BLOCK, _system_text(call))
 		kwargs = self.build.call_args.kwargs
 		self.assertIs(kwargs["redo"], True)
 		self.assertIn("api_create_record", kwargs["instructor_tools"])
@@ -105,7 +114,8 @@ class TestRedoRun(GuidanceTestBase):
 	def test_a_plain_message_with_the_same_switches_writes(self):
 		call = self._comment_run(self._message("Bot làm giúp"))
 		names = {tool["name"] for tool in call["tools"]}
-		self.assertLessEqual({"api_create_record", "api_update_record"}, names)
+		self.assertLessEqual({"api_create_record", "api_update_record", REPLY_TOOL}, names)
+		self.assertIn(prompts.REPLY_BLOCK, _system_text(call))
 		self.assertIs(self.build.call_args.kwargs["redo"], False)
 		self.assertNotIn(prompts.TASK_REDO, call["messages"][0]["content"])
 

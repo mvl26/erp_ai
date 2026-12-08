@@ -1117,16 +1117,24 @@ class TestAskStepsBlock(FrappeTestCase):
 		self.assertIs(registry.grant(kb).ask_steps_block, False)
 
 
-# CHG-022: the groups that write outside the ticket, closed in the run "Gỡ và làm lại" started
-REDO_CLOSED_GROUPS = ("task_write", "change_propose", "console_propose", "site_admin", "site_unrestricted")
+# CHG-022: the groups that write outside the ticket, closed in the run "Gỡ và làm lại" started; R16: the requester
+# reply (an email) too
+REDO_CLOSED_GROUPS = (
+	"task_write",
+	"change_propose",
+	"console_propose",
+	"site_admin",
+	"site_unrestricted",
+	"requester_reply",
+)
 
 
 def _every_switch_inputs(**fields):
-	"""L3, an instructor and every write switch on, "Toàn quyền" and act-now included."""
+	"""L3, an instructor and every write switch on, "Toàn quyền", act-now and the requester reply included."""
 	switches = PermissionSwitches(
 		record_tools=True, code_change=True, console=True, unrestricted=True, act_now=True
 	)
-	return registry.GrantInputs("L3", "L3", True, switches, **fields)
+	return registry.GrantInputs("L3", "L3", True, switches, **{"reply_enabled": True, **fields})
 
 
 def _groups(inputs) -> set[str]:
@@ -1141,9 +1149,11 @@ class TestRedoRun(FrappeTestCase):
 		self.assertLessEqual(set(REDO_CLOSED_GROUPS), _groups(_every_switch_inputs(approval_run=True)))
 		for approval_run in (False, True):
 			with self.subTest(approval_run=approval_run):
-				groups = _groups(_every_switch_inputs(approval_run=approval_run, redo_run=True))
+				grant = registry.grant(_every_switch_inputs(approval_run=approval_run, redo_run=True))
+				groups = {spec.group for spec in grant.specs}
 				self.assertEqual(groups & set(REDO_CLOSED_GROUPS), set())
 				self.assertLessEqual({"read", "ticket_write"}, groups)
+				self.assertIs(grant.reply_block, False)
 
 	def test_redo_run_has_no_act_now_block(self):
 		self.assertIs(registry.grant(_every_switch_inputs()).act_now_block, True)

@@ -162,7 +162,8 @@ TASK_GROUP = "task_write"
 
 # ADR-011 QĐ 2, 6, ADR-023 QĐ 4, ADR-030 QĐ 3 and ADR-033 QĐ 3: the only grant table, one row per group, checked
 # above L0: (group, Callable[[GrantInputs], bool]). A KB-draft run is a fixed row: `read` and `kb_draft` only.
-# CHG-022: the run "Gỡ và làm lại" started writes nothing outside the ticket: the new way waits for "Cho bot làm".
+# CHG-022: the run "Gỡ và làm lại" started writes nothing outside the ticket and emails no one: the new way waits for
+# "Cho bot làm".
 GRANT_TABLE = (
 	("read", lambda inputs: True),
 	("ticket_write", lambda inputs: not inputs.below_threshold and not inputs.kb_draft_run),
@@ -206,9 +207,13 @@ GRANT_TABLE = (
 		and not inputs.redo_run,
 	),
 	(UNRESTRICTED_GROUP, unrestricted_granted),
+	# CHG-022 (R16): the redo run does not email the requester either.
 	(
 		REPLY_GROUP,
-		lambda inputs: inputs.reply_enabled and not inputs.kb_draft_run and not inputs.below_threshold,
+		lambda inputs: inputs.reply_enabled
+		and not inputs.kb_draft_run
+		and not inputs.below_threshold
+		and not inputs.redo_run,
 	),
 	(KB_DRAFT_GROUP, lambda inputs: inputs.kb_draft_run),
 	# 2026-11-27: read only, so like `read` it needs no instructor and stays over budget; its own switch. Not below the

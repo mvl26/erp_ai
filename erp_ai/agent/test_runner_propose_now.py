@@ -27,7 +27,7 @@ from erp_ai.agent.test_agent_runner import (
 	tool_use,
 )
 from erp_ai.agent.tools import write_ticket
-from erp_ai.constants import CHANGE_STATUS_PENDING, LOG_DOCTYPE, MESSAGE_DOCTYPE, PROPOSAL_DOCTYPE
+from erp_ai.constants import AGENT_USER, CHANGE_STATUS_PENDING, LOG_DOCTYPE, MESSAGE_DOCTYPE, PROPOSAL_DOCTYPE
 from erp_ai.test_utils import GitSandbox, make_model_result, pin_agent_roles, set_agent_settings
 
 RUN_FOR_TICKET = "erp_ai.agent.runner.run_for_ticket"
@@ -208,10 +208,12 @@ class TestProposeNowEndToEnd(ProposeNowBase):
 		)
 
 	def _ba_notes(self):
+		# CHG-021: the BA note is a message of the bot in the panel
 		return frappe.get_all(
-			"Comment",
+			MESSAGE_DOCTYPE,
 			filters={
-				**authority.ticket_comment_filters(self.ticket.name),
+				"ticket": self.ticket.name,
+				"owner": AGENT_USER,
 				"content": ["like", f"{write_ticket.BA_NOTE_MARKER}%"],
 			},
 			pluck="content",

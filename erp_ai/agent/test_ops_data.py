@@ -3,8 +3,10 @@ from unittest.mock import call, patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
+from helpdesk.test_utils import make_ticket
 
 from erp_ai.agent import ops_data
+from erp_ai.agent.messages import add_message
 from erp_ai.constants import AGENT_USER, LOGGER_NAME
 from erp_ai.test_utils import keep_agent_settings
 
@@ -217,6 +219,18 @@ class TestMilestoneHelpers(FrappeTestCase):
 		self.assertEqual(ops_data.tickets_with_task(names), {noted})
 		self.assertEqual(ops_data.tickets_with_ba_note([human_only, plain]), set())
 		self.assertEqual(ops_data.tickets_with_task([human_only, plain]), set())
+
+	def test_ba_note_message_counts(self):
+		# CHG-021: the BA note is a message of the bot in the panel; an old one is still a comment
+		said, person, inside, legacy = (str(make_ticket(subject="ERPAI-TEST ops").name) for _ in range(4))
+		frappe.set_user(AGENT_USER)
+		add_message(said, f"{ops_data.BA_NOTE_MARKER}\nPhân tích nghiệp vụ")
+		add_message(inside, f"Ghi chú: {ops_data.BA_NOTE_MARKER} chưa có")
+		frappe.set_user("Administrator")
+		add_message(person, f"{ops_data.BA_NOTE_MARKER}\nghi chú của người", trusted=True)
+		_comment(legacy, AGENT_USER, f"{ops_data.BA_NOTE_MARKER}\nghi chú cũ")
+
+		self.assertEqual(ops_data.tickets_with_ba_note([said, person, inside, legacy]), {said, legacy})
 
 	def test_due_field_rejects_non_date_field(self):
 		for due_field in (None, ""):

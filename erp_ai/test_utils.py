@@ -136,6 +136,25 @@ def clear_lesson_store() -> None:
 	frappe.db.delete(LESSON_DOCTYPE)
 
 
+def insert_legacy_agent_comment(ticket: str, content: str) -> str:
+	"""A core Comment of the agent account on `ticket`, as the bot wrote before CHG-021; `db_insert` runs no hook, so
+	the guard that now refuses such a comment does not see it. Returns its name."""
+	doc = frappe.get_doc(
+		{
+			"doctype": "Comment",
+			"comment_type": "Comment",
+			"reference_doctype": "HD Ticket",
+			"reference_name": ticket,
+			"content": content,
+		}
+	)
+	doc.db_insert()
+	frappe.db.set_value(
+		"Comment", doc.name, {"owner": AGENT_USER, "modified_by": AGENT_USER}, update_modified=False
+	)
+	return doc.name
+
+
 def keep_agent_settings(testcase) -> None:
 	"""Snapshot ERP AI Setting (its `tabSingles` rows, the rows of its child tables and their `__Auth` rows);
 	`addCleanup` puts them back.

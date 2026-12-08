@@ -14,6 +14,7 @@ from helpdesk.test_utils import create_agent, make_ticket
 
 from erp_ai.agent import messages, ops_data, policy, prompts, site_facts
 from erp_ai.agent.classification import Classification
+from erp_ai.agent.messages import add_message
 from erp_ai.agent.routing import decide_route
 from erp_ai.agent.run_log import write_entry
 from erp_ai.agent.tools import registry, route_ticket, write_ticket
@@ -26,7 +27,7 @@ from erp_ai.constants import (
 	MESSAGE_DOCTYPE,
 	ROLE_AGENT,
 )
-from erp_ai.test_utils import keep_agent_settings, set_agent_settings
+from erp_ai.test_utils import insert_legacy_agent_comment, keep_agent_settings, set_agent_settings
 
 AGENT = "t25.agent@example.com"
 CUSTOMER = "t25.customer@example.com"
@@ -2159,7 +2160,10 @@ class TestGuidanceWriter(TicketCommentCase):
 		self.assertNotIn("Cần ai quyết", description)
 		self.assertNotIn("Căn cứ", proposal)
 		self.assertIn("'Độ tin cậy: NN%'", proposal)
-		self.assertIn("hệ thống tự thêm chúng vào comment", description)
+		self.assertIn("hệ thống tự thêm chúng vào tin", description)
+		# CHG-021: every kind, the BA note too, is a message of the panel; none is a ticket comment
+		self.assertIn("mọi kind, kể cả BA note, là tin trong ngăn 'Trao đổi với bot' của phiếu", description)
+		self.assertNotIn("comment của phiếu", description)
 		self.assertIn("Khi phiếu đã có hướng xử lý: chỉ báo kết quả việc vừa làm.", description)
 
 
@@ -2427,13 +2431,20 @@ class TestBaNote(TicketCommentCase):
 		result = self._note()
 
 		self.assertTrue(result["ok"], result)
-		self.assertEqual(self._comments(), [f"{ops_data.BA_NOTE_MARKER}\n{BA_NOTE}"])
-		self.assertEqual(frappe.db.get_value("Comment", result["comment"], "owner"), AGENT_USER)
+		# CHG-021: a message of the bot in the panel, never a ticket comment
+		self.assertEqual(self._comments(), [])
+		self.assertEqual(self._said(), [f"{ops_data.BA_NOTE_MARKER}\n{BA_NOTE}"])
+		message = frappe.db.get_value(
+			MESSAGE_DOCTYPE, result["message"], ["owner", "reply_kind", "approval_steps"], as_dict=True
+		)
+		self.assertEqual(message.owner, AGENT_USER)
+		self.assertFalse(message.reply_kind)
+		self.assertFalse(message.approval_steps)
 		with self.subTest("the model wrote the marker: posted once"):
 			ticket = self._c_ticket()
 			result = self._note(f"{ops_data.BA_NOTE_MARKER}\n{BA_NOTE}", self._ctx(ticket))
 			self.assertTrue(result["ok"], result)
-			self.assertEqual(self._comments(ticket), [f"{ops_data.BA_NOTE_MARKER}\n{BA_NOTE}"])
+			self.assertEqual(self._said(ticket), [f"{ops_data.BA_NOTE_MARKER}\n{BA_NOTE}"])
 		with self.subTest("the source on the feature line"):
 			ticket = self._c_ticket()
 			inline = BA_NOTE.replace(
@@ -2443,12 +2454,12 @@ class TestBaNote(TicketCommentCase):
 			)
 			self.assertNotEqual(inline, BA_NOTE)
 			self.assertTrue(self._note(inline, self._ctx(ticket))["ok"])
-			self.assertEqual(self._comments(ticket), [f"{ops_data.BA_NOTE_MARKER}\n{inline}"])
+			self.assertEqual(self._said(ticket), [f"{ops_data.BA_NOTE_MARKER}\n{inline}"])
 		with self.subTest("an optional one-line risk part"):
 			ticket = self._c_ticket()
 			risky = BA_NOTE.replace("\nĐộ tin cậy", "\n**Rủi ro:** hạn sát, chỉ kịp MVP\nĐộ tin cậy")
 			self.assertTrue(self._note(risky, self._ctx(ticket))["ok"])
-			self.assertEqual(self._comments(ticket), [f"{ops_data.BA_NOTE_MARKER}\n{risky}"])
+			self.assertEqual(self._said(ticket), [f"{ops_data.BA_NOTE_MARKER}\n{risky}"])
 		with self.subTest("the feature part last, its source then the confidence line"):
 			ticket = self._c_ticket()
 			last = BA_NOTE.replace(f"{BA_NOTE_FEATURE_LINES}\n", "").replace(
@@ -2456,7 +2467,7 @@ class TestBaNote(TicketCommentCase):
 			)
 			self.assertNotEqual(last, BA_NOTE)
 			self.assertTrue(self._note(last, self._ctx(ticket))["ok"])
-			self.assertEqual(self._comments(ticket), [f"{ops_data.BA_NOTE_MARKER}\n{last}"])
+			self.assertEqual(self._said(ticket), [f"{ops_data.BA_NOTE_MARKER}\n{last}"])
 		with patch.object(registry, "_all_specs", lambda: write_ticket.TOOLS):
 			ticket = self._c_ticket()
 			result = execute_tool("post_comment", {"kind": "ba_note", "content": BA_NOTE}, self._ctx(ticket))
@@ -2536,29 +2547,30 @@ class TestBaNote(TicketCommentCase):
 	def test_second_note_refused(self):
 		self._classify_row("C")
 		marker = ops_data.BA_NOTE_MARKER
-		# Rows that are no BA note of the bot: a person's note, the agent's Info row, the marker not at position 0.
+		# Rows that are no BA note of the bot: a person's message, a bot message with the marker not at position 0.
 		frappe.set_user("Administrator")
-		self.assertTrue(write_ticket._post(self.ticket, f"{marker}\nngười viết")["ok"])
+		add_message(self.ticket, f"{marker}\nngười viết", trusted=True)
 		frappe.set_user(AGENT_USER)
-		frappe.get_doc("HD Ticket", self.ticket).add_comment("Info", f"{marker}\nthông tin")
-		self.assertTrue(write_ticket._post(self.ticket, f"Đề xuất của bot\n{marker}")["ok"])
-		before = self._comments()
-		filters = {
-			"reference_doctype": "HD Ticket",
-			"reference_name": self.ticket,
-			"comment_type": "Comment",
-			"owner": AGENT_USER,
-			"content": ["like", f"{marker}%"],
-		}
+		add_message(self.ticket, f"Đề xuất của bot\n{marker}")
+		before = self._said()
 
-		with patch.object(write_ticket, "locked_count", wraps=write_ticket.locked_count) as counted:
-			first = self._note()
+		first = self._note()
 		self.assertTrue(first["ok"], first)
-		counted.assert_called_once_with(self.ticket, "Comment", filters)
 		second = self._note(BA_NOTE.replace("80%", "85%"), self._ctx())
 
 		self.assertEqual(second, self._refused(write_ticket.REASON_BA_NOTE_EXISTS))
-		self.assertEqual(self._comments(), [*before, f"{marker}\n{BA_NOTE}"])
+		self.assertEqual(self._said(), [*before, f"{marker}\n{BA_NOTE}"])
+
+	def test_note_refused_after_a_ba_note_comment_from_before(self):
+		# CHG-021: a ticket whose BA note is still a comment of the bot keeps that one note
+		self._classify_row("C")
+		frappe.set_user("Administrator")
+		insert_legacy_agent_comment(self.ticket, f"{ops_data.BA_NOTE_MARKER}\nghi chú cũ")
+		insert_legacy_agent_comment(self.ticket, f"Ghi chú: {ops_data.BA_NOTE_MARKER} không ở đầu")
+		frappe.set_user(AGENT_USER)
+
+		self.assertEqual(self._note(), self._refused(write_ticket.REASON_BA_NOTE_EXISTS))
+		self.assertEqual(self._said(), [])
 
 	def test_not_c_or_main_path_l0_refused(self):
 		not_c = self._refused(write_ticket.REASON_BA_NOTE_NOT_C)
@@ -2573,7 +2585,7 @@ class TestBaNote(TicketCommentCase):
 		with self.subTest("category C, level L0"):
 			self.assertEqual(self._note(ctx=self._ctx(ticket, effective_level="L0")), not_c)
 		self.assertEqual(self._comments(), [])
-		self.assertEqual(self._comments(ticket), [])
+		self.assertEqual(self._said(ticket), [])
 		with self.subTest("category C at L1 to L3"):
 			for level in ("L1", "L2", "L3"):
 				ticket = self._c_ticket()
@@ -2596,7 +2608,7 @@ class TestBaNote(TicketCommentCase):
 		set_agent_settings(level_cap_c="L0")
 		result = self._note(ctx=self._ctx(main_path_level="L1"))
 		self.assertTrue(result["ok"], result)
-		self.assertEqual(self._comments(), [f"{ops_data.BA_NOTE_MARKER}\n{BA_NOTE}"])
+		self.assertEqual(self._said(), [f"{ops_data.BA_NOTE_MARKER}\n{BA_NOTE}"])
 
 	def test_below_threshold_only_question(self):
 		# AC-62 "69% → chỉ câu hỏi": below the threshold step (2) refuses the note; only the open question goes out.
@@ -2615,7 +2627,7 @@ class TestBaNote(TicketCommentCase):
 		self.assertNotIn(ops_data.BA_NOTE_MARKER, posted)
 
 	def test_ba_note_not_counted_as_guidance(self):
-		# w1.md:121, A3-9: in a guidance run the note is posted on its own, never held, never a guidance comment.
+		# w1.md:121, A3-9: in a guidance run the note is said on its own, never held, never the guidance.
 		self._classify_row("C")
 		ctx = self._ctx()
 		write_ticket.open_collector(ctx.run_id)
@@ -2625,22 +2637,22 @@ class TestBaNote(TicketCommentCase):
 
 		self.assertTrue(result["ok"], result)
 		self.assertNotIn("held", result)
-		self.assertEqual(self._comments(), [f"{ops_data.BA_NOTE_MARKER}\n{BA_NOTE}"])
+		self.assertEqual(self._said(), [f"{ops_data.BA_NOTE_MARKER}\n{BA_NOTE}"])
 		self.assertEqual(
 			write_ticket.collected(ctx.run_id),
 			(None, {section: [] for section in write_ticket.GUIDANCE_SECTIONS}),
 		)
 		self.assertEqual(write_ticket.count_guidance(self.ticket), 0)
 
-	def test_note_of_a_conversation_run_stays_a_ticket_comment(self):
-		# CHG-003: the BA note is ticket information, not an answer; a run a message started posts it the same way.
+	def test_note_of_a_conversation_run_is_a_message_too(self):
+		# CHG-021: a run a message started says the BA note the same way, in the panel, never as a ticket comment.
 		self._classify_row("C")
 
 		result = self._note(ctx=self._ctx(in_conversation=True))
 
 		self.assertTrue(result["ok"], result)
-		self.assertEqual(self._comments(), [f"{ops_data.BA_NOTE_MARKER}\n{BA_NOTE}"])
-		self.assertEqual(frappe.db.count(MESSAGE_DOCTYPE, {"ticket": self.ticket}), 0)
+		self.assertEqual(self._said(), [f"{ops_data.BA_NOTE_MARKER}\n{BA_NOTE}"])
+		self.assertEqual(self._comments(), [])
 
 
 class ConversationCase(TicketCommentCase):

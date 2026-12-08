@@ -4525,7 +4525,8 @@ class TestRunNotices(RunnerTestBase):
 
 	def test_guidance_run_fields_assign_task_proposal_one_routing_comment(self):
 		# AC-23 [changed] + 1 case (w1.md:186): the first run writes the fields, gives the ticket, makes a Task and one
-		# proposal: the route's sentences are in exactly one comment, the guidance; the proposal keeps its own (AC-33)
+		# proposal: the route's sentences are in exactly one message, the guidance; the proposal writes no comment
+		# (CHG-021)
 		self._no_lag_sla()
 		sandbox = GitSandbox(self, apps=(SANDBOX_APP,), erp_ai_worktree=None)
 		sandbox.commit_file(SANDBOX_APP, SANDBOX_REL, SANDBOX_BEFORE)
@@ -4561,9 +4562,9 @@ class TestRunNotices(RunnerTestBase):
 
 		self.assertEqual(frappe.db.count("Task", {"ai_ticket": self.ticket.name}), 0)  # CHG-020
 		(proposal,) = frappe.get_all(PROPOSAL_DOCTYPE, filters={"ticket": self.ticket.name}, pluck="name")
-		# ADR-050: the guidance is a message, the proposal's own note (AC-33) a comment
+		# ADR-050: the guidance is a message; CHG-021: the proposal writes nothing more, its card is in the panel
 		new = [content for content in said_on(self.ticket.name) if content not in before]
-		self.assertEqual(len(new), 2)
+		self.assertEqual(len(new), 1)
 		assigned = escape_html(runner.ROUTE_ASSIGNED.format(person=frappe.utils.get_fullname(person)))
 		# CHG-020: the guidance is found by the person line; the route says no Task
 		(guidance,) = [content for content in new if assigned in content]
@@ -4571,9 +4572,8 @@ class TestRunNotices(RunnerTestBase):
 		self.assertNotIn("Đã tạo Task", guidance)
 		(classify,) = self._entries(entry_type="classify")
 		self.assertNotIn("post_routing_comment", [action["tool"] for action in json.loads(classify.actions)])
-		# the proposal's own comment (AC-33) is the other one
-		(own,) = [content for content in new if content != guidance]
-		self.assertIn(proposal, own)
+		# the guidance's "Chờ duyệt" line names the proposal
+		self.assertIn(proposal, guidance)
 
 
 def classify_at(pct):
@@ -6646,8 +6646,8 @@ class TestKbDraftRun(GuidanceTestBase):
 		self.assertEqual(self._skip_reasons(), [])
 
 
-# T171 (AC-62, AC-63, AC-65; U8-3, w1.md:122): a category C ticket's BA note is its own comment, once; each Task the
-# guidance run creates is one action entry and one line of "Đã làm", never a comment.
+# T171 (AC-62, AC-63, AC-65; U8-3, w1.md:122): a category C ticket's BA note is its own message (CHG-021), once; each
+# Task the guidance run creates is one action entry and one line of "Đã làm", never a comment.
 # spec changed (CHG-010): the four parts of the BA note, no open-questions part.
 BA_NOTE_TEXT = (
 	f"**Mục tiêu:** {PREFIX}theo dõi giờ làm của từng việc\n"
@@ -6691,10 +6691,12 @@ class TestCategoryC(GuidanceTestBase):
 		self.addCleanup(instructor.stop)
 
 	def _ba_notes(self):
+		# CHG-021: the BA note is a message of the bot in the panel
 		return frappe.get_all(
-			"Comment",
+			MESSAGE_DOCTYPE,
 			filters={
-				**authority.ticket_comment_filters(self.ticket.name),
+				"ticket": self.ticket.name,
+				"owner": AGENT_USER,
 				"content": ["like", f"{write_ticket.BA_NOTE_MARKER}%"],
 			},
 			pluck="content",

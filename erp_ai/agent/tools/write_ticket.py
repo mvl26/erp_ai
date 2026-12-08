@@ -329,20 +329,6 @@ def set_resolution_hint(args: dict, ctx: ToolContext) -> dict:
 	return {"ok": True, "before": before, "after": doc.get(HINT_FIELD)}
 
 
-def _post(ticket_name: str, content: str) -> dict:
-	"""The one posting body: a core Comment on the ticket under the session user's permissions."""
-	doc = frappe.get_doc(TICKET_DOCTYPE, ticket_name)
-	if not doc.has_permission("read"):
-		return _fail("thiếu quyền đọc phiếu")
-	if not frappe.has_permission("Comment", "create"):
-		return _fail("thiếu quyền tạo comment")
-	try:
-		name = doc.new_comment(content)
-	except frappe.PermissionError:
-		return _fail("không được phép thêm comment vào phiếu")
-	return {"ok": True, "comment": name}
-
-
 def _say(
 	ticket_name: str,
 	content: str,
@@ -794,10 +780,13 @@ def _ba_note_refusal(content: str, ctx: ToolContext) -> dict | None:
 	return None
 
 
-def _ba_note_filters(ticket_name: str) -> dict:
-	"""The agent's BA note of the ticket: the marker at position 0; another person's note or an `Info` row never
-	counts."""
-	return {**_agent_comment_filters(ticket_name), "content": ["like", f"{BA_NOTE_MARKER}%"]}
+def ba_note_count(ticket_name: str) -> int:
+	"""The agent's BA notes of the ticket, read under the ticket lock: its messages with the marker at position 0
+	(CHG-021) and its comments so marked from before; another person's note or an `Info` row never counts."""
+	marked = ["like", f"{BA_NOTE_MARKER}%"]
+	return locked_count(
+		ticket_name, MESSAGE_DOCTYPE, {**_agent_message_filters(ticket_name), "content": marked}
+	) + locked_count(ticket_name, "Comment", {**_agent_comment_filters(ticket_name), "content": marked})
 
 
 def _ba_note_content(content: str) -> str:
@@ -812,7 +801,7 @@ def post_comment_tool(args: dict, ctx: ToolContext) -> dict:
 	"""Handler of the post_comment tool (AC-22, U4b.md:171, w1.md:96): checks the steps in order, then posts; a
 	refusal posts nothing, and in a guidance run a proposal is held for post_guidance instead. A question or a
 	proposal is what the bot says to people: a message of the ticket's conversation, whatever started the run
-	(CHG-003 Amendment 3); the BA note is ticket information, always a comment."""
+	(CHG-003 Amendment 3); so is the BA note (CHG-021)."""
 	kind, content = args.get("kind"), args["content"]
 	# Step (0): the marker is the writer's alone, whatever the kind, before any other check (AC-65 (d)).
 	if _GUIDANCE_KEY in re.sub(r"\s+", "", content).lower():
@@ -834,14 +823,14 @@ def post_comment_tool(args: dict, ctx: ToolContext) -> dict:
 	# Step (3b): once the ticket has its guidance, a comment only reports the work just done (AC-65 (c)).
 	if ctx.run_id in frappe.flags.get(_WORK_ONLY_FLAG, set()) and section_text(content, GUIDANCE_HEADER):
 		return _fail(REASON_GUIDANCE_HEADER)
-	# The BA note (AC-62, w1.md:121): once per ticket, the dedup read is locked_count's; posted on its own, also in a
-	# guidance run, never held for the guidance comment.
+	# The BA note (AC-62, w1.md:121): once per ticket, the dedup read is ba_note_count's; said on its own, also in a
+	# guidance run, never held for the guidance message; a message of the bot with no kind and no steps (CHG-021).
 	if kind == "ba_note":
 		if refusal := _ba_note_refusal(content, ctx):
 			return refusal
-		if locked_count(ctx.ticket_name, "Comment", _ba_note_filters(ctx.ticket_name)):
+		if ba_note_count(ctx.ticket_name):
 			return _fail(REASON_BA_NOTE_EXISTS)
-		return _post(ctx.ticket_name, _ba_note_content(content))
+		return _post_message(_ba_note_content(content), ctx)
 	if kind == "de_xuat" and (outcome := _hold_or_refuse(content, ctx, steps)):
 		return outcome
 	# Steps (4), (5): a question above the threshold needs nothing more.
@@ -992,8 +981,8 @@ TOOLS: list[ToolSpec] = [
 		schema={
 			"name": "post_comment",
 			"description": (
-				"Nói với người trên phiếu hiện tại: câu đề xuất và câu hỏi là tin trong ngăn 'Trao đổi với bot' "
-				"của phiếu, BA note là comment của phiếu. "
+				"Nói với người trên phiếu hiện tại: mọi kind, kể cả BA note, là tin trong ngăn 'Trao đổi với bot' "
+				"của phiếu. "
 				"kind=de_xuat: nhận định và phương án, hoặc báo việc đã làm; phải có dòng 'Độ tin cậy: NN%'. "
 				"kind=hoi: câu hỏi; khi độ tin cậy dưới ngưỡng chỉ được dùng kind này, một lần, "
 				f"và vẫn phải có '**{EVIDENCE_HEADER}:**' nêu vì sao chưa chắc. "
@@ -1002,7 +991,7 @@ TOOLS: list[ToolSpec] = [
 				"**Phương án:** (bot tự chọn điểm còn mở), **Chia việc:** (việc và giờ ước lượng) "
 				"và dòng 'Độ tin cậy: NN%'; không có mục Câu hỏi mở. "
 				"Không tự liệt kê việc đã làm, đề xuất đang chờ hay việc hệ thống từ chối: "
-				"hệ thống tự thêm chúng vào comment. "
+				"hệ thống tự thêm chúng vào tin. "
 				"Khi phiếu đã có hướng xử lý: chỉ báo kết quả việc vừa làm. "
 				"approval_steps (chỉ với kind de_xuat, hoặc với câu hỏi kind hoi khi khối CHỈ HỎI cho phép): các bước "
 				"bot sẽ làm bằng tool khi người có quyền ra lệnh bấm Cho bot làm, mỗi bước một dòng; việc người làm "

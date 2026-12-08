@@ -12,7 +12,7 @@ import frappe
 from frappe.utils import get_datetime
 
 from erp_ai.agent.routing import processing_deadline
-from erp_ai.constants import AGENT_USER, CATEGORIES, LOGGER_NAME
+from erp_ai.constants import AGENT_USER, CATEGORIES, LOGGER_NAME, MESSAGE_DOCTYPE
 
 BA_NOTE_MARKER = "**BA note**"
 CYCLE_START = time(8, 0)
@@ -90,9 +90,15 @@ def due_field(fieldname: str | None) -> str | None:
 
 
 def tickets_with_ba_note(names: list[str]) -> set[str]:
-	"""Tickets with a comment by the bot that starts with BA_NOTE_MARKER."""
+	"""Tickets with a BA note of the bot: a message of its conversation (CHG-021) or, from before, a comment, that
+	starts with BA_NOTE_MARKER."""
 	if not names:
 		return set()
+	said = frappe.get_all(
+		MESSAGE_DOCTYPE,
+		filters={"ticket": ["in", names], "owner": AGENT_USER},
+		fields=["ticket", "content"],
+	)
 	comments = frappe.get_all(
 		"Comment",
 		filters={
@@ -101,9 +107,9 @@ def tickets_with_ba_note(names: list[str]) -> set[str]:
 			"comment_type": "Comment",
 			"owner": AGENT_USER,
 		},
-		fields=["reference_name", "content"],
+		fields=["reference_name as ticket", "content"],
 	)
-	return {row.reference_name for row in comments if (row.content or "").startswith(BA_NOTE_MARKER)}
+	return {row.ticket for row in (*said, *comments) if (row.content or "").startswith(BA_NOTE_MARKER)}
 
 
 def tickets_with_task(names: list[str]) -> set[str]:

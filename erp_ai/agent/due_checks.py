@@ -11,13 +11,22 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 import frappe
-from frappe.utils import escape_html, get_datetime, get_fullname, now_datetime
+from frappe.utils import get_datetime, get_fullname, now_datetime
 from frappe.utils.file_lock import LockTimeoutError
 from frappe.utils.synchronization import filelock
 
 from erp_ai.agent import authority, ops_data, policy, run_log
 from erp_ai.agent.classification import load_mapping
-from erp_ai.constants import AGENT_USER, LEVELS, LOG_DOCTYPE, LOGGER_NAME, SETTING_DOCTYPE, TITLE_RUN_FAILED
+from erp_ai.agent.messages import add_message
+from erp_ai.constants import (
+	AGENT_USER,
+	LEVELS,
+	LOG_DOCTYPE,
+	LOGGER_NAME,
+	MESSAGE_DOCTYPE,
+	SETTING_DOCTYPE,
+	TITLE_RUN_FAILED,
+)
 
 DUE_REMINDER_TOOL = "due_reminder"
 MILESTONE_REMINDER_TOOL = "milestone_reminder"
@@ -39,7 +48,6 @@ CODE_SUBJECT = {
 REMINDER_TOOLS = (DUE_REMINDER_TOOL, MILESTONE_REMINDER_TOOL)
 
 TICKET = ops_data.TICKET
-COMMENT_DOCTYPE = "Comment"  # the record HD Ticket.new_comment makes (Document.add_comment), U5b.md:356
 NOTIFICATION_DOCTYPE = "Notification Log"
 LOCK_TIMEOUT_S = 5
 SAVEPOINT = "erp_ai_due"
@@ -61,8 +69,6 @@ TOOL_BY_KIND = {
 }
 DEADLINE_FORMAT = "%d/%m/%Y %H:%M"
 DEADLINE_KEY_FORMAT = "%Y-%m-%d %H:%M:%S"
-# The mention tag of the Helpdesk editor; Frappe notifies every `data-id` of a `mention` span in a comment.
-MENTION = '<span class="mention" data-type="mention" data-id="{user}" data-label="{label}">@{label}</span>'
 ERRORS, NO_ASSIGNEE = "errors", "no_assignee"
 SUMMARY_COUNTS = (KIND_DUE_SOON, KIND_OVERDUE, KIND_BA_NOTE_MISSING, KIND_TASK_MISSING, ERRORS, NO_ASSIGNEE)
 SUMMARY = "due_checks: due_soon=%d overdue=%d ba_note=%d task=%d errors=%d no_assignee=%d capped=%s"
@@ -283,12 +289,11 @@ def _deadline_key(deadline: datetime | None) -> str:
 
 
 def _people_text(users: list[str]) -> str:
-	"""Helpdesk mention tags of `users` joined by ", "; NO_ASSIGNEE_TEXT when nobody is in charge."""
+	"""The full names of `users` joined by ", " (plain text: CHG-021, the reminder is a message, not a comment with
+	mention tags); NO_ASSIGNEE_TEXT when nobody is in charge."""
 	if not users:
 		return NO_ASSIGNEE_TEXT
-	return ", ".join(
-		MENTION.format(user=escape_html(user), label=escape_html(get_fullname(user))) for user in users
-	)
+	return ", ".join(get_fullname(user) for user in users)
 
 
 def _text_values(reminder: _Reminder, settings) -> dict:
@@ -312,7 +317,7 @@ def _value_after(reminder: _Reminder, users: list[str]) -> dict:
 
 def _remind(reminder: _Reminder, users: list[str], settings) -> str | None:
 	"""Steps 6.1-6.3 for one (ticket, kind), inside the caller's savepoint: lock the ticket row and read its keys
-	again (a run that started before this one may have sent it since the batch read); then a comment on a ticket the
+	again (a run that started before this one may have sent it since the batch read); then a message on a ticket the
 	agent may take (policy.can_send_ticket), else a coded notice to each person in charge, or nothing and no key
 	when there is none (A-U5b-6: tried again next run). Returns the summary count to add one to, or None when
 	nothing is sent."""
@@ -344,10 +349,11 @@ def _undo() -> None:
 
 
 def _remind_on_ticket(reminder: _Reminder, users: list[str], settings) -> None:
-	"""A comment of the agent account on the ticket, then its cycle key."""
+	"""A message of the bot in the ticket's conversation (CHG-021: no ticket comment; its chat notice goes to the
+	ticket's assignees), then its cycle key."""
 	text = TEXT_BY_KIND[reminder.kind].format(**_text_values(reminder, settings), people=_people_text(users))
-	comment = frappe.get_doc(TICKET, reminder.ticket).new_comment(text)
-	_write_key(reminder, COMMENT_DOCTYPE, comment, _value_after(reminder, users))
+	message = add_message(reminder.ticket, text)
+	_write_key(reminder, MESSAGE_DOCTYPE, message, _value_after(reminder, users))
 
 
 def _notify_by_code(reminder: _Reminder, users: list[str], settings) -> None:

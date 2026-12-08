@@ -11,7 +11,14 @@ from helpdesk.test_utils import make_ticket
 
 from erp_ai.agent import due_checks, policy, run_log
 from erp_ai.agent.ops_data import BA_NOTE_MARKER
-from erp_ai.constants import AGENT_USER, LOG_DOCTYPE, LOGGER_NAME, SETTING_DOCTYPE, TITLE_RUN_FAILED
+from erp_ai.constants import (
+	AGENT_USER,
+	LOG_DOCTYPE,
+	LOGGER_NAME,
+	MESSAGE_DOCTYPE,
+	SETTING_DOCTYPE,
+	TITLE_RUN_FAILED,
+)
 from erp_ai.test_utils import (
 	keep_agent_settings,
 	make_active_agent,
@@ -106,12 +113,21 @@ def _assign(ticket: str, *users: str) -> None:
 		assign_to.add({"assign_to": [user], "doctype": TICKET, "name": ticket})
 
 
-def _agent_comments(ticket: str) -> list:
+def _said(ticket: str) -> list:
+	"""The bot's messages in the ticket's conversation (CHG-021: a reminder is one of them, never a comment)."""
+	return frappe.get_all(
+		MESSAGE_DOCTYPE,
+		filters={"ticket": ticket, "owner": AGENT_USER},
+		fields=["name", "owner", "content"],
+		order_by="creation asc",
+	)
+
+
+def _ticket_comments(ticket: str) -> list:
 	return frappe.get_all(
 		"Comment",
 		filters={"reference_doctype": TICKET, "reference_name": ticket, "comment_type": "Comment"},
-		fields=["name", "owner", "content"],
-		order_by="creation asc",
+		pluck="content",
 	)
 
 
@@ -132,9 +148,8 @@ def _shown(moment: datetime) -> str:
 	return f"{moment:%d/%m/%Y %H:%M}"
 
 
-def _mention(user: str) -> str:
-	label = frappe.db.get_value("User", user, "full_name")
-	return f'<span class="mention" data-type="mention" data-id="{user}" data-label="{label}">@{label}</span>'
+def _full_name(user: str) -> str:
+	return frappe.db.get_value("User", user, "full_name")
 
 
 def _notices(ticket: str) -> list:
@@ -174,6 +189,7 @@ def _effects() -> dict[str, int]:
 	"""What the reminder job writes, counted over the site: agent comments and notices on tickets, bot_action rows."""
 	return {
 		"comments": frappe.db.count("Comment", {"reference_doctype": TICKET, "owner": AGENT_USER}),
+		"messages": frappe.db.count(MESSAGE_DOCTYPE, {"owner": AGENT_USER}),
 		"notices": frappe.db.count("Notification Log", {"document_type": TICKET, "from_user": AGENT_USER}),
 		"rows": frappe.db.count(LOG_DOCTYPE, {"entry_type": "bot_action", "trigger": "scheduled_job"}),
 	}
@@ -362,7 +378,7 @@ class TestDueReminder(DueChecksTestCase):
 		for case, (_, deadline, kind) in cases.items():
 			ticket = tickets[case]
 			with self.subTest(case=case):
-				comments = _agent_comments(ticket)
+				comments = _said(ticket)
 				if kind is None:
 					self.assertEqual(comments, [])
 					self.assertEqual(_notices(ticket), [])
@@ -393,8 +409,8 @@ class TestDueReminder(DueChecksTestCase):
 		self._run(NOW)
 
 		self.assertEqual(due_checks.sent_keys([ticket]), {(ticket, "overdue", _iso(deadline))})
-		self.assertEqual(len(_agent_comments(ticket)), 1)
-		self.assertTrue(_agent_comments(ticket)[0].content.startswith("Nhắc hạn: phiếu đã quá hạn"))
+		self.assertEqual(len(_said(ticket)), 1)
+		self.assertTrue(_said(ticket)[0].content.startswith("Nhắc hạn: phiếu đã quá hạn"))
 
 	def test_due_soon_then_overdue_two_total(self):
 		deadline = NOW + timedelta(hours=20)
@@ -408,7 +424,7 @@ class TestDueReminder(DueChecksTestCase):
 			due_checks.sent_keys([ticket]),
 			{(ticket, "due_soon", _iso(deadline)), (ticket, "overdue", _iso(deadline))},
 		)
-		self.assertEqual(len(_agent_comments(ticket)), 2)
+		self.assertEqual(len(_said(ticket)), 2)
 		summaries = [args for args in get_logger.return_value.info.call_args_list if args[0][0] == SUMMARY]
 		self.assertEqual(
 			[args[0][1:] for args in summaries], [(1, 0, 0, 0, 0, 0, False), (0, 1, 0, 0, 0, 0, False)]
@@ -428,7 +444,7 @@ class TestDueReminder(DueChecksTestCase):
 			due_checks.sent_keys([ticket]),
 			{(ticket, "due_soon", _iso(first)), (ticket, "due_soon", _iso(moved))},
 		)
-		self.assertEqual(len(_agent_comments(ticket)), 2)
+		self.assertEqual(len(_said(ticket)), 2)
 
 	def test_not_d_or_e_not_reminded(self):
 		soon = NOW + timedelta(hours=2)
@@ -441,7 +457,7 @@ class TestDueReminder(DueChecksTestCase):
 
 		for ticket in tickets:
 			with self.subTest(ticket=ticket):
-				self.assertEqual(_agent_comments(ticket), [])
+				self.assertEqual(_said(ticket), [])
 				self.assertEqual(_bot_rows(ticket), [])
 
 	def test_due_field_not_configured_uses_resolution_by(self):
@@ -463,7 +479,7 @@ class TestDueReminder(DueChecksTestCase):
 		]
 		self.assertEqual(len(lines), 1)
 
-	def test_comment_mentions_assignees_owner_is_agent(self):
+	def test_reminder_names_assignees_owner_is_agent(self):
 		first, second, removed = (make_active_agent(self) for _ in range(3))
 		deadline = NOW + timedelta(hours=5)
 		assigned = _ticket("E", NOW - timedelta(hours=2), resolution_by=deadline)
@@ -473,15 +489,18 @@ class TestDueReminder(DueChecksTestCase):
 
 		self._run(NOW)
 
-		people = f"{_mention(first)}, {_mention(second)}"
+		people = f"{_full_name(first)}, {_full_name(second)}"
 		for ticket, text, assignees in (
 			(assigned, people, [first, second]),
 			(nobody, due_checks.NO_ASSIGNEE_TEXT, []),
 		):
 			with self.subTest(ticket=ticket):
-				comments = _agent_comments(ticket)
+				comments = _said(ticket)
 				self.assertEqual(len(comments), 1)
 				self.assertEqual(comments[0].owner, AGENT_USER)
+				# CHG-021: a plain message of the bot, the people by name, no mention tag and no ticket comment
+				self.assertNotIn("<span", comments[0].content)
+				self.assertEqual(_ticket_comments(ticket), [])
 				self.assertEqual(
 					comments[0].content,
 					due_checks.DUE_SOON_TEXT.format(hours=24, deadline=_shown(deadline), people=text),
@@ -489,13 +508,12 @@ class TestDueReminder(DueChecksTestCase):
 				rows = _bot_rows(ticket)
 				self.assertEqual(len(rows), 1)
 				self.assertEqual(rows[0].trigger, "scheduled_job")
-				# U5b.md:356: the record HD Ticket.new_comment makes is a core Comment
 				self.assertEqual(
 					json.loads(rows[0].actions),
 					[
 						run_log.action_entry(
 							"due_reminder",
-							"Comment",
+							MESSAGE_DOCTYPE,
 							comments[0].name,
 							True,
 							value_after={
@@ -507,8 +525,8 @@ class TestDueReminder(DueChecksTestCase):
 					],
 				)
 		for user in (first, second):
-			self.assertIn(f'data-id="{user}"', _agent_comments(assigned)[0].content)
-		self.assertNotIn(removed, _agent_comments(assigned)[0].content)
+			self.assertIn(_full_name(user), _said(assigned)[0].content)
+		self.assertNotIn(_full_name(removed), _said(assigned)[0].content)
 
 	def test_boundary_exactly_24h(self):
 		cases = (
@@ -552,7 +570,7 @@ class TestExcluded(DueChecksTestCase):
 		):
 			self._run(NOW)
 
-		self.assertEqual(_agent_comments(ticket), [])
+		self.assertEqual(_said(ticket), [])
 		notices = _notices(ticket)
 		self.assertEqual(
 			[(row.for_user, row.type, row.subject) for row in notices],
@@ -579,7 +597,7 @@ class TestExcluded(DueChecksTestCase):
 		with patch("frappe.logger") as get_logger:
 			self._run(NOW)
 
-		self.assertEqual((_notices(ticket), _agent_comments(ticket), _bot_rows(ticket)), ([], [], []))
+		self.assertEqual((_notices(ticket), _said(ticket), _bot_rows(ticket)), ([], [], []))
 		summaries = [
 			args[0][1:] for args in get_logger.return_value.info.call_args_list if args[0][0] == SUMMARY
 		]
@@ -590,7 +608,7 @@ class TestExcluded(DueChecksTestCase):
 		self._run(NOW + timedelta(minutes=15))
 
 		self.assertEqual([row.for_user for row in _notices(ticket)], [person])
-		self.assertEqual(_agent_comments(ticket), [])
+		self.assertEqual(_said(ticket), [])
 		self.assertEqual(due_checks.sent_keys([ticket]), {(ticket, "overdue", _iso(deadline))})
 
 
@@ -605,7 +623,7 @@ class TestGates(DueChecksTestCase):
 					due_checks.run_due_checks(NOW)
 
 				self.assertEqual(frappe.session.user, "Administrator")
-				self.assertEqual(_agent_comments(ticket), [])
+				self.assertEqual(_said(ticket), [])
 				self.assertEqual(_bot_rows(ticket), [])
 				self.assertEqual(len(get_logger.return_value.method_calls), 1)
 				self.assertEqual(get_logger.return_value.method_calls[0][0], "info")
@@ -623,15 +641,15 @@ class TestMilestones(DueChecksTestCase):
 		self.assertEqual(due_checks.sent_keys([c_23h, c_noted]), set())
 		self.assertEqual(due_checks.sent_keys([c_24h]), {(c_24h, "ba_note_missing", "")})
 		self.assertEqual(
-			[row.content for row in _agent_comments(c_24h)],
+			[row.content for row in _said(c_24h)],
 			[due_checks.BA_NOTE_TEXT.format(hours=24, people=due_checks.NO_ASSIGNEE_TEXT)],
 		)
-		self.assertEqual(_agent_comments(c_23h), [])
-		self.assertEqual(len(_agent_comments(c_noted)), 1)  # its BA note only
+		self.assertEqual(_said(c_23h), [])
+		self.assertEqual(_said(c_noted), [])  # its BA note is a comment from before CHG-021; no reminder
 		entry = json.loads(_bot_rows(c_24h)[0].actions)[0]
 		self.assertEqual(
 			(entry["tool"], entry["doctype"], entry["value_after"]),
-			("milestone_reminder", "Comment", {"kind": "ba_note_missing", "assignees": []}),
+			("milestone_reminder", MESSAGE_DOCTYPE, {"kind": "ba_note_missing", "assignees": []}),
 		)
 
 	def test_task_71h_72h_with_and_without(self):
@@ -649,9 +667,7 @@ class TestMilestones(DueChecksTestCase):
 				self.assertIn("task_missing", _sent_kinds(due))
 				self.assertNotIn("task_missing", _sent_kinds(with_task))
 				task_texts = [
-					row.content
-					for row in _agent_comments(due)
-					if row.content.startswith("Nhắc mốc: phiếu đã quá")
+					row.content for row in _said(due) if row.content.startswith("Nhắc mốc: phiếu đã quá")
 				]
 				self.assertEqual(
 					task_texts, [due_checks.TASK_TEXT.format(days=3, people=due_checks.NO_ASSIGNEE_TEXT)]
@@ -672,7 +688,7 @@ class TestMilestones(DueChecksTestCase):
 
 		self._run(NOW)
 
-		self.assertEqual(_agent_comments(ticket), [])
+		self.assertEqual(_said(ticket), [])
 		self.assertEqual(due_checks.sent_keys([ticket]), {(ticket, "task_missing", "")})
 		notices = _notices(ticket)
 		self.assertEqual(
@@ -750,7 +766,7 @@ class TestIdempotent(DueChecksTestCase):
 		):
 			self._run(NOW)
 
-		self.assertEqual([len(_agent_comments(name)) for name in names], [1, 0, 1])
+		self.assertEqual([len(_said(name)) for name in names], [1, 0, 1])
 		self.assertEqual([len(due_checks.sent_keys([name])) for name in names], [1, 0, 1])
 		self.assertEqual(
 			_new_errors(old_errors), [f"due_checks ticket={names[1]} kind=due_soon error=RuntimeError"]
@@ -762,7 +778,7 @@ class TestIdempotent(DueChecksTestCase):
 
 		self._run(NOW + timedelta(minutes=15))
 
-		self.assertEqual([len(_agent_comments(name)) for name in names], [1, 1, 1])
+		self.assertEqual([len(_said(name)) for name in names], [1, 1, 1])
 		self.assertEqual(
 			[due_checks.sent_keys([name]) for name in names],
 			[{(name, "due_soon", _iso(deadline))} for name in names],

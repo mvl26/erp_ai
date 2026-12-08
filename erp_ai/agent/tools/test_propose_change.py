@@ -1,7 +1,6 @@
 import hashlib
 import json
 import os
-import re
 import subprocess
 from unittest.mock import patch
 
@@ -13,7 +12,7 @@ from frappe.tests.utils import FrappeTestCase
 from helpdesk.test_utils import create_agent, make_ticket
 
 from erp_ai import constants
-from erp_ai.agent import authority, change_link
+from erp_ai.agent import authority
 from erp_ai.agent.agent_write_guard import AGENT_WRITE_FLAG
 from erp_ai.agent.changes import block, process_runner, transitions
 from erp_ai.agent.policy import PermissionSwitches
@@ -48,15 +47,15 @@ TOOL_NAMES = ["propose_file_change", "propose_new_file", "propose_bench_command"
 # Command table of design 3.1, written by hand
 BENCH_COMMANDS_TABLE = ("migrate", "build", "clear-cache", "clear-website-cache", "list-apps", "version")
 NOT_GRANTED = {"ok": False, "reason": "tool không được cấp ở mức/thẩm quyền hiện tại"}
-# Sentences of design 3.9, written by hand
-NO_UPSTREAM_NOTE = "<p>Nhánh này không theo nhánh remote nào.</p>"
-CORE_WARNING_START = "<p>Cảnh báo app lõi: "
+# Sentences of design 3.9, written by hand; CHG-021: read on the proposal's card in the panel, one line each
+NO_UPSTREAM_NOTE = "Nhánh này không theo nhánh remote nào."
+CORE_WARNING_START = "Cảnh báo app lõi: "
 CORE_WARNING = (
-	"<p>Cảnh báo app lõi: frappe dùng chung cho mọi site trên bench này, nên thay đổi ảnh hưởng tất cả các "
+	"Cảnh báo app lõi: frappe dùng chung cho mọi site trên bench này, nên thay đổi ảnh hưởng tất cả các "
 	"site. bench update không giữ commit local: nó dừng nếu kho có thay đổi chưa commit; khi kho sạch, nó "
 	"kéo bằng git pull (merge) từ remote upstream hoặc remote đầu tiên, có thể tạo merge commit hoặc xung "
 	"đột; bench update --reset xóa vĩnh viễn commit chưa đẩy. Đẩy commit lên fork là việc của người, làm "
-	"trước khi chạy bench update.</p>"
+	"trước khi chạy bench update."
 )
 REMOTE_URL = "https://x-token-FAKE@host/r.git"
 GIT_FIELDS = ("target_branch", "upstream_ref", "ahead_count", "is_core_app")
@@ -183,7 +182,15 @@ class TestProposeChange(FrappeTestCase):
 		arguments = {"script": script, "reason": "không có API để đổi hàng loạt"}
 		return execute_tool("propose_console_script", arguments, self.context(console=True, **context))
 
-	def test_console_script_creates_one_pending_console_proposal_with_a_panel_only_comment(self):
+	def test_proposal_writes_no_ticket_comment(self):
+		# CHG-021: the proposal's card in the panel carries its buttons; the ticket gets no comment
+		for result in (self.change(["x = 1"], ["x = 2"]), self.console()):
+			self.assertTrue(result["ok"], result)
+			self.assertNotIn("comment", result)
+		self.assertEqual(len(self.proposals()), 2)
+		self.assertEqual(self.comments(), [])
+
+	def test_console_script_creates_one_pending_console_proposal(self):
 		# CHG-010: one pending proposal, the script as content_after, the one command `--site <site> console`
 		result = self.console()
 		self.assertTrue(result["ok"], result)
@@ -198,20 +205,8 @@ class TestProposeChange(FrappeTestCase):
 		self.assertTrue(block.is_console(doc))
 		self.assertEqual(doc.reversible, 0)
 		self.assertEqual(doc.app, None)
-		(comment,) = self.comments()
-		self.assertIn(propose_change.CONSOLE_COMMENT_LINE, comment.content)
-		self.assertIn("script console", comment.content)
-		self.assertIn("Xem nội dung thay đổi", comment.content)
-		# one-click approval is on in this context, and still no decision link and no open-to-approve link
-		self.assertNotIn("/api/method/erp_ai.change_decision", comment.content)
-		self.assertNotIn(propose_change.OPEN_PROPOSAL_LABEL, comment.content)
-		self.assertNotIn(self.CONSOLE_SCRIPT.strip().splitlines()[0] + "\n", comment.content)
 
-	def test_console_pending_line_and_copy(self):
-		self.assertEqual(
-			propose_change.CONSOLE_COMMENT_LINE,
-			"Duyệt hoặc Từ chối bằng nút trong khung Trao đổi với bot; script không hoàn tác được.",
-		)
+	def test_console_pending_line(self):
 		self.console()
 		(name,) = self.proposals()
 		frappe.set_user("Administrator")
@@ -253,13 +248,13 @@ class TestProposeChange(FrappeTestCase):
 		self.assertEqual(schema["input_schema"]["required"], ["script", "reason"])
 		self.assertEqual(set(properties), {"script", "reason"})
 
-	def test_file_change_creates_pending_proposal_and_comment_without_touching_disk(self):
+	def test_file_change_creates_pending_proposal_without_touching_disk(self):
 		# a branch other than the sandbox default, so a hard-coded branch cannot pass
 		self.sandbox.switch_branch(APP, "feature/propose")
 		file_hash, git_before = self.disk_hash(), self.git_snapshot()
 		result = self.change(["x = 1", "y = 1"], ["x = 2", "y = 3"])
 
-		self.assertEqual(set(result), {"ok", "proposal", "status", "comment", "branch"}, result)
+		self.assertEqual(set(result), {"ok", "proposal", "status", "branch"}, result)
 		self.assertEqual(
 			(result["ok"], result["status"], result["branch"]), (True, "Chờ duyệt", "feature/propose")
 		)
@@ -283,44 +278,6 @@ class TestProposeChange(FrappeTestCase):
 		self.assertEqual(self.disk_hash(), file_hash)
 		self.assertEqual(self.git_snapshot(), git_before)
 		self.assertEqual(self.proposals(), [doc.name])
-		(comment,) = self.comments()
-		self.assertEqual(result["comment"], comment.name)
-		self.assertEqual(comment.owner, AGENT)
-		link = f"/app/erp-ai-change-proposal/{doc.name}"
-		first = f'<p>Đề xuất <a href="{link}">{doc.name}</a> đang chờ duyệt: khối 1 mục trong app {APP}.</p>'
-		self.assertTrue(comment.content.startswith(first), comment.content)
-		approve = frappe.utils.escape_html(change_link.decision_path(doc.name, "approve"))
-		reject = frappe.utils.escape_html(change_link.decision_path(doc.name, "reject"))
-		self.assertIn(f'<a href="{approve}"><strong>Duyệt</strong></a>', comment.content)
-		self.assertIn(f'<a href="{reject}"><strong>Từ chối</strong></a>', comment.content)
-		self.assertLess(comment.content.index(approve), comment.content.index(reject))
-
-	def test_comment_of_each_tool_has_three_links_and_decisions_open_the_form(self):
-		results = (
-			self.change(["x = 1"], ["x = 2"]),
-			self.new_file(),
-			self.run_tool("propose_bench_command", {"command": "migrate", "reason": "sau khi sửa DocType"}),
-		)
-		frappe.set_user("Administrator")
-		contents = {row.name: row.content for row in self.comments()}
-		for tool, result in zip(TOOL_NAMES, results, strict=True):
-			with self.subTest(tool=tool):
-				self.assertTrue(result["ok"], result)
-				name = result["proposal"]
-				form = f"/app/erp-ai-change-proposal/{name}"
-				labelled = re.findall(
-					r'<a href="([^"]*)">(?:<strong>)?([^<]*)(?:</strong>)?</a>', contents[result["comment"]]
-				)
-				labelled = [(frappe.utils.html_utils.unescape_html(href), text) for href, text in labelled]
-				links = {text: href for href, text in labelled if text != name}
-				self.assertEqual(set(links), {"Duyệt", "Từ chối", "Xem nội dung thay đổi"}, labelled)
-				self.assertEqual(len({href for href, _ in labelled}), 3, labelled)
-				self.assertEqual(links["Xem nội dung thay đổi"], form)
-				for label, action in (("Duyệt", "approve"), ("Từ chối", "reject")):
-					href = links[label]
-					self.assertTrue(href.startswith(f"{form}?"), href)
-					self.assertNotIn("/api/method/", href)
-					self.assertEqual(href, change_link.decision_path(name, action))
 
 	def test_finds_replace_by_position_on_the_original_content(self):
 		# out of order, swapping each other's text, and touching without overlapping
@@ -461,28 +418,6 @@ class TestProposeChange(FrappeTestCase):
 		self.assertEqual(self.proposals(), [])
 		self.assertEqual(self.comments(), [])
 
-	def test_comment_escapes_html_and_adds_restart_note_for_py(self):
-		# `<` and `>` are left out of the path and branch: Frappe's XSS filter rewrites them in Data fields
-		self.sandbox.switch_branch(APP, "a&b\"c'd")
-		self.sandbox.commit_file(APP, "pkg/x&y'z.txt", "v = 1\n")
-		self.sandbox.commit_file(APP, "pkg/notes.md", "v = 1\n")
-		python = self.change(["v = 1"], ["v = 2"], f"{APP}/pkg/x&y'z.txt")
-		markdown = self.change(["v = 1"], ["v = 2"], f"{APP}/pkg/notes.md")
-		with patch.object(propose_change.change_text, "proposal_notes", return_value=["<script>x</script>"]):
-			scripted = self.change(["y = 1"], ["y = 2"])
-		self.assertTrue(python["ok"], python)
-		self.assertTrue(markdown["ok"], markdown)
-		self.assertTrue(scripted["ok"], scripted)
-
-		contents = {row.name: row.content for row in self.comments()}
-		python_comment, markdown_comment = contents[python["comment"]], contents[markdown["comment"]]
-		self.assertIn(f"<p>sửa {APP}/pkg/x&amp;y&apos;z.txt</p>", python_comment)
-		self.assertIn(f"<p>Commit sẽ vào nhánh a&amp;b&quot;c&apos;d của app {APP}.</p>", python_comment)
-		self.assertIn("<p>&lt;script&gt;x&lt;/script&gt;</p>", contents[scripted["comment"]])
-		self.assertNotIn("<script>", contents[scripted["comment"]])
-		self.assertIn(f"<p>sửa {APP}/pkg/notes.md</p>", markdown_comment)
-		self.assertNotIn("bench restart", markdown_comment)
-
 	def new_file(self, path=f"{APP}/pkg/new_mod.txt", content="z = 1\n"):
 		return self.run_tool("propose_new_file", {"path": path, "content": content, "reason": "thêm module"})
 
@@ -492,7 +427,7 @@ class TestProposeChange(FrappeTestCase):
 		git_before = self.git_snapshot()
 		result = self.new_file()
 
-		self.assertEqual(set(result), {"ok", "proposal", "status", "comment", "branch"}, result)
+		self.assertEqual(set(result), {"ok", "proposal", "status", "branch"}, result)
 		self.assertEqual(
 			(result["ok"], result["status"], result["branch"]), (True, "Chờ duyệt", "feature/new")
 		)
@@ -513,10 +448,6 @@ class TestProposeChange(FrappeTestCase):
 		self.assertEqual(self.on_disk(), BEFORE)
 		self.assertEqual(self.git_snapshot(), git_before)
 		self.assertEqual(self.proposals(), [doc.name])
-		(comment,) = self.comments()
-		self.assertEqual(result["comment"], comment.name)
-		self.assertIn(f"<p>tạo {new_path}</p>", comment.content)
-		self.assertIn(f"đang chờ duyệt: khối 1 mục trong app {APP}.</p>", comment.content)
 
 	def test_new_file_errors_exists_and_no_parent(self):
 		self.sandbox.commit_file(APP, ".gitignore", "pkg/ignored_new.py\n")
@@ -574,8 +505,7 @@ class TestProposeChange(FrappeTestCase):
 			"propose_bench_command", {"command": "migrate", "reason": "sau khi sửa DocType"}
 		)
 		self.assertTrue(migrate["ok"], migrate)
-		(comment,) = [row for row in self.comments() if result["proposal"] in row.content]
-		self.assertIn("không hoàn tác được", comment.content)
+		self.assertIn("không hoàn tác được", self.card_text(result))
 		for arguments, phrase in (
 			({"command": "build", "reason": "x"}, "cần app"),
 			({"command": "build", "app": "helpdesk", "reason": "x"}, "không có trong danh sách"),
@@ -617,7 +547,7 @@ class TestProposeChange(FrappeTestCase):
 		self.assertEqual({name: spawn.call_count for name, spawn in spawns.items()}, dict.fromkeys(spawns, 0))
 		for result in results:
 			with self.subTest(result=result):
-				self.assertEqual(set(result), {"ok", "proposal", "status", "comment"}, result)
+				self.assertEqual(set(result), {"ok", "proposal", "status"}, result)
 				self.assertEqual((result["ok"], result["status"]), (True, "Chờ duyệt"))
 		self.assertEqual(self.git_snapshot(), git_before)
 		self.assertEqual(self.on_disk(), BEFORE)
@@ -680,7 +610,7 @@ class TestProposeChange(FrappeTestCase):
 			with self.subTest(command=command):
 				app = "frappe" if command == "build" else None
 				result = self.bench(command, app, allowed_apps=(APP, "frappe"))
-				self.assertEqual(set(result), {"ok", "proposal", "status", "comment"}, result)
+				self.assertEqual(set(result), {"ok", "proposal", "status"}, result)
 				self.assertEqual((result["ok"], result["status"]), (True, "Chờ duyệt"))
 				frappe.set_user("Administrator")
 				doc = frappe.get_doc(PROPOSAL_DOCTYPE, result["proposal"])
@@ -698,16 +628,12 @@ class TestProposeChange(FrappeTestCase):
 				self.assertEqual(
 					(doc.file_path or "", doc.base_hash or "", doc.content_after or ""), ("", "", "")
 				)
-				(comment,) = [row for row in self.comments() if row.name == result["comment"]]
+				card = self.card_text(result)
 				shown = " ".join(command_args)
-				self.assertIn(f"<p>lệnh: bench {shown}</p>", comment.content)
-				self.assertIn("đang chờ duyệt: 1 lệnh bench.</p>", comment.content)
-				self.assertIn(
-					"<p>Lệnh trong khối không hoàn tác được; hoàn tác chỉ trả lại phần file.</p>",
-					comment.content,
-				)
-				self.assertNotIn("Commit sẽ vào nhánh", comment.content)
-				self.assertNotIn("Cảnh báo app lõi", comment.content)
+				self.assertIn(f"lệnh: bench {shown}", card)
+				self.assertIn("Lệnh trong khối không hoàn tác được; hoàn tác chỉ trả lại phần file.", card)
+				self.assertNotIn("Commit sẽ vào nhánh", card)
+				self.assertNotIn("Cảnh báo app lõi", card)
 
 	def test_not_granted_without_switch_instructor_or_l3(self):
 		edit = (["x = 1"], ["x = 2"])
@@ -723,14 +649,18 @@ class TestProposeChange(FrappeTestCase):
 		with patch.object(frappe, "has_permission", return_value=False):
 			no_permission = propose_change.propose_file_change(arguments, self.context())
 		self.assertEqual(no_permission, {"ok": False, "reason": "thiếu quyền tạo đề xuất"})
+		self.assert_nothing_created()
+
+	def test_no_comment_permission_is_needed(self):
+		# CHG-021: the tool writes no comment, so it does not ask for the right to create one
+		arguments = {"path": PATH, "find": ["x = 1"], "replace": ["x = 2"], "reason": "x"}
 
 		def comment_refused(doctype, *args, **kwargs):
 			return doctype != "Comment"
 
 		with patch.object(frappe, "has_permission", side_effect=comment_refused):
-			no_comment = propose_change.propose_file_change(arguments, self.context())
-		self.assertEqual(no_comment, {"ok": False, "reason": "thiếu quyền tạo comment"})
-		self.assert_nothing_created()
+			result = propose_change.propose_file_change(arguments, self.context())
+		self.assertTrue(result["ok"], result)
 
 	def stored(self, proposal):
 		frappe.set_user("Administrator")
@@ -738,9 +668,13 @@ class TestProposeChange(FrappeTestCase):
 		frappe.set_user(AGENT)
 		return doc
 
-	def comment_of(self, result):
-		(content,) = [row.content for row in self.comments() if row.name == result["comment"]]
-		return content
+	def card_text(self, result):
+		"""The first sentence and the notes of the proposal's card in the panel, one per line (CHG-021: what the
+		ticket comment used to show)."""
+		frappe.set_user("Administrator")
+		(card,) = [card for card in controller.panel_cards(self.ticket) if card["name"] == result["proposal"]]
+		frappe.set_user(AGENT)
+		return "\n".join([card["target"], *card["notes"]])
 
 	def assert_in_order(self, text, parts):
 		positions = [text.index(part) for part in parts]
@@ -758,7 +692,7 @@ class TestProposeChange(FrappeTestCase):
 
 		result = self.change(["x = 1"], ["x = 2"], core_path, allowed_apps=(APP, "frappe"))
 
-		self.assertEqual(set(result), {"ok", "proposal", "status", "comment", "branch"}, result)
+		self.assertEqual(set(result), {"ok", "proposal", "status", "branch"}, result)
 		self.assertEqual(
 			(result["ok"], result["status"], result["branch"]), (True, "Chờ duyệt", "feature/core")
 		)
@@ -768,12 +702,12 @@ class TestProposeChange(FrappeTestCase):
 		)
 		self.assertEqual(tuple(doc.get(field) for field in GIT_FIELDS), ("feature/core", "", 0, 1))
 		# core app without an upstream: branch, no-upstream sentence, core warning, in that order
-		content = self.comment_of(result)
-		branch = "<p>Commit sẽ vào nhánh feature/core của app frappe.</p>"
+		content = self.card_text(result)
+		branch = "Commit sẽ vào nhánh feature/core của app frappe."
 		self.assert_in_order(content, [branch, NO_UPSTREAM_NOTE, CORE_WARNING])
 		self.assertNotIn("Nhánh này theo ", content)
 
-	def test_comment_shows_branch_upstream_ahead_and_core_warning(self):
+	def test_card_shows_branch_upstream_ahead_and_core_warning(self):
 		core_path = f"frappe/{REL}"
 		self.sandbox.commit_file("frappe", REL, BEFORE)
 		self.sandbox.switch_branch("frappe", "feature/core")
@@ -788,19 +722,16 @@ class TestProposeChange(FrappeTestCase):
 		self.assertEqual(
 			tuple(doc.get(field) for field in GIT_FIELDS), ("feature/core", "origin/feature/core", 3, 1)
 		)
-		content = self.comment_of(result)
-		branch = "<p>Commit sẽ vào nhánh feature/core của app frappe.</p>"
-		upstream = (
-			"<p>Nhánh này theo origin/feature/core và đang đi trước 3 commit "
-			"(tính theo lần fetch cuối trên máy chủ).</p>"
-		)
+		content = self.card_text(result)
+		branch = "Commit sẽ vào nhánh feature/core của app frappe."
+		upstream = "Nhánh này theo origin/feature/core và đang đi trước 3 commit (tính theo lần fetch cuối trên máy chủ)."
 		self.assert_in_order(content, [branch, upstream, CORE_WARNING])
 		self.assertNotIn(NO_UPSTREAM_NOTE, content)
-		# NFR-8: the remote URL and its token appear 0 times in the comment, the proposal and the result
+		# NFR-8: the remote URL and its token appear 0 times on the card, the proposal and the result
 		stored_fields = json.dumps(doc.as_dict(), default=str, ensure_ascii=False)
 		self.assertIn("origin/feature/core", stored_fields)
 		for store, text in (
-			("comment", content),
+			("card", content),
 			("proposal", stored_fields),
 			("result", json.dumps(result)),
 		):
@@ -808,15 +739,15 @@ class TestProposeChange(FrappeTestCase):
 				with self.subTest(store=store, secret=secret):
 					self.assertEqual(text.count(secret), 0)
 
-	def test_non_core_app_comment_has_no_core_warning(self):
+	def test_non_core_app_card_has_no_core_warning(self):
 		# non-core app without an upstream
 		alone = self.change(["x = 1"], ["x = 2"])
 		self.assertTrue(alone["ok"], alone)
 		self.assertEqual(
 			tuple(self.stored(alone["proposal"]).get(field) for field in GIT_FIELDS), ("main", "", 0, 0)
 		)
-		content = self.comment_of(alone)
-		branch = f"<p>Commit sẽ vào nhánh main của app {APP}.</p>"
+		content = self.card_text(alone)
+		branch = f"Commit sẽ vào nhánh main của app {APP}."
 		self.assert_in_order(content, [branch, NO_UPSTREAM_NOTE])
 		self.assertNotIn(CORE_WARNING_START, content)
 
@@ -828,10 +759,9 @@ class TestProposeChange(FrappeTestCase):
 			tuple(self.stored(tracked["proposal"]).get(field) for field in GIT_FIELDS),
 			("main", "origin/main", 1, 0),
 		)
-		content = self.comment_of(tracked)
+		content = self.card_text(tracked)
 		upstream = (
-			"<p>Nhánh này theo origin/main và đang đi trước 1 commit "
-			"(tính theo lần fetch cuối trên máy chủ).</p>"
+			"Nhánh này theo origin/main và đang đi trước 1 commit (tính theo lần fetch cuối trên máy chủ)."
 		)
 		self.assert_in_order(content, [branch, upstream])
 		self.assertNotIn(CORE_WARNING_START, content)
@@ -888,8 +818,8 @@ class TestProposeChange(FrappeTestCase):
 			(*(doc.get(field) for field in GIT_FIELDS), doc.commit_message or ""), ("", "", 0, 0, "")
 		)
 		for result in results.values():
-			self.assertNotIn("forged", self.comment_of(result))
-			self.assertNotIn("x-token-FAKE", self.comment_of(result))
+			self.assertNotIn("forged", self.card_text(result))
+			self.assertNotIn("x-token-FAKE", self.card_text(result))
 
 	def test_bench_app_checked_by_check_bench_args_at_proposal_time(self):
 		# "a;b" passes the list and the folder checks; only check_bench_args refuses it
@@ -1052,25 +982,17 @@ class TestProposalAgentWriteGuard(FrappeTestCase):
 		)
 
 	def test_flag_is_off_after_tool_returns(self):
-		flag_during_insert, flag_during_comment = [], []
+		flag_during_insert = []
 		prepare_new = transitions.prepare_new
-		comment = propose_change._comment
 
 		def record_insert(doc):
 			flag_during_insert.append(frappe.flags.get(AGENT_WRITE_FLAG))
 			return prepare_new(doc)
 
-		def record_comment(ctx, proposal):
-			flag_during_comment.append(frappe.flags.get(AGENT_WRITE_FLAG))
-			return comment(ctx, proposal)
-
-		with (
-			patch.object(transitions, "prepare_new", side_effect=record_insert),
-			patch.object(propose_change, "_comment", side_effect=record_comment),
-		):
+		with patch.object(transitions, "prepare_new", side_effect=record_insert):
 			self.assertTrue(self.run_tool("propose_bench_command", BENCH_ARGUMENTS)["ok"])
-		# The opening covers exactly the tool's own insert, not the comment written after it.
-		self.assertEqual((flag_during_insert, flag_during_comment), ([True], [None]))
+		# The opening covers exactly the tool's own insert.
+		self.assertEqual(flag_during_insert, [True])
 		self.assertIsNone(frappe.flags.get(AGENT_WRITE_FLAG))
 		self.assert_refused(lambda: frappe.get_doc(self.values()).insert(ignore_permissions=True))
 
@@ -1135,10 +1057,10 @@ class TestProposeBlock(FrappeTestCase):
 		]
 		with patch.object(change_guard, "check_block", wraps=change_guard.check_block) as check_block:
 			result = self.block(changes)
-		self.assertEqual(set(result), {"ok", "proposal", "status", "comment", "branch"})
+		self.assertEqual(set(result), {"ok", "proposal", "status", "branch"})
 		self.assertTrue(result["ok"])
 		self.assertEqual(self.proposals(), [result["proposal"]])
-		self.assertEqual(len(self.comments()), 1)
+		self.assertEqual(self.comments(), [])
 		doc = self.stored(result)
 		rows = [
 			(
@@ -1355,7 +1277,7 @@ class TestProposeBlock(FrappeTestCase):
 
 	# CHG-002 T27: `delete` and `rename` items (design 3.1, 4.1 step 2; R-7, R-8, D-8).
 
-	def test_five_item_block_makes_one_pending_proposal_one_comment_three_links(self):
+	def test_five_item_block_makes_one_pending_proposal_and_no_comment(self):
 		self.sandbox.commit_file(APP, "pkg/a.txt", "một\nhai\n")
 		self.sandbox.commit_file(APP, "pkg/d.txt", "xóa\n")
 		self.sandbox.commit_file(APP, "pkg/r.txt", "giữ\n")
@@ -1398,14 +1320,7 @@ class TestProposeBlock(FrappeTestCase):
 		self.assertEqual(doc.diff, expected_diff)
 		self.assertEqual(check_block.call_args.kwargs["diff_text"], doc.diff)
 		self.assertEqual(doc.change_status, CHANGE_STATUS_PENDING)
-		(comment,) = self.comments()
-		links = re.findall(r'<a href="([^"]+)"', comment["content"])
-		decisions = [
-			change_link.decision_path(doc.name, action)
-			for action in (change_link.ACTION_APPROVE, change_link.ACTION_REJECT)
-		]
-		form = f"/app/erp-ai-change-proposal/{doc.name}"
-		self.assertEqual(links[1:], [frappe.utils.escape_html(path) for path in (*decisions, form)])
+		self.assertEqual(self.comments(), [])
 		self.assertEqual(self.git_snapshot(), snapshot)
 		self.assertTrue(os.path.isfile(os.path.join(self.sandbox.repo(APP), "pkg/d.txt")))
 		self.assertFalse(os.path.lexists(os.path.join(self.sandbox.repo(APP), "doc")))
@@ -1428,7 +1343,7 @@ class TestProposeBlock(FrappeTestCase):
 		result = self.block(changes)
 		self.assertTrue(result["ok"], result)
 		self.assertEqual(self.proposals(), [result["proposal"]])
-		self.assertEqual(len(self.comments()), 1)
+		self.assertEqual(self.comments(), [])
 		operations = [row.operation for row in self.stored(result).operations]
 		self.assertEqual(operations, ["Xóa", "Xóa", "Đổi tên", "Đổi tên", "Sửa", *["Tạo"] * 5])
 		self.assertEqual(self.git_snapshot(), snapshot)
@@ -1623,7 +1538,7 @@ class TestProposeBlock(FrappeTestCase):
 	def test_command_only_block_has_no_branch(self):
 		snapshot = self.git_snapshot()
 		result = self.run_tool("propose_bench_command", {"command": "build", "app": APP, "reason": "r"})
-		self.assertEqual(set(result), {"ok", "proposal", "status", "comment"}, result)
+		self.assertEqual(set(result), {"ok", "proposal", "status"}, result)
 		doc = self.stored(result)
 		self.assertEqual(json.loads(doc.command_list), [["build", "--app", APP]])
 		self.assertEqual(
@@ -1807,8 +1722,8 @@ class TestProposeBlock(FrappeTestCase):
 		with patch.object(propose_change, "_insert", wraps=propose_change._insert) as insert:
 			code = self.change(["a"], ["b"], f"{APP}/pkg/a.txt")
 			command = self.run_tool("propose_bench_command", {"command": "version", "reason": "r"})
-		self.assertEqual(set(code), {"ok", "proposal", "status", "comment", "branch"}, code)
-		self.assertEqual(set(command), {"ok", "proposal", "status", "comment"}, command)
+		self.assertEqual(set(code), {"ok", "proposal", "status", "branch"}, code)
+		self.assertEqual(set(command), {"ok", "proposal", "status"}, command)
 		for call in insert.call_args_list:
 			values = call.args[1]
 			with self.subTest(kind=values["change_kind"]):
@@ -1817,386 +1732,6 @@ class TestProposeBlock(FrappeTestCase):
 		with open(propose_change.__file__, encoding="utf-8") as handle:
 			code_text = handle.read()
 		self.assertEqual((code_text.count(".insert("), code_text.count("allow_agent_write()")), (1, 1))
-
-
-class TestBlockComment(FrappeTestCase):
-	"""CHG-002 T30: the ticket comment of a block proposal (design 3.7, design-addendum-7 P7-10)."""
-
-	setUp = TestProposeChange.setUp
-	context = TestProposeChange.context
-	run_tool = TestProposeChange.run_tool
-	comments = TestProposeChange.comments
-	block = TestProposeBlock.block
-	stored = TestProposeBlock.stored
-
-	def content(self, result):
-		(comment,) = [row for row in self.comments() if row.name == result["comment"]]
-		return comment.content
-
-	def expected(self, name, first, lines):
-		"""The whole comment: the first sentence, one paragraph per note line, the three links."""
-		escape = frappe.utils.escape_html
-		form = f"/app/erp-ai-change-proposal/{name}"
-		approve = change_link.decision_path(name, change_link.ACTION_APPROVE)
-		reject = change_link.decision_path(name, change_link.ACTION_REJECT)
-		return (
-			f'<p>Đề xuất <a href="{escape(form)}">{escape(name)}</a> đang chờ duyệt: {escape(first)}</p>'
-			+ "".join(f"<p>{escape(line)}</p>" for line in lines)
-			+ f'<p><a href="{escape(approve)}"><strong>Duyệt</strong></a> · '
-			f'<a href="{escape(reject)}"><strong>Từ chối</strong></a> · '
-			f'<a href="{escape(form)}">Xem nội dung thay đổi</a></p>'
-		)
-
-	def four_kinds(self):
-		self.sandbox.commit_file(APP, "pkg/a.py", "x = 1\n")
-		self.sandbox.commit_file(APP, "pkg/d.txt", "d\n")
-		self.sandbox.commit_file(APP, "pkg/r.txt", "r\n")
-		return [
-			{"action": "edit", "path": f"{APP}/pkg/a.py", "find": ["x = 1"], "replace": ["x = 2"]},
-			{"action": "create", "path": f"{APP}/pkg/n.md", "content": "n\n"},
-			{"action": "delete", "path": f"{APP}/pkg/d.txt"},
-			{"action": "rename", "path": f"{APP}/pkg/r.txt", "new_path": f"{APP}/doc/r.txt"},
-		]
-
-	def run_block(self, changes, commands):
-		arguments = {"changes": changes, "commands": commands, "reason": "khối"}
-		result = self.run_tool("propose_file_change", arguments)
-		self.assertTrue(result["ok"], result)
-		return result
-
-	def test_comment_counts_paths_delete_rename_lines_commands_restart_note(self):
-		result = self.run_block(self.four_kinds(), [{"command": "migrate"}, {"command": "restart"}])
-		doc = self.stored(result)
-		lines = [
-			"Gồm 1 sửa, 1 tạo, 1 xóa, 1 đổi tên; 2 lệnh.",
-			f"sửa {APP}/pkg/a.py",
-			f"tạo {APP}/pkg/n.md",
-			f"XÓA {APP}/pkg/d.txt",
-			f"ĐỔI TÊN {APP}/pkg/r.txt → {APP}/doc/r.txt",
-			f"lệnh: bench --site {frappe.local.site} migrate",
-			"lệnh: bench restart",
-			"Sau khi áp dụng, hệ thống sẽ restart bench (lệnh cuối).",
-			"Lệnh trong khối không hoàn tác được; hoàn tác chỉ trả lại phần file.",
-			f"Commit sẽ vào nhánh {doc.target_branch} của app {APP}.",
-			"Nhánh này không theo nhánh remote nào.",
-		]
-		first = f"khối 4 mục trong app {APP}."
-		self.assertEqual(self.content(result), self.expected(doc.name, first, lines))
-
-	def test_restart_line_iff_restart_listed(self):
-		# a `.py` item needs `restart`, any other file refuses it; a block of commands may list it alone
-		self.sandbox.commit_file(APP, "pkg/t.txt", "t\n")
-		self.sandbox.commit_file(APP, "pkg/t.py", "t = 1\n")
-		text = {"action": "edit", "path": f"{APP}/pkg/t.txt", "find": ["t"], "replace": ["u"]}
-		code = {"action": "edit", "path": f"{APP}/pkg/t.py", "find": ["t = 1"], "replace": ["t = 2"]}
-		site = frappe.local.site
-		restart_line = "<p>Sau khi áp dụng, hệ thống sẽ restart bench (lệnh cuối).</p>"
-		legacy_line = "<p>Sau khi áp dụng cần người chạy bench restart.</p>"
-		runs = {
-			"file, migrate": (lambda: self.run_block([text], [{"command": "migrate"}]), 0),
-			"py, migrate, restart": (
-				lambda: self.run_block([code], [{"command": "migrate"}, {"command": "restart"}]),
-				1,
-			),
-			"command migrate": (
-				lambda: self.run_tool("propose_bench_command", {"command": "migrate", "reason": "r"}),
-				0,
-			),
-			"commands migrate, restart": (
-				lambda: propose_change._propose_block(
-					[], [["--site", site, "migrate"], ["restart"]], "r", self.context()
-				),
-				1,
-			),
-			"commands restart": (
-				lambda: propose_change._propose_block([], [["restart"]], "r", self.context()),
-				1,
-			),
-		}
-		for shape, (run, count) in runs.items():
-			with self.subTest(shape=shape):
-				result = run()
-				self.assertTrue(result["ok"], result)
-				content = self.content(result)
-				# design-addendum-9 A9-1: the old sentence never, the new line once when `restart` is listed
-				self.assertEqual(
-					(
-						content.count("Sau khi áp dụng cần người chạy bench restart."),
-						content.count("Sau khi áp dụng, hệ thống sẽ restart bench (lệnh cuối)."),
-					),
-					(0, count),
-				)
-				self.assertEqual(content.count(restart_line), count)
-				self.assertNotIn(legacy_line, content)
-
-	def test_no_remote_url(self):
-		self.sandbox.add_remote(APP, url=REMOTE_URL, ahead=1)
-		commands = [{"command": "migrate"}, {"command": "restart"}]
-		content = self.content(self.run_block(self.four_kinds(), commands))
-		for secret in (REMOTE_URL, "x-token-FAKE", "host/r.git"):
-			with self.subTest(secret=secret):
-				self.assertNotIn(secret, content)
-		# `{tên}` and `{app}` of the first sentence go through `_shown` too (P7-10 point 4); the
-		# links carry the name as it is, so only the sentence is checked for the forged name
-		ctx = self.context()
-		forged = frappe._dict(
-			name="CP://T30",
-			change_kind=CHANGE_KIND_CODE,
-			app=REMOTE_URL,
-			operations=[frappe._dict(idx=1, operation=CHANGE_OP_CREATE, file_path=f"{APP}/pkg/x.md")],
-			command_list="[]",
-		)
-		forged_content = frappe.db.get_value("Comment", propose_change._comment(ctx, forged), "content")
-		self.assertIn('"></a> đang chờ duyệt: khối 1 mục trong app .</p>', forged_content)
-		for secret in (REMOTE_URL, "x-token-FAKE", "host/r.git"):
-			with self.subTest(forged=secret):
-				self.assertNotIn(secret, forged_content)
-		# the app is escaped after `_shown`; a block of only commands filters its name too
-		marked = frappe._dict(forged, name="CP-T30-HTML", app="<b>&x")
-		marked_content = frappe.db.get_value("Comment", propose_change._comment(ctx, marked), "content")
-		self.assertIn("khối 1 mục trong app &lt;b&gt;&amp;x.</p>", marked_content)
-		commands_only = frappe._dict(
-			name="CP://T30",
-			change_kind=CHANGE_KIND_COMMAND,
-			operations=[],
-			command_list='[["restart"]]',
-		)
-		commands_content = frappe.db.get_value(
-			"Comment", propose_change._comment(ctx, commands_only), "content"
-		)
-		self.assertIn('"></a> đang chờ duyệt: 1 lệnh bench.</p>', commands_content)
-
-	def test_command_only_first_sentence(self):
-		result = self.run_tool("propose_bench_command", {"command": "migrate", "reason": "r"})
-		self.assertTrue(result["ok"], result)
-		lines = [
-			"Gồm 0 sửa, 0 tạo, 0 xóa, 0 đổi tên; 1 lệnh.",
-			f"lệnh: bench --site {frappe.local.site} migrate",
-			"Lệnh trong khối không hoàn tác được; hoàn tác chỉ trả lại phần file.",
-		]
-		name = result["proposal"]
-		self.assertEqual(self.content(result), self.expected(name, "1 lệnh bench.", lines))
-
-	def test_fifty_items_all_paths_listed(self):
-		self.assertEqual(CHANGE_MAX_FILE_OPS, 50)
-		changes = [
-			{"action": "create", "path": f"{APP}/pkg/many/f{number:02d}.md", "content": "f\n"}
-			for number in range(50)
-		]
-		content = self.content(self.run_block(changes, []))
-		self.assertIn(f"đang chờ duyệt: khối 50 mục trong app {APP}.</p>", content)
-		self.assertIn("<p>Gồm 0 sửa, 50 tạo, 0 xóa, 0 đổi tên; 0 lệnh.</p>", content)
-		for change in changes:
-			with self.subTest(path=change["path"]):
-				self.assertEqual(content.count(f"<p>tạo {change['path']}</p>"), 1)
-
-	def test_mixed_block_first_sentence_counts_items(self):
-		self.sandbox.commit_file(APP, "pkg/t.py", "t = 1\n")
-		changes = [
-			{"action": "edit", "path": f"{APP}/pkg/t.py", "find": ["t = 1"], "replace": ["t = 2"]},
-			{"action": "create", "path": f"{APP}/pkg/m.md", "content": "m\n"},
-		]
-		commands = [{"command": "migrate"}, {"command": "build", "app": APP}, {"command": "restart"}]
-		content = self.content(self.run_block(changes, commands))
-		self.assertIn(f"đang chờ duyệt: khối 2 mục trong app {APP}.</p>", content)
-		self.assertNotIn("lệnh bench.</p>", content)
-		self.assertIn("<p>Gồm 1 sửa, 1 tạo, 0 xóa, 0 đổi tên; 3 lệnh.</p>", content)
-
-	def test_command_count_includes_restart(self):
-		site = frappe.local.site
-		result = propose_change._propose_block(
-			[], [["--site", site, "migrate"], ["restart"]], "r", self.context()
-		)
-		self.assertTrue(result["ok"], result)
-		content = self.content(result)
-		self.assertIn("đang chờ duyệt: 2 lệnh bench.</p>", content)
-		self.assertIn("<p>Gồm 0 sửa, 0 tạo, 0 xóa, 0 đổi tên; 2 lệnh.</p>", content)
-
-	def test_legacy_comment_unchanged(self):
-		"""A proposal without child rows and without `command_list` keeps today's comment byte for byte."""
-		ctx = self.context()
-		approve = frappe.utils.escape_html(
-			change_link.decision_path("CP-T30-OLD", change_link.ACTION_APPROVE)
-		)
-		reject = frappe.utils.escape_html(change_link.decision_path("CP-T30-OLD", change_link.ACTION_REJECT))
-		links = (
-			f'<p><a href="{approve}"><strong>Duyệt</strong></a> · '
-			f'<a href="{reject}"><strong>Từ chối</strong></a> · '
-			'<a href="/app/erp-ai-change-proposal/CP-T30-OLD">Xem nội dung thay đổi</a></p>'
-		)
-		head = '<p>Đề xuất <a href="/app/erp-ai-change-proposal/CP-T30-OLD">CP-T30-OLD</a> đang chờ duyệt: '
-		code = {
-			"name": "CP-T30-OLD",
-			"change_kind": CHANGE_KIND_CODE,
-			"app": APP,
-			"target_branch": "develop",
-			"upstream_ref": "",
-		}
-		cases = {
-			"edit .py": (
-				{**code, "file_path": f"{APP}/pkg/<m>.py", "is_new_file": 0},
-				head + f"sửa <code>{APP}/pkg/&lt;m&gt;.py</code>.</p>"
-				f"<p>Commit sẽ vào nhánh develop của app {APP}.</p>"
-				"<p>Nhánh này không theo nhánh remote nào.</p>"
-				"<p>Sau khi áp dụng cần người chạy bench restart.</p>" + links,
-			),
-			"new file": (
-				{**code, "file_path": f"{APP}/pkg/n.md", "is_new_file": 1},
-				head + f"tạo <code>{APP}/pkg/n.md</code>.</p>"
-				f"<p>Commit sẽ vào nhánh develop của app {APP}.</p>"
-				"<p>Nhánh này không theo nhánh remote nào.</p>" + links,
-			),
-			"command": (
-				{"name": "CP-T30-OLD", "change_kind": CHANGE_KIND_COMMAND, "command_list": ""},
-				head + "lệnh <code>bench </code>.</p><p>Lệnh bench không hoàn tác được.</p>" + links,
-			),
-		}
-		for shape, (fields, expected) in cases.items():
-			with self.subTest(shape=shape):
-				name = propose_change._comment(ctx, frappe._dict(fields))
-				self.assertEqual(frappe.db.get_value("Comment", name, "content"), expected)
-
-
-class TestCommentSnapshot(FrappeTestCase):
-	"""CHG-008 T1 (AC-10): each branch of the first sentence of `_comment`, pinned byte for byte with
-	file names, an app and a command carrying `<&"`, written by hand before the target moved to
-	`change_text.proposal_target`."""
-
-	setUp = TestProposeChange.setUp
-	context = TestProposeChange.context
-
-	def test_each_branch_byte_for_byte(self):
-		ctx = self.context(one_click_approval=False)
-		marked = 'custom_app/pkg/<&">'
-		git = {"change_kind": CHANGE_KIND_CODE, "target_branch": "develop", "upstream_ref": ""}
-		created = [frappe._dict(idx=1, operation=CHANGE_OP_CREATE, file_path=f"{marked}.md")]
-
-		def head(name):
-			return f'<p>Đề xuất <a href="/app/erp-ai-change-proposal/{name}">{name}</a> đang chờ duyệt: '
-
-		def tail(name):
-			return f'<p><a href="/app/erp-ai-change-proposal/{name}">Mở đề xuất để Duyệt hoặc Từ chối</a></p>'
-
-		cases = {
-			"block of items": (
-				{**git, "name": "CP-SNAP-1", "app": 'app<&">', "operations": created, "command_list": "[]"},
-				head("CP-SNAP-1") + "khối 1 mục trong app app&lt;&amp;&quot;&gt;.</p>"
-				"<p>Gồm 0 sửa, 1 tạo, 0 xóa, 0 đổi tên; 0 lệnh.</p>"
-				"<p>tạo custom_app/pkg/&lt;&amp;&quot;&gt;.md</p>"
-				"<p>Commit sẽ vào nhánh develop của app app&lt;&amp;&quot;&gt;.</p>"
-				"<p>Nhánh này không theo nhánh remote nào.</p>" + tail("CP-SNAP-1"),
-			),
-			"block of items, app with a URL": (
-				{
-					**git,
-					"name": "CP-SNAP-6",
-					"app": "https://h/r",
-					"operations": created,
-					"command_list": "[]",
-				},
-				head("CP-SNAP-6") + "khối 1 mục trong app .</p>"
-				"<p>Gồm 0 sửa, 1 tạo, 0 xóa, 0 đổi tên; 0 lệnh.</p>"
-				"<p>tạo custom_app/pkg/&lt;&amp;&quot;&gt;.md</p>"
-				"<p>Nhánh này không theo nhánh remote nào.</p>" + tail("CP-SNAP-6"),
-			),
-			"block of commands": (
-				{
-					"name": "CP-SNAP-2",
-					"change_kind": CHANGE_KIND_COMMAND,
-					"operations": [],
-					"command_list": json.dumps([["--site", 's<&">', "migrate"], ["restart"]]),
-				},
-				head("CP-SNAP-2") + "2 lệnh bench.</p>"
-				"<p>Gồm 0 sửa, 0 tạo, 0 xóa, 0 đổi tên; 2 lệnh.</p>"
-				"<p>lệnh: bench --site s&lt;&amp;&quot;&gt; migrate</p>"
-				"<p>lệnh: bench restart</p>"
-				"<p>Sau khi áp dụng, hệ thống sẽ restart bench (lệnh cuối).</p>"
-				"<p>Lệnh trong khối không hoàn tác được; hoàn tác chỉ trả lại phần file.</p>"
-				+ tail("CP-SNAP-2"),
-			),
-			"edit": (
-				{**git, "name": "CP-SNAP-3", "app": APP, "file_path": f"{marked}.py", "is_new_file": 0},
-				head("CP-SNAP-3") + "sửa <code>custom_app/pkg/&lt;&amp;&quot;&gt;.py</code>.</p>"
-				"<p>Commit sẽ vào nhánh develop của app custom_app.</p>"
-				"<p>Nhánh này không theo nhánh remote nào.</p>"
-				"<p>Sau khi áp dụng cần người chạy bench restart.</p>" + tail("CP-SNAP-3"),
-			),
-			"new file": (
-				{**git, "name": "CP-SNAP-4", "app": APP, "file_path": f"{marked}.md", "is_new_file": 1},
-				head("CP-SNAP-4") + "tạo <code>custom_app/pkg/&lt;&amp;&quot;&gt;.md</code>.</p>"
-				"<p>Commit sẽ vào nhánh develop của app custom_app.</p>"
-				"<p>Nhánh này không theo nhánh remote nào.</p>" + tail("CP-SNAP-4"),
-			),
-			"command": (
-				{"name": "CP-SNAP-5", "change_kind": CHANGE_KIND_COMMAND, "command_list": None},
-				head("CP-SNAP-5") + "lệnh <code>bench </code>.</p>"
-				"<p>Lệnh bench không hoàn tác được.</p>" + tail("CP-SNAP-5"),
-			),
-		}
-		for shape, (fields, expected) in cases.items():
-			with self.subTest(shape=shape):
-				name = propose_change._comment(ctx, frappe._dict(fields))
-				self.assertEqual(frappe.db.get_value("Comment", name, "content"), expected)
-
-
-class TestOneClickGate(FrappeTestCase):
-	"""FEAT-007 T89: the proposal comment signs an approval link only while switch (5) is on."""
-
-	setUp = TestProposeChange.setUp
-	context = TestProposeChange.context
-	run_tool = TestProposeChange.run_tool
-	comments = TestProposeChange.comments
-	change = TestProposeChange.change
-	block = TestProposeBlock.block
-
-	def content(self, result):
-		(comment,) = [row for row in self.comments() if row.name == result["comment"]]
-		return comment.content
-
-	def test_switch_off_comment_has_no_decision_links(self):
-		changes = [
-			{"action": "create", "path": f"{APP}/pkg/n1.md", "content": "n\n"},
-			{"action": "create", "path": f"{APP}/pkg/n2.md", "content": "n\n"},
-			{"action": "create", "path": f"{APP}/pkg/n3.md", "content": "n\n"},
-		]
-		results = (
-			self.change(["x = 1"], ["x = 2"], one_click_approval=False),
-			self.block(changes, one_click_approval=False),
-		)
-		for result in results:
-			with self.subTest(result=result):
-				self.assertTrue(result["ok"], result)
-				content = self.content(result)
-				form = f"/app/erp-ai-change-proposal/{result['proposal']}"
-				self.assertNotIn(change_link.SIGNATURE_MARK, content)
-				self.assertNotIn("<strong>Duyệt</strong>", content)
-				self.assertNotIn("<strong>Từ chối</strong>", content)
-				self.assertTrue(
-					content.endswith(f'<p><a href="{form}">{propose_change.OPEN_PROPOSAL_LABEL}</a></p>'),
-					content,
-				)
-
-	def test_switch_off_never_signs(self):
-		with patch.object(change_link, "decision_path", wraps=change_link.decision_path) as signed:
-			result = self.change(["x = 1"], ["x = 2"], one_click_approval=False)
-		self.assertTrue(result["ok"], result)
-		signed.assert_not_called()
-
-	def test_switch_on_comment_matches_feat004_links(self):
-		result = self.change(["x = 1"], ["x = 2"], one_click_approval=True)
-		name = result["proposal"]
-		escape = frappe.utils.escape_html
-		approve = change_link.decision_path(name, change_link.ACTION_APPROVE)
-		reject = change_link.decision_path(name, change_link.ACTION_REJECT)
-		form = f"/app/erp-ai-change-proposal/{name}"
-		self.assertTrue(
-			self.content(result).endswith(
-				f'<p><a href="{escape(approve)}"><strong>Duyệt</strong></a> · '
-				f'<a href="{escape(reject)}"><strong>Từ chối</strong></a> · '
-				f'<a href="{escape(form)}">Xem nội dung thay đổi</a></p>'
-			)
-		)
-		self.assertNotIn(propose_change.OPEN_PROPOSAL_LABEL, self.content(result))
 
 
 class TestPendingLine(FrappeTestCase):
@@ -2231,8 +1766,8 @@ class TestPendingLine(FrappeTestCase):
 		self.assertIsNone(analysis)
 		self.assertEqual(sections[write_ticket.SECTION_DONE], [])
 		self.assertEqual(sections[write_ticket.SECTION_DECIDE], [])
-		# the proposal keeps its own comment (AC-33)
-		self.assertEqual([row.name for row in self.comments()], [result["comment"]])
+		# CHG-021: the proposal writes no comment; its card in the panel carries the buttons
+		self.assertEqual(self.comments(), [])
 
 	def test_insert_outside_guidance_run_collects_nothing(self):
 		other = self.open_run("run-other")

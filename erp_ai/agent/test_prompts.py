@@ -376,11 +376,11 @@ class TestReasonSystem(FrappeTestCase):
 			"Không bao giờ nói script đã chạy",
 		):
 			self.assertIn(anchor, block)
-		# CHG-010 final review F-8: ACT_NOW_BLOCK says the buttons sit in the tool's comment; for a script they do not,
-		# so the console block ends on that correction, read before ACT_NOW_BLOCK.
+		# CHG-010 final review F-8, CHG-021: the console block ends on where a script's buttons sit (its card in the
+		# panel), read before ACT_NOW_BLOCK.
 		self.assertTrue(
 			block.endswith(
-				"\n- Với script console, nút Duyệt chỉ nằm trong khung Trao đổi với bot, không nằm trong comment."
+				"\n- Với script console, nút Duyệt chỉ nằm trên thẻ đề xuất trong khung Trao đổi với bot."
 			)
 		)
 

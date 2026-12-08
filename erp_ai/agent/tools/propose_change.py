@@ -9,7 +9,7 @@ import os
 
 import frappe
 
-from erp_ai.agent import change_link, change_text
+from erp_ai.agent import change_text
 from erp_ai.agent.agent_write_guard import allow_agent_write
 from erp_ai.agent.tools import change_guard, source
 from erp_ai.agent.tools.registry import CONSOLE_GROUP, ToolContext, ToolSpec
@@ -35,12 +35,9 @@ REASON_MAX_CHARS = 1000
 PATH_MAX_CHARS = 300
 APP_MAX_CHARS = 100
 DIFF_CONTEXT_LINES = 3
-COMMENT_DOCTYPE = "Comment"
-OPEN_PROPOSAL_LABEL = "Mở đề xuất để Duyệt hoặc Từ chối"
 NO_INSTRUCTOR = "không có người ra lệnh"
 # Design table 3.1: these sentences are the contract with the model and the tests.
 NO_PERMISSION = "thiếu quyền tạo đề xuất"
-NO_COMMENT_PERMISSION = "thiếu quyền tạo comment"
 NOT_FOUND = "file không tồn tại"
 NOT_UTF8 = source.TEXT_NOT_UTF8
 EDIT_SHAPE = "find và replace phải cùng số phần tử, ít nhất 1"
@@ -62,12 +59,11 @@ EXECUTABLE_BITS = 0o111
 LEGACY_EDIT_KEYS = ("path", "find", "replace")
 # CHG-002 design 3.1: the fields of one item of `commands`.
 COMMAND_FIELDS = {"command", "app"}
-# The "Chờ duyệt" line of a code or command proposal in the guidance comment (design-w1-fixes-20 Điểm 2.2): these
+# The "Chờ duyệt" line of a code or command proposal in the guidance message (design-w1-fixes-20 Điểm 2.2): these
 # kinds have no "Duyệt ngay" button (AC-39 (3)); the label is the fixed kind, never an argument (B-3).
 PENDING_LINE = "Đề xuất {proposal} ({label}): duyệt ở form đề xuất, không có nút Duyệt ngay."
 PENDING_KINDS = (CHANGE_KIND_CODE, CHANGE_KIND_COMMAND)
-# CHG-010: a console proposal is decided only in the bot panel: no signed link, no form link to approve.
-CONSOLE_COMMENT_LINE = "Duyệt hoặc Từ chối bằng nút trong khung Trao đổi với bot; script không hoàn tác được."
+# CHG-010: a console proposal is decided only in the bot panel.
 CONSOLE_PENDING_LINE = "Đề xuất {proposal} (script console): duyệt bằng nút trong khung Trao đổi với bot."
 
 
@@ -84,8 +80,6 @@ def _entry_refusal(ctx: ToolContext) -> dict | None:
 		return _fail(NO_INSTRUCTOR)
 	if not frappe.has_permission(PROPOSAL_DOCTYPE, "create"):
 		return _fail(NO_PERMISSION)
-	if not frappe.has_permission(COMMENT_DOCTYPE, "create"):
-		return _fail(NO_COMMENT_PERMISSION)
 	return None
 
 
@@ -124,41 +118,6 @@ def _diff(rel_path: str, before: str, after: str, tofile: str | None = None) -> 
 	return "".join(line if line.endswith("\n") else line + "\n" for line in lines)
 
 
-def _comment(ctx: ToolContext, proposal) -> str:
-	"""One ticket comment (design 3.8): the escaped first sentence, the notes of design 3.9 and the
-	Duyệt / Từ chối links (only while switch (5) is on; otherwise one link to the form); returns the Comment name.
-
-	The first sentence comes from `change_text.proposal_target` (CHG-008 design 3.4), shared with the panel card:
-	a block (CHG-002 design 3.7) says `khối {n} mục trong app {app}` or `{m} lệnh bench`, any other proposal
-	names its file or command. A block's name goes through `change_text._shown` (no URL).
-	"""
-	escape = frappe.utils.escape_html
-	name = proposal.name
-	text, code = change_text.proposal_target(proposal)
-	target = escape(text) if code is None else f"{escape(text)} <code>{escape(code)}</code>"
-	# a block shows its name through `_shown` (no URL), any other proposal its plain name
-	if proposal.get("operations") or proposal.get("command_list"):
-		name = change_text._shown(proposal.name)
-	form = f"/app/erp-ai-change-proposal/{proposal.name}"
-	html = f'<p>Đề xuất <a href="{escape(form)}">{escape(name)}</a> đang chờ duyệt: {target}.</p>'
-	html += "".join(f"<p>{escape(line)}</p>" for line in change_text.proposal_notes(proposal))
-	if change_text.is_console(proposal):
-		html += (
-			f'<p><a href="{escape(form)}">Xem nội dung thay đổi</a></p><p>{escape(CONSOLE_COMMENT_LINE)}</p>'
-		)
-	elif ctx.one_click_approval:
-		approve = change_link.decision_path(proposal.name, change_link.ACTION_APPROVE)
-		reject = change_link.decision_path(proposal.name, change_link.ACTION_REJECT)
-		html += (
-			f'<p><a href="{escape(approve)}"><strong>Duyệt</strong></a> · '
-			f'<a href="{escape(reject)}"><strong>Từ chối</strong></a> · '
-			f'<a href="{escape(form)}">Xem nội dung thay đổi</a></p>'
-		)
-	else:
-		html += f'<p><a href="{escape(form)}">{OPEN_PROPOSAL_LABEL}</a></p>'
-	return frappe.get_doc(TICKET_DOCTYPE, ctx.ticket_name).new_comment(html)
-
-
 def pending_line(proposal) -> str:
 	"""The raw "Chờ duyệt" line of a code or command proposal: its name and kind, no argument (AD3.md:130)."""
 	if proposal.change_kind not in PENDING_KINDS:
@@ -169,8 +128,9 @@ def pending_line(proposal) -> str:
 
 
 def _insert(ctx: ToolContext, values: dict) -> dict:
-	"""The one insert of a proposal (ADR-031 QĐ 3): the record, its comment (AC-33) and, in a guidance run, its line
-	of "Chờ duyệt" (AD3-5: the only place that line is added)."""
+	"""The one insert of a proposal (ADR-031 QĐ 3): the record and, in a guidance run, its line of "Chờ duyệt"
+	(AD3-5: the only place that line is added). CHG-021: no ticket comment; the proposal's card in the panel carries
+	its buttons."""
 	proposal = frappe.get_doc(
 		{
 			"doctype": PROPOSAL_DOCTYPE,
@@ -183,10 +143,9 @@ def _insert(ctx: ToolContext, values: dict) -> dict:
 	# ADR-023 QĐ 5 valid path 2: the only opening of the proposal guard for the agent account.
 	with allow_agent_write():
 		proposal.insert()
-	comment = _comment(ctx, proposal)
 	if collecting(ctx.run_id):
 		collect(ctx.run_id, SECTION_PENDING, pending_line(proposal))
-	return {"ok": True, "proposal": proposal.name, "status": proposal.change_status, "comment": comment}
+	return {"ok": True, "proposal": proposal.name, "status": proposal.change_status}
 
 
 def _is_text_list(value) -> bool:
@@ -376,7 +335,7 @@ def _propose_block(changes: list, commands: list, reason: str, ctx: ToolContext)
 	Step 2 turns each item into a `FileOp`; step 2b builds the joined `diff_text` once (design-addendum-1
 	A-1.5); step 3 is `check_block` at proposal time, whose paths and git state are the ones stored; step 4
 	inserts one parent with one child row per item and exactly that `diff_text`. Every refusal comes before
-	the insert: 0 proposals, 0 comments. `commands` are argv lists passed on to `check_block` and stored in
+	the insert: 0 proposals. `commands` are argv lists passed on to `check_block` and stored in
 	`command_list` in order; a block with only commands carries no git field and no `branch`.
 	"""
 	if not isinstance(changes, list):

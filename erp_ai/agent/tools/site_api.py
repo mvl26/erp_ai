@@ -402,22 +402,22 @@ def _snapshot_row(row) -> dict:
 	}
 
 
-def _snapshot(doc, fields) -> dict:
+def snapshot(doc, fields) -> dict:
 	"""The record's name and each of `fields` as held by `doc`, child tables as rows in `idx` order; secret fields
 	are left out on the record and on every row, nothing is cut."""
 	if doc.doctype == USER_DOCTYPE:
 		fields = SNAPSHOT_TABLES[USER_DOCTYPE]
 	tables = {field.fieldname for field in doc.meta.get_table_fields()}
-	snapshot = {"name": doc.name}
+	taken = {"name": doc.name}
 	for field in fields:
 		if _is_secret(doc.meta, field):
 			continue
 		if field in tables:
 			rows = sorted(doc.get(field) or [], key=lambda row: row.idx or 0)
-			snapshot[field] = [_snapshot_row(row) for row in rows]
+			taken[field] = [_snapshot_row(row) for row in rows]
 		else:
-			snapshot[field] = _snapshot_value(doc.get(field))
-	return snapshot
+			taken[field] = _snapshot_value(doc.get(field))
+	return taken
 
 
 def _write(doctype: str, save) -> dict:
@@ -427,7 +427,7 @@ def _write(doctype: str, save) -> dict:
 	longer be undone."""
 	frappe.db.savepoint(SAVEPOINT)
 	try:
-		name, value_before, value_after, snapshot = save()
+		name, value_before, value_after, full = save()
 	except Exception as exc:
 		if not rollback_to_savepoint(SAVEPOINT):
 			frappe.log_error(
@@ -445,8 +445,8 @@ def _write(doctype: str, save) -> dict:
 	}
 	if committed:
 		result["committed"] = True
-	if snapshot is not None:
-		result["_snapshot"] = snapshot
+	if full is not None:
+		result["_snapshot"] = full
 	return result
 
 
@@ -504,7 +504,7 @@ def create_record(args: dict, ctx: ToolContext) -> dict:
 	def save():
 		written = {**values, **_forced_values(doctype, ctx)}
 		doc = frappe.get_doc({**written, "doctype": doctype}).insert()
-		after = _snapshot(doc, _snapshot_fields(doctype, values))
+		after = snapshot(doc, _snapshot_fields(doctype, values))
 		return doc.name, None, _shown(doc, written), {"before": None, "after": after}
 
 	return _write(doctype, save)
@@ -534,10 +534,10 @@ def update_record(args: dict, ctx: ToolContext) -> dict:
 			frappe.throw("chứng từ đã submit hoặc đã hủy, không sửa qua công cụ")
 		written = {**values, **_forced_values(doctype, ctx)}
 		value_before = _shown(doc, written)
-		before = _snapshot(doc, _snapshot_fields(doctype, values))
+		before = snapshot(doc, _snapshot_fields(doctype, values))
 		doc.update(written)
 		doc.save()
-		after = _snapshot(doc, _snapshot_fields(doctype, values))
+		after = snapshot(doc, _snapshot_fields(doctype, values))
 		return doc.name, value_before, _shown(doc, written), {"before": before, "after": after}
 
 	return _write(doctype, save)
@@ -561,7 +561,7 @@ def delete_record(args: dict, ctx: ToolContext) -> dict:
 	def delete():
 		doc = frappe.get_doc(doctype, name)
 		value_before = _deleted_values(doc)
-		before = _snapshot(doc, _filled_fields(doc.as_dict(no_private_properties=True)))
+		before = snapshot(doc, _filled_fields(doc.as_dict(no_private_properties=True)))
 		frappe.delete_doc(doctype, name)
 		return name, value_before, None, {"before": before, "after": None}
 
@@ -582,9 +582,9 @@ def submit_record(args: dict, ctx: ToolContext) -> dict:
 	def run():
 		doc = frappe.get_doc(doctype, name)
 		value_before = {"docstatus": doc.docstatus}
-		before = _snapshot(doc, ("docstatus",))
+		before = snapshot(doc, ("docstatus",))
 		getattr(doc, action)()
-		after = _snapshot(doc, ("docstatus",))
+		after = snapshot(doc, ("docstatus",))
 		return doc.name, value_before, {"docstatus": doc.docstatus}, {"before": before, "after": after}
 
 	return _write(doctype, run)

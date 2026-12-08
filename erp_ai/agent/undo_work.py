@@ -1,0 +1,319 @@
+"""CHG-022: what the "Gỡ" button undoes of the bot's work on a ticket, and what it keeps; this part only reads.
+
+The bot's work is the ok entries of the ticket's `reason` rows of ERP AI Log; a generic write keeps its full values
+before and after in the same row's `value_before`/`value_after`, under `<tool>#<n>`. An earlier undo is an ok
+`undo_bot_work` entry of a `bot_action` row: the bot's writes of that record up to it are not listed again.
+"""
+
+import hashlib
+import json
+from dataclasses import dataclass
+
+import frappe
+
+from erp_ai.agent.run_log import ENTRY_TYPE_BOT_ACTION
+from erp_ai.agent.tools import site_api
+from erp_ai.constants import (
+	AGENT_USER,
+	CHANGE_KIND_COMMAND,
+	CHANGE_STATUS_APPLIED,
+	CHANGE_STATUS_APPLYING,
+	CHANGE_STATUS_APPROVED,
+	CHANGE_STATUS_PENDING,
+	CHANGE_STATUS_UNDOING,
+	LOG_DOCTYPE,
+	PROPOSAL_DOCTYPE,
+)
+
+TOOL_UNDO = "undo_bot_work"
+ENTRY_TYPE_REASON = "reason"
+CREATE_TOOLS = ("api_create_record", "create_task")
+UPDATE_TOOL = "api_update_record"
+METHOD_TOOL = "api_call_method"
+# The tools whose call keeps its full snapshot under `<tool>#<n>`: runner.GENERIC_WRITE_TOOLS, kept equal by a test
+# rather than imported, so reading this list never loads the runner (the model gateway and every tool).
+SNAPSHOT_TOOLS = ("api_create_record", "api_update_record", "api_delete_record", "api_submit_record")
+KIND_DELETE = "delete"
+KIND_RESTORE = "restore"
+REASON_SUBMITTED = "đã submit"
+REASON_PERSON_EDIT = "người đã sửa sau bot"
+REASON_BY_HAND = "gỡ tay"
+REASON_NO_OLD_VALUE = "thiếu giá trị cũ"
+REASON_UNKNOWN = "không rõ bản ghi"
+REASON_PROPOSAL_CARD = "dùng nút trên thẻ đề xuất"
+REASON_NOT_UNDOABLE = "không hoàn tác được"
+# The bot's work this button never undoes, whatever the record holds now, and why.
+KEPT_TOOL_REASONS = {
+	METHOD_TOOL: "gọi hàm, không biết đã đổi gì",
+	"api_delete_record": "bot đã xóa, khôi phục tay từ Deleted Document",
+	"api_submit_record": REASON_SUBMITTED,
+}
+WORK_TOOLS = (*CREATE_TOOLS, UPDATE_TOOL, *KEPT_TOOL_REASONS)
+# A DocType the bot created is not deleted here: its table and every record in it would go too.
+BY_HAND_DOCTYPES = ("DocType",)
+# A proposal not done yet or applied: its own card rejects or undoes it.
+KEPT_PROPOSAL_STATUSES = (
+	CHANGE_STATUS_PENDING,
+	CHANGE_STATUS_APPROVED,
+	CHANGE_STATUS_APPLYING,
+	CHANGE_STATUS_UNDOING,
+	CHANGE_STATUS_APPLIED,
+)
+TOKEN_LENGTH = 16
+
+
+@dataclass(frozen=True)
+class _Write:
+	"""One ok call of the bot on a record: its entry, the log row holding it, and its snapshots."""
+
+	tool: str
+	row: str
+	entry: dict
+	before: dict | None = None
+	after: dict | None = None
+	# a generic write whose snapshot could not be told apart from the others of its row
+	unpaired: bool = False
+
+
+def plan(ticket: str) -> dict:
+	"""The bot's work on `ticket` that "Gỡ" undoes, and what it keeps: `{"undo", "keep", "token"}`.
+
+	Each record the bot wrote (since its newest undo) gives at most one item: a record it created a `delete` item,
+	one it only changed a `restore` item (`fields`: each field's value before the bot's first change of it, `after`:
+	its value after the bot's last), or a kept item (`kind` "", with `reason`). A record no longer there is not
+	listed. The ticket's proposals not done yet or applied are kept. `undo` and the kept records are newest bot write
+	first. `token` changes whenever `undo` does, or a newer bot write is made on one of its records.
+	"""
+	undo, keep, stamps = [], [], []
+	for (doctype, name), writes in reversed(_bot_writes(ticket).items()):
+		item = _item(doctype, name, writes)
+		if item is None:
+			continue
+		if item["kind"]:
+			undo.append(item)
+			stamps.append((doctype, name, item["kind"], writes[-1].row))
+		else:
+			keep.append(item)
+	keep.extend(_kept_proposals(ticket))
+	return {"undo": undo, "keep": keep, "token": _token(stamps)}
+
+
+def _bot_writes(ticket: str) -> dict:
+	"""`{(doctype, name): [_Write]}` of the bot's ok writes on `ticket` since each record's newest undo, oldest first;
+	the dict is in the order of each record's newest write."""
+	writes = {}
+	rows = frappe.get_all(
+		LOG_DOCTYPE,
+		filters={"ticket": ticket, "entry_type": ("in", (ENTRY_TYPE_REASON, ENTRY_TYPE_BOT_ACTION))},
+		fields=["name", "entry_type", "actions", "value_before", "value_after"],
+		order_by="creation asc, name asc",
+	)
+	for row in rows:
+		entries = _loaded(row.actions, list)
+		if row.entry_type == ENTRY_TYPE_BOT_ACTION:
+			for entry in entries:
+				if _is_ok(entry, (TOOL_UNDO,)):
+					writes.pop(_record(entry), None)
+			continue
+		for write in _row_writes(row, entries):
+			record = _record(write.entry)
+			# moved to the end: the dict stays in the order of each record's newest write
+			writes[record] = [*writes.pop(record, []), write]
+	return writes
+
+
+def _row_writes(row, entries: list) -> list:
+	"""The bot's ok writes in one `reason` row, each with its snapshots.
+
+	In one reason row: the ok entries of a generic write tool, in order, pair with the snapshot keys "<tool>#<n>" of
+	that tool whose snapshot "name" is the entry's name, in n order. The key's n may not equal the entry's position
+	(notices are put at the head of `actions` after numbering). Counts that differ for a (tool, name) → each of those
+	entries is kept with "không rõ bản ghi".
+	"""
+	before, after = _loaded(row.value_before, dict), _loaded(row.value_after, dict)
+	work = [entry for entry in entries if _is_ok(entry, WORK_TOOLS)]
+	entries_of = {}
+	for index, entry in enumerate(work):
+		if entry["tool"] in SNAPSHOT_TOOLS:
+			entries_of.setdefault((entry["tool"], _record(entry)[1]), []).append(index)
+	keys = {}
+	for (tool, name), indexes in entries_of.items():
+		named = _snapshot_keys(tool, before, after).get(name, [])
+		for position, index in enumerate(indexes):
+			keys[index] = named[position] if len(named) == len(indexes) else None
+	return [
+		_Write(
+			entry["tool"],
+			row.name,
+			entry,
+			before=before.get(keys[index]) if keys.get(index) else None,
+			after=after.get(keys[index]) if keys.get(index) else None,
+			unpaired=index in keys and keys[index] is None,
+		)
+		for index, entry in enumerate(work)
+	]
+
+
+def _snapshot_keys(tool: str, before: dict, after: dict) -> dict:
+	"""`{record name: [key]}` of the keys `<tool>#<n>` of one row's snapshots, each list in n order."""
+	numbered = []
+	for key in {**before, **after}:
+		prefix, _, number = key.partition("#")
+		if prefix == tool and number.isdigit():
+			numbered.append((int(number), key))
+	by_name = {}
+	for _number, key in sorted(numbered):
+		snapshot = after.get(key) or before.get(key)
+		if isinstance(snapshot, dict):
+			by_name.setdefault(str(snapshot.get("name")), []).append(key)
+	return by_name
+
+
+def _item(doctype: str, name: str, writes: list) -> dict | None:
+	"""The one item of a record the bot wrote, or None when the record is no longer there or the bot changed none
+	of its fields. The item names the record as the log does, so an undo entry for it matches it again."""
+	tools = {write.tool for write in writes}
+	for tool, reason in KEPT_TOOL_REASONS.items():
+		if tool in tools:
+			return _kept(doctype, name, reason, f"Hàm {name}" if tool == METHOD_TOOL else None)
+	if any(write.unpaired for write in writes):
+		return _kept(doctype, name, REASON_UNKNOWN)
+	try:
+		doc = frappe.get_doc(doctype, name)
+	# ImportError: its DocType is gone too (Frappe finds no controller for it)
+	except (frappe.DoesNotExistError, ImportError):
+		return None
+	if tools & set(CREATE_TOOLS):
+		return _delete_item(doc, doctype, name)
+	return _restore_item(doc, doctype, name, writes)
+
+
+def _delete_item(doc, doctype: str, name: str) -> dict:
+	"""A record the bot created: deleted, unless it is a DocType, submitted, or a person changed it since."""
+	if doctype in BY_HAND_DOCTYPES:
+		return _kept(doctype, name, REASON_BY_HAND)
+	if doc.docstatus != 0:
+		return _kept(doctype, name, REASON_SUBMITTED)
+	if doc.modified_by != AGENT_USER:
+		return _kept(doctype, name, REASON_PERSON_EDIT)
+	return {"doctype": doctype, "name": name, "kind": KIND_DELETE, "label": f"Xóa {doctype} {name}"}
+
+
+def _restore_item(doc, doctype: str, name: str, writes: list) -> dict | None:
+	"""A record the bot only changed: each changed field back to its value before the bot's first change of it,
+	unless the record is submitted, an old value is missing, or a field no longer holds what the bot left."""
+	if doc.docstatus != 0:
+		return _kept(doctype, name, REASON_SUBMITTED)
+	values = _restore_values(writes)
+	if values is None:
+		return _kept(doctype, name, REASON_NO_OLD_VALUE)
+	fields, after = values
+	if not fields:
+		return None
+	current = site_api.snapshot(doc, list(fields))
+	current.pop("name", None)
+	if current != after:
+		return _kept(doctype, name, REASON_PERSON_EDIT)
+	meta = frappe.get_meta(doctype)
+	labels = ", ".join(meta.get_label(field) for field in fields)
+	return {
+		"doctype": doctype,
+		"name": name,
+		"kind": KIND_RESTORE,
+		"label": f"Trả lại {doctype} {name}: {labels}",
+		"fields": fields,
+		"after": after,
+	}
+
+
+def _restore_values(writes: list) -> tuple[dict, dict] | None:
+	"""`(fields, after)` of the bot's updates of one record, oldest first; None when a changed field has no value
+	before the bot's first change of it or after its last."""
+	fields, after = {}, {}
+	for write in writes:
+		before_snapshot, after_snapshot = write.before or {}, write.after or {}
+		changed = _changed_fields(write.entry, before_snapshot, after_snapshot)
+		if changed is None:
+			return None
+		for field in changed:
+			if field not in after_snapshot or (field not in fields and field not in before_snapshot):
+				return None
+			if field not in fields:
+				fields[field] = before_snapshot[field]
+			after[field] = after_snapshot[field]
+	return fields, after
+
+
+def _changed_fields(entry: dict, before_snapshot: dict, after_snapshot: dict) -> list | None:
+	"""The fields one update changed: its snapshot's, and each one its entry shows with another value after (a value
+	the tool forced); None when the runner cut the entry's values."""
+	shown_before, shown_after = entry.get("value_before"), entry.get("value_after")
+	if not isinstance(shown_before, dict) or not isinstance(shown_after, dict):
+		return None
+	changed = [field for field in {**before_snapshot, **after_snapshot} if field != "name"]
+	changed.extend(
+		field
+		for field, value in shown_after.items()
+		if field != "name" and field not in changed and shown_before.get(field) != value
+	)
+	return changed
+
+
+def _kept_proposals(ticket: str) -> list:
+	rows = frappe.get_all(
+		PROPOSAL_DOCTYPE,
+		# list filters: a dict keyed by a state field reads as a write of it (ADR-012 architecture rule)
+		filters=[["ticket", "=", ticket], ["change_status", "in", KEPT_PROPOSAL_STATUSES]],
+		fields=["name", "change_status", "change_kind"],
+		order_by="creation asc, name asc",
+	)
+	return [
+		_kept(
+			PROPOSAL_DOCTYPE,
+			row.name,
+			REASON_NOT_UNDOABLE
+			if row.change_status == CHANGE_STATUS_APPLIED and row.change_kind == CHANGE_KIND_COMMAND
+			else REASON_PROPOSAL_CARD,
+			f"Đề xuất {row.name}",
+		)
+		for row in rows
+	]
+
+
+def _kept(doctype: str, name: str, reason: str, label: str | None = None) -> dict:
+	return {
+		"doctype": doctype,
+		"name": name,
+		"kind": "",
+		"label": label or f"{doctype} {name}",
+		"reason": reason,
+	}
+
+
+def _token(stamps: list) -> str:
+	"""First TOKEN_LENGTH hex digits of the sha256 of `[(doctype, name, kind, newest log row)]` of the undo list."""
+	text = json.dumps(stamps, ensure_ascii=False)
+	return hashlib.sha256(text.encode("utf-8")).hexdigest()[:TOKEN_LENGTH]
+
+
+def _is_ok(entry, tools: tuple) -> bool:
+	return (
+		isinstance(entry, dict)
+		and entry.get("tool") in tools
+		and entry.get("ok") is True
+		and bool(entry.get("doctype"))
+		and bool(entry.get("name"))
+	)
+
+
+def _record(entry: dict) -> tuple[str, str]:
+	return str(entry["doctype"]), str(entry["name"])
+
+
+def _loaded(text, kind: type):
+	"""The JSON `text` of a log column as `kind` (list or dict); empty when it is not one."""
+	try:
+		value = json.loads(text) if text else None
+	except ValueError:
+		return kind()
+	return value if isinstance(value, kind) else kind()

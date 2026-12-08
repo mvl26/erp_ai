@@ -1,0 +1,482 @@
+"""CHG-022: the list of the bot's work on a ticket that "Gỡ" undoes, and what it keeps (`undo_work.plan`)."""
+
+import frappe
+from frappe.tests.utils import FrappeTestCase
+from helpdesk.test_utils import make_ticket
+
+from erp_ai.agent import run_log, runner, undo_work
+from erp_ai.agent.undo_work import TOOL_UNDO, plan
+from erp_ai.constants import (
+	AGENT_USER,
+	CHANGE_KIND_CODE,
+	CHANGE_KIND_COMMAND,
+	CHANGE_STATUS_APPLIED,
+	CHANGE_STATUS_PENDING,
+	CHANGE_STATUS_REJECTED,
+	CHANGE_STATUS_UNDONE,
+	PROPOSAL_DOCTYPE,
+)
+from erp_ai.test_utils import make_log_entry
+
+CREATE = "api_create_record"
+UPDATE = "api_update_record"
+DELETE = "api_delete_record"
+SUBMIT = "api_submit_record"
+METHOD = "api_call_method"
+CREATE_TASK = "create_task"
+CUT_MARKER = "[đã cắt]"
+
+
+def _entry(tool, doctype, name, ok=True, before=None, after=None):
+	return run_log.action_entry(
+		tool, doctype, name, ok, value_before=before, value_after=after, reason=None if ok else "lỗi"
+	)
+
+
+def _reason_row(ticket, entries, before=None, after=None) -> str:
+	"""One `reason` row of the bot's run on `ticket`, with its snapshot columns."""
+	return make_log_entry(
+		entry_type="reason",
+		trigger="comment_mention",
+		ticket=ticket,
+		actions=entries,
+		value_before=before,
+		value_after=after,
+	)
+
+
+def _bot_write(ticket, tool, doctype, name, before=None, after=None) -> str:
+	"""One `reason` row holding one ok call of a generic write tool, its snapshot under `<tool>#1` as the runner
+	keeps it: `before`/`after` are the record's fields (no snapshot for a missing side)."""
+	key = f"{tool}#1"
+	return _reason_row(
+		ticket,
+		[_entry(tool, doctype, name, before=before, after=after)],
+		before={key: None if before is None else {"name": name, **before}},
+		after={key: None if after is None else {"name": name, **after}},
+	)
+
+
+def _undo_row(ticket, doctype, name, ok=True) -> str:
+	return run_log.write_bot_action(
+		trigger=run_log.TRIGGER_SCHEDULED_JOB,
+		ticket=ticket,
+		actions=[run_log.action_entry(TOOL_UNDO, doctype, name, ok, reason=None if ok else "lỗi")],
+	)
+
+
+def _bot_record(doctype, **values) -> str:
+	"""A real record as the bot leaves it: created and last changed by the agent account."""
+	doc = frappe.get_doc({"doctype": doctype, **values}).insert(ignore_permissions=True)
+	frappe.db.set_value(
+		doctype, doc.name, {"owner": AGENT_USER, "modified_by": AGENT_USER}, update_modified=False
+	)
+	return doc.name
+
+
+def _person_edit(doctype, name, **values) -> None:
+	"""A person (the session user) changes the record in Desk."""
+	doc = frappe.get_doc(doctype, name)
+	doc.update(values)
+	doc.save()
+
+
+def _proposal(ticket, status, kind) -> str:
+	name = f"ERPAI-TEST-CP-{frappe.generate_hash(length=8)}"
+	frappe.get_doc(
+		{
+			"doctype": PROPOSAL_DOCTYPE,
+			"name": name,
+			"ticket": ticket,
+			"change_status": status,
+			"change_kind": kind,
+		}
+	).db_insert()
+	return name
+
+
+def _delete(doctype, name):
+	return {"doctype": doctype, "name": name, "kind": "delete", "label": f"Xóa {doctype} {name}"}
+
+
+def _restore(doctype, name, labels, fields, after):
+	return {
+		"doctype": doctype,
+		"name": name,
+		"kind": "restore",
+		"label": f"Trả lại {doctype} {name}: {labels}",
+		"fields": fields,
+		"after": after,
+	}
+
+
+def _kept(doctype, name, reason, label=None):
+	return {
+		"doctype": doctype,
+		"name": name,
+		"kind": "",
+		"label": label or f"{doctype} {name}",
+		"reason": reason,
+	}
+
+
+class TestPlan(FrappeTestCase):
+	def setUp(self):
+		self.addCleanup(frappe.db.rollback)
+		self.addCleanup(frappe.set_user, frappe.session.user)
+		frappe.set_user("Administrator")
+		self.ticket = make_ticket(subject="ERPAI-TEST undo").name
+
+	def test_snapshot_tools_are_the_runner_generic_write_tools(self):
+		# the tools whose calls keep a `<tool>#<n>` snapshot; undo_work does not import the runner
+		self.assertEqual(set(undo_work.SNAPSHOT_TOOLS), set(runner.GENERIC_WRITE_TOOLS))
+
+	def test_created_record_is_deleted(self):
+		todo = _bot_record("ToDo", description="ERPAI-TEST bot")
+		_bot_write(self.ticket, CREATE, "ToDo", todo, after={"description": "ERPAI-TEST bot"})
+
+		result = plan(self.ticket)
+
+		self.assertEqual(result["undo"], [_delete("ToDo", todo)])
+		self.assertEqual(result["keep"], [])
+
+	def test_create_task_entry_is_deleted(self):
+		task = _bot_record("Task", subject="ERPAI-TEST bot task", description="x", ai_ticket=self.ticket)
+		_reason_row(
+			self.ticket, [_entry(CREATE_TASK, "Task", task, after={"subject": "ERPAI-TEST bot task"})]
+		)
+
+		self.assertEqual(plan(self.ticket)["undo"], [_delete("Task", task)])
+
+	def test_changed_record_gets_the_value_before_the_first_bot_change(self):
+		note = _bot_record("Note", title="C")
+		_bot_write(self.ticket, UPDATE, "Note", note, before={"title": "A"}, after={"title": "B"})
+		_bot_write(self.ticket, UPDATE, "Note", note, before={"title": "B"}, after={"title": "C"})
+
+		result = plan(self.ticket)
+
+		self.assertEqual(result["undo"], [_restore("Note", note, "Title", {"title": "A"}, {"title": "C"})])
+		self.assertEqual(result["keep"], [])
+
+	def test_created_then_changed_is_one_delete(self):
+		todo = _bot_record("ToDo", description="B")
+		_bot_write(self.ticket, CREATE, "ToDo", todo, after={"description": "A"})
+		_bot_write(self.ticket, UPDATE, "ToDo", todo, before={"description": "A"}, after={"description": "B"})
+
+		result = plan(self.ticket)
+
+		self.assertEqual(result["undo"], [_delete("ToDo", todo)])
+		self.assertEqual(result["keep"], [])
+
+	def test_person_edit_after_the_bot_is_kept(self):
+		task = _bot_record("Task", subject="ERPAI-TEST bot task", description="x", ai_ticket=self.ticket)
+		_reason_row(
+			self.ticket, [_entry(CREATE_TASK, "Task", task, after={"subject": "ERPAI-TEST bot task"})]
+		)
+		_person_edit("Task", task, status="Working")
+		note = _bot_record("Note", title="B")
+		_bot_write(self.ticket, UPDATE, "Note", note, before={"title": "A"}, after={"title": "B"})
+		_person_edit("Note", note, title="Người gõ lại")
+
+		result = plan(self.ticket)
+
+		self.assertEqual(result["undo"], [])
+		self.assertEqual(
+			result["keep"],
+			[_kept("Note", note, "người đã sửa sau bot"), _kept("Task", task, "người đã sửa sau bot")],
+		)
+
+	def test_submitted_deleted_and_method_calls_are_kept(self):
+		created = _bot_record("Note", title="x")
+		frappe.db.set_value("Note", created, "docstatus", 1, update_modified=False)
+		_bot_write(self.ticket, CREATE, "Note", created, after={"title": "x"})
+		changed = _bot_record("Note", title="B")
+		frappe.db.set_value("Note", changed, "docstatus", 1, update_modified=False)
+		_bot_write(self.ticket, UPDATE, "Note", changed, before={"title": "A"}, after={"title": "B"})
+		_bot_write(self.ticket, DELETE, "ToDo", "ERPAI-TEST-deleted", before={"description": "x"})
+		submitted = _bot_record("ToDo", description="y")
+		_bot_write(self.ticket, SUBMIT, "ToDo", submitted, before={"docstatus": 0}, after={"docstatus": 1})
+		method = "frappe.client.set_value"
+		_reason_row(self.ticket, [_entry(METHOD, "Method", method, after={"doctype": "ToDo"})])
+
+		result = plan(self.ticket)
+
+		self.assertEqual(result["undo"], [])
+		self.assertEqual(
+			result["keep"],
+			[
+				_kept("Method", method, "gọi hàm, không biết đã đổi gì", label=f"Hàm {method}"),
+				_kept("ToDo", submitted, "đã submit"),
+				_kept("ToDo", "ERPAI-TEST-deleted", "bot đã xóa, khôi phục tay từ Deleted Document"),
+				_kept("Note", changed, "đã submit"),
+				_kept("Note", created, "đã submit"),
+			],
+		)
+
+	def test_gone_record_is_not_listed(self):
+		todo = _bot_record("ToDo", description="x")
+		_bot_write(self.ticket, CREATE, "ToDo", todo, after={"description": "x"})
+		frappe.delete_doc("ToDo", todo)
+		_bot_write(
+			self.ticket, UPDATE, "Note", "ERPAI-TEST-gone", before={"title": "A"}, after={"title": "B"}
+		)
+		_reason_row(
+			self.ticket, [_entry(CREATE_TASK, "Task", "TASK-ERPAI-TEST-gone", after={"subject": "x"})]
+		)
+		# its DocType is gone too
+		_bot_write(self.ticket, CREATE, "ERPAI-TEST DocType đã xóa", "x", after={"title": "x"})
+
+		result = plan(self.ticket)
+
+		self.assertEqual((result["undo"], result["keep"]), ([], []))
+
+	def test_doctype_record_is_kept_to_undo_by_hand(self):
+		_bot_write(self.ticket, CREATE, "DocType", "Note", after={"module": "Desk"})
+
+		result = plan(self.ticket)
+
+		self.assertEqual(result["undo"], [])
+		self.assertEqual(result["keep"], [_kept("DocType", "Note", "gỡ tay")])
+
+	def test_missing_snapshot_is_kept(self):
+		# the call changed `public` too (its entry says so), but its snapshot holds no old value of it
+		wider = _bot_record("Note", title="B", public=1)
+		key = f"{UPDATE}#1"
+		_reason_row(
+			self.ticket,
+			[
+				_entry(
+					UPDATE,
+					"Note",
+					wider,
+					before={"title": "A", "public": 0},
+					after={"title": "B", "public": 1},
+				)
+			],
+			before={key: {"name": wider, "title": "A"}},
+			after={key: {"name": wider, "title": "B"}},
+		)
+		# the snapshot before the call is missing
+		no_before = _bot_record("Note", title="B")
+		_reason_row(
+			self.ticket,
+			[_entry(UPDATE, "Note", no_before, before={"title": "A"}, after={"title": "B"})],
+			after={key: {"name": no_before, "title": "B"}},
+		)
+		# the runner cut the entry's values to fit the column: what the call changed is not known
+		cut = _bot_record("Note", title="B")
+		entry = _entry(UPDATE, "Note", cut, before={"title": "A"}, after={"title": "B"})
+		entry["value_before"] = entry["value_after"] = CUT_MARKER
+		_reason_row(
+			self.ticket,
+			[entry],
+			before={key: {"name": cut, "title": "A"}},
+			after={key: {"name": cut, "title": "B"}},
+		)
+
+		result = plan(self.ticket)
+
+		self.assertEqual(result["undo"], [])
+		self.assertEqual(
+			result["keep"],
+			[
+				_kept("Note", cut, "thiếu giá trị cũ"),
+				_kept("Note", no_before, "thiếu giá trị cũ"),
+				_kept("Note", wider, "thiếu giá trị cũ"),
+			],
+		)
+
+	def test_entry_without_exactly_its_snapshot_is_kept(self):
+		# no snapshot names the record
+		lone = _bot_record("Note", title="B")
+		_reason_row(self.ticket, [_entry(UPDATE, "Note", lone, before={"title": "A"}, after={"title": "B"})])
+		# two calls on one record, one snapshot: which call it belongs to is not known
+		twice = _bot_record("ToDo", description="B")
+		key = f"{UPDATE}#1"
+		_reason_row(
+			self.ticket,
+			[
+				_entry(UPDATE, "ToDo", twice, before={"description": "0"}, after={"description": "A"}),
+				_entry(UPDATE, "ToDo", twice, before={"description": "A"}, after={"description": "B"}),
+			],
+			before={key: {"name": twice, "description": "0"}},
+			after={key: {"name": twice, "description": "A"}},
+		)
+
+		result = plan(self.ticket)
+
+		self.assertEqual(result["undo"], [])
+		self.assertEqual(
+			result["keep"],
+			[_kept("ToDo", twice, "không rõ bản ghi"), _kept("Note", lone, "không rõ bản ghi")],
+		)
+
+	def test_snapshot_key_offset_still_matches(self):
+		# a notice put at the head of `actions` after numbering: the update is entry 2, its key still `#1`
+		note = _bot_record("Note", title="B")
+		key = f"{UPDATE}#1"
+		_reason_row(
+			self.ticket,
+			[
+				_entry("post_comment", "Comment", "ERPAI-TEST-notice", after={"content": "x"}),
+				_entry(UPDATE, "Note", note, before={"title": "A"}, after={"title": "B"}),
+			],
+			before={key: {"name": note, "title": "A"}},
+			after={key: {"name": note, "title": "B"}},
+		)
+		first, second = _bot_record("Note", title="B1"), _bot_record("Note", title="B2")
+		_reason_row(
+			self.ticket,
+			[
+				_entry(UPDATE, "Note", first, before={"title": "A1"}, after={"title": "B1"}),
+				_entry(UPDATE, "Note", second, before={"title": "A2"}, after={"title": "B2"}),
+			],
+			before={
+				f"{UPDATE}#1": {"name": first, "title": "A1"},
+				f"{UPDATE}#2": {"name": second, "title": "A2"},
+			},
+			after={
+				f"{UPDATE}#1": {"name": first, "title": "B1"},
+				f"{UPDATE}#2": {"name": second, "title": "B2"},
+			},
+		)
+
+		result = plan(self.ticket)
+
+		self.assertEqual(
+			result["undo"],
+			[
+				_restore("Note", second, "Title", {"title": "A2"}, {"title": "B2"}),
+				_restore("Note", first, "Title", {"title": "A1"}, {"title": "B1"}),
+				_restore("Note", note, "Title", {"title": "A"}, {"title": "B"}),
+			],
+		)
+		self.assertEqual(result["keep"], [])
+
+	def test_writes_before_an_undo_are_skipped(self):
+		todo = _bot_record("ToDo", description="A")
+		_bot_write(self.ticket, CREATE, "ToDo", todo, after={"description": "A"})
+		failed = _bot_record("ToDo", description="F")
+		_bot_write(self.ticket, CREATE, "ToDo", failed, after={"description": "F"})
+		_undo_row(self.ticket, "ToDo", todo)
+		_undo_row(self.ticket, "ToDo", failed, ok=False)
+
+		self.assertEqual(plan(self.ticket)["undo"], [_delete("ToDo", failed)])
+
+		# a bot write after the undo is listed again, on its own
+		frappe.db.set_value("ToDo", todo, "description", "B", update_modified=False)
+		_bot_write(self.ticket, UPDATE, "ToDo", todo, before={"description": "A"}, after={"description": "B"})
+
+		self.assertEqual(
+			plan(self.ticket)["undo"],
+			[
+				_restore("ToDo", todo, "Description", {"description": "A"}, {"description": "B"}),
+				_delete("ToDo", failed),
+			],
+		)
+
+	def test_failed_entries_and_ticket_fields_are_ignored(self):
+		todo = _bot_record("ToDo", description="x")
+		task = _bot_record("Task", subject="ERPAI-TEST bot task", description="x", ai_ticket=self.ticket)
+		_reason_row(
+			self.ticket,
+			[
+				_entry(CREATE, "ToDo", todo, ok=False),
+				_entry(CREATE_TASK, "Task", task, ok=False),
+				_entry(
+					"set_classification",
+					"HD Ticket",
+					self.ticket,
+					before={"priority": "Low"},
+					after={"priority": "High"},
+				),
+				_entry(
+					"set_resolution_hint", "HD Ticket", self.ticket, before={"hint": ""}, after={"hint": "x"}
+				),
+			],
+		)
+		# a write named in a row that is not the bot's run, or in another ticket's row
+		run_log.write_bot_action(
+			trigger=run_log.TRIGGER_SCHEDULED_JOB,
+			ticket=self.ticket,
+			actions=[_entry(CREATE_TASK, "Task", task, after={"subject": "x"})],
+		)
+		other = make_ticket(subject="ERPAI-TEST undo other").name
+		_reason_row(other, [_entry(CREATE_TASK, "Task", task, after={"subject": "x"})])
+
+		result = plan(self.ticket)
+
+		self.assertEqual((result["undo"], result["keep"]), ([], []))
+		self.assertEqual(plan(other)["undo"], [_delete("Task", task)])
+
+	def test_open_and_applied_proposals_are_kept(self):
+		pending = _proposal(self.ticket, CHANGE_STATUS_PENDING, CHANGE_KIND_CODE)
+		pending_command = _proposal(self.ticket, CHANGE_STATUS_PENDING, CHANGE_KIND_COMMAND)
+		applied_code = _proposal(self.ticket, CHANGE_STATUS_APPLIED, CHANGE_KIND_CODE)
+		applied_command = _proposal(self.ticket, CHANGE_STATUS_APPLIED, CHANGE_KIND_COMMAND)
+		for status in (CHANGE_STATUS_REJECTED, CHANGE_STATUS_UNDONE):
+			_proposal(self.ticket, status, CHANGE_KIND_CODE)
+
+		result = plan(self.ticket)
+
+		self.assertEqual(result["undo"], [])
+		self.assertCountEqual(
+			result["keep"],
+			[
+				_kept(PROPOSAL_DOCTYPE, pending, "dùng nút trên thẻ đề xuất", label=f"Đề xuất {pending}"),
+				_kept(
+					PROPOSAL_DOCTYPE,
+					pending_command,
+					"dùng nút trên thẻ đề xuất",
+					label=f"Đề xuất {pending_command}",
+				),
+				_kept(
+					PROPOSAL_DOCTYPE,
+					applied_code,
+					"dùng nút trên thẻ đề xuất",
+					label=f"Đề xuất {applied_code}",
+				),
+				_kept(
+					PROPOSAL_DOCTYPE,
+					applied_command,
+					"không hoàn tác được",
+					label=f"Đề xuất {applied_command}",
+				),
+			],
+		)
+
+	def test_newest_first_and_token_changes_with_the_list(self):
+		older = _bot_record("ToDo", description="a")
+		_bot_write(self.ticket, CREATE, "ToDo", older, after={"description": "a"})
+		newer = _bot_record("ToDo", description="b")
+		_bot_write(self.ticket, CREATE, "ToDo", newer, after={"description": "b"})
+
+		first = plan(self.ticket)
+
+		self.assertEqual([item["name"] for item in first["undo"]], [newer, older])
+		self.assertRegex(first["token"], r"^[0-9a-f]{16}$")
+		self.assertEqual(plan(self.ticket)["token"], first["token"])
+
+		# a newer bot write on the older record puts it first
+		frappe.db.set_value("ToDo", older, "description", "a2", update_modified=False)
+		_bot_write(
+			self.ticket, UPDATE, "ToDo", older, before={"description": "a"}, after={"description": "a2"}
+		)
+		second = plan(self.ticket)
+		self.assertEqual([item["name"] for item in second["undo"]], [older, newer])
+		self.assertNotEqual(second["token"], first["token"])
+
+		# same items in the same order, but a newer bot write: the token changes
+		frappe.db.set_value("ToDo", older, "description", "a3", update_modified=False)
+		_bot_write(
+			self.ticket, UPDATE, "ToDo", older, before={"description": "a2"}, after={"description": "a3"}
+		)
+		third = plan(self.ticket)
+		self.assertEqual(third["undo"], second["undo"])
+		self.assertNotEqual(third["token"], second["token"])
+
+		# a person's edit takes a record off the list
+		_person_edit("ToDo", newer, description="người sửa")
+		fourth = plan(self.ticket)
+		self.assertEqual([item["name"] for item in fourth["undo"]], [older])
+		self.assertNotEqual(fourth["token"], third["token"])

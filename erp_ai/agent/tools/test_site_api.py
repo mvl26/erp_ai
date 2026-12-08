@@ -1539,7 +1539,7 @@ class TestSiteApiUnrestricted(FrappeTestCase):
 
 
 class TestSnapshot(FrappeTestCase):
-	"""`site_api._snapshot` on records held in memory: nothing is saved."""
+	"""`site_api.snapshot` on records held in memory: nothing is saved."""
 
 	def test_snapshot_drops_secret_and_system_fields(self):
 		long_note = "x" * 30000
@@ -1561,7 +1561,7 @@ class TestSnapshot(FrappeTestCase):
 		)
 		# A private property is never part of the snapshot.
 		setattr(setting.credentials[0], "__unsaved", 1)
-		snapshot = site_api._snapshot(setting, ("name", "credentials", "monthly_budget_usd"))
+		snapshot = site_api.snapshot(setting, ("name", "credentials", "monthly_budget_usd"))
 		self.assertEqual(set(snapshot), {"name", "credentials", "monthly_budget_usd"})
 		self.assertEqual(snapshot["name"], "ERP AI Setting")
 		self.assertEqual(snapshot["monthly_budget_usd"], 12.5)
@@ -1594,10 +1594,10 @@ class TestSnapshot(FrappeTestCase):
 				"password": FAKE_PASSWORD,
 			}
 		)
-		snapshot = site_api._snapshot(account, ("email_id", "password", "docstatus"))
+		snapshot = site_api.snapshot(account, ("email_id", "password", "docstatus"))
 		self.assertEqual(snapshot, {"name": "SITEAPI hộp thư", "email_id": BOSS, "docstatus": 0})
 
-		text = json.dumps([site_api._snapshot(setting, ("credentials",)), snapshot], ensure_ascii=False)
+		text = json.dumps([site_api.snapshot(setting, ("credentials",)), snapshot], ensure_ascii=False)
 		self.assertEqual(text.count(FAKE_SECRET), 0)
 		self.assertEqual(text.count(FAKE_PASSWORD), 0)
 
@@ -1615,7 +1615,7 @@ class TestSnapshot(FrappeTestCase):
 		)
 		self.assertEqual(site_api.SNAPSHOT_TABLES, {"User": ("roles",)})
 		for fields in ((), ("first_name", "email", "api_key", "new_password"), ("roles",)):
-			snapshot = site_api._snapshot(user, fields)
+			snapshot = site_api.snapshot(user, fields)
 			self.assertEqual(set(snapshot), {"name", "roles"}, fields)
 			self.assertEqual(snapshot["name"], NEW_USER)
 			self.assertEqual([row["role"] for row in snapshot["roles"]], [ALLOWED_ROLE, "Accounts User"])

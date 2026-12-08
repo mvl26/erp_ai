@@ -1,4 +1,4 @@
-"""CHG-022: what the "Gỡ" button undoes of the bot's work on a ticket, and what it keeps; this part only reads.
+"""CHG-022: what the "Gỡ" button undoes of the bot's work on a ticket, and what it keeps (`plan`), and the undo (`run`).
 
 The bot's work is the ok entries of the ticket's `reason` rows of ERP AI Log; a generic write keeps its full values
 before and after in the same row's `value_before`/`value_after`, under `<tool>#<n>`. An earlier undo is an ok
@@ -12,10 +12,13 @@ from datetime import datetime
 
 import frappe
 from frappe import _
-from frappe.utils import get_datetime
+from frappe.model import data_fieldtypes, table_fields
+from frappe.utils import get_datetime, strip_html
 
+from erp_ai.agent import run_log
 from erp_ai.agent.run_log import ENTRY_TYPE_BOT_ACTION
 from erp_ai.agent.tools import site_api
+from erp_ai.agent.tools.registry import release_savepoint, rollback_to_savepoint
 from erp_ai.constants import (
 	AGENT_USER,
 	CHANGE_KIND_COMMAND,
@@ -66,6 +69,8 @@ KEPT_PROPOSAL_STATUSES = (
 	CHANGE_STATUS_APPLIED,
 )
 TOKEN_LENGTH = 16
+SAVEPOINT = "erp_ai_undo"
+REASON_MAX = 140
 # ADR-024 Ràng buộc 1 (CHG-022): the one product reader of Version. A Version of a record the bot created, written by
 # someone else, keeps the record; Version only ever adds a reason to keep, never makes anything undone.
 VERSION_DOCTYPE = "Version"
@@ -107,6 +112,74 @@ def plan(ticket: str) -> dict:
 			keep.append(item)
 	keep.extend(_kept_proposals(ticket))
 	return {"undo": undo, "keep": keep, "token": _token(stamps)}
+
+
+def run(ticket: str, person: str, items: list[dict]) -> dict:
+	"""Undo `items` (items of `plan(ticket)["undo"]`) as the session user, `person`, and log it in one `bot_action`
+	row when `items` is not empty: `{"done": [item], "failed": [item with "reason"]}`.
+
+	Each item is done in its own savepoint, so one that fails leaves nothing of its own behind and does not stop the
+	others; a commit inside it (a Custom Field's DDL) keeps what it did, as `site_api._write` does."""
+	done, failed, entries = [], [], []
+	for item in items:
+		before, after, reason = _undo_item(item)
+		if reason is None:
+			done.append(item)
+		else:
+			failed.append({**item, "reason": reason})
+		entries.append(
+			run_log.action_entry(
+				TOOL_UNDO,
+				item["doctype"],
+				item["name"],
+				reason is None,
+				reason=reason,
+				value_before=before,
+				value_after=after,
+				instructor=person,
+			)
+		)
+	if entries:
+		run_log.write_bot_action(
+			trigger=run_log.TRIGGER_SCHEDULED_JOB, ticket=ticket, instructor=person, actions=entries
+		)
+	return {"done": done, "failed": failed}
+
+
+def _undo_item(item: dict) -> tuple[dict | None, dict | None, str | None]:
+	"""Do one item: `(values before, values after, None)`, or `(values before or None, None, reason)` when it fails."""
+	before = None
+	frappe.db.savepoint(SAVEPOINT)
+	try:
+		doc = frappe.get_doc(item["doctype"], item["name"])
+		fields = _value_fields(doc) if item["kind"] == KIND_DELETE else list(item["fields"])
+		before = site_api.snapshot(doc, fields)
+		if item["kind"] == KIND_DELETE:
+			frappe.delete_doc(item["doctype"], item["name"], ignore_permissions=True)
+			after = None
+		else:
+			for field, value in item["fields"].items():
+				doc.set(field, value)
+			doc.flags.ignore_permissions = True
+			doc.save()
+			after = site_api.snapshot(doc, fields)
+	except Exception as exc:
+		rollback_to_savepoint(SAVEPOINT)
+		return before, None, _failure_reason(exc)
+	release_savepoint(SAVEPOINT)
+	return before, after, None
+
+
+def _value_fields(doc) -> list:
+	return [
+		field.fieldname
+		for field in doc.meta.fields
+		if field.fieldtype in data_fieldtypes or field.fieldtype in table_fields
+	]
+
+
+def _failure_reason(exc: Exception) -> str:
+	return strip_html(str(exc)).strip()[:REASON_MAX] or type(exc).__name__
 
 
 def _bot_writes(ticket: str) -> dict:

@@ -1,11 +1,15 @@
 """CHG-022: the list of the bot's work on a ticket that "Gỡ" undoes, and what it keeps (`undo_work.plan`)."""
 
+import json
+from unittest.mock import patch
+
 import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import now_datetime
 from helpdesk.test_utils import make_ticket
 
 from erp_ai.agent import run_log, runner, undo_work
+from erp_ai.agent.tools import site_api
 from erp_ai.agent.undo_work import TOOL_UNDO, plan
 from erp_ai.constants import (
 	AGENT_USER,
@@ -595,3 +599,148 @@ class TestPlan(FrappeTestCase):
 		fourth = plan(self.ticket)
 		self.assertEqual([item["name"] for item in fourth["undo"]], [older])
 		self.assertNotEqual(fourth["token"], third["token"])
+
+
+class TestRun(FrappeTestCase):
+	def setUp(self):
+		self.addCleanup(frappe.db.rollback)
+		self.addCleanup(frappe.set_user, frappe.session.user)
+		frappe.set_user("Administrator")
+		_make_user(PERSON)
+		self.ticket = make_ticket(subject="ERPAI-TEST undo run").name
+
+	def _bot_row(self):
+		return frappe.get_all(
+			"ERP AI Log",
+			filters={"ticket": self.ticket, "entry_type": "bot_action"},
+			fields=["name", "instructor", "actions"],
+		)
+
+	def test_delete_removes_the_record_and_keeps_a_deleted_document(self):
+		todo = _bot_record("ToDo", description="ERPAI-TEST bot")
+
+		result = undo_work.run(self.ticket, PERSON, [_delete("ToDo", todo)])
+
+		self.assertEqual(result, {"done": [_delete("ToDo", todo)], "failed": []})
+		self.assertFalse(frappe.db.exists("ToDo", todo))
+		self.assertTrue(
+			frappe.db.exists("Deleted Document", {"deleted_doctype": "ToDo", "deleted_name": todo})
+		)
+
+	def test_restore_puts_back_plain_fields_and_child_tables(self):
+		user = "undo.roles@example.com"
+		_make_user(user)
+		doc = frappe.get_doc("User", user)
+		before = site_api.snapshot(doc, ["roles"])
+		doc.append("roles", {"role": "Blogger"})
+		doc.save(ignore_permissions=True)
+		after = site_api.snapshot(frappe.get_doc("User", user), ["roles"])
+		note = _bot_record("Note", title="B")
+		self.assertNotEqual(before["roles"], after["roles"])
+
+		result = undo_work.run(
+			self.ticket,
+			PERSON,
+			[
+				_restore("User", user, "Roles", {"roles": before["roles"]}, {"roles": after["roles"]}),
+				_restore("Note", note, "Title", {"title": "A"}, {"title": "B"}),
+			],
+		)
+
+		self.assertEqual(result["failed"], [])
+		self.assertEqual(len(result["done"]), 2)
+		self.assertEqual(site_api.snapshot(frappe.get_doc("User", user), ["roles"])["roles"], before["roles"])
+		self.assertEqual(frappe.db.get_value("Note", note, "title"), "A")
+
+	def test_one_failure_does_not_stop_the_others(self):
+		names = [_bot_record("ToDo", description=f"ERPAI-TEST {n}") for n in range(3)]
+		real = frappe.delete_doc
+
+		def delete_doc(doctype, name, *args, **kwargs):
+			if name == names[1]:
+				raise frappe.LinkExistsError("<b>Task</b> links to it")
+			return real(doctype, name, *args, **kwargs)
+
+		with patch.object(frappe, "delete_doc", side_effect=delete_doc):
+			result = undo_work.run(self.ticket, PERSON, [_delete("ToDo", name) for name in names])
+
+		self.assertEqual([item["name"] for item in result["done"]], [names[0], names[2]])
+		self.assertEqual([item["name"] for item in result["failed"]], [names[1]])
+		failed = result["failed"][0]
+		self.assertTrue(0 < len(failed["reason"]) <= 140)
+		self.assertNotIn("<b>", failed["reason"])
+		self.assertFalse(frappe.db.exists("ToDo", names[0]))
+		self.assertTrue(frappe.db.exists("ToDo", names[1]))
+		self.assertFalse(frappe.db.exists("ToDo", names[2]))
+
+	def test_failure_without_a_message_gives_the_exception_class(self):
+		todo = _bot_record("ToDo", description="ERPAI-TEST bot")
+
+		with patch.object(frappe, "delete_doc", side_effect=frappe.ValidationError()):
+			result = undo_work.run(self.ticket, PERSON, [_delete("ToDo", todo)])
+
+		self.assertEqual(result["failed"][0]["reason"], "ValidationError")
+
+	def test_log_row_names_the_person_and_each_item(self):
+		done = _bot_record("ToDo", description="ERPAI-TEST bot")
+		_bot_write(self.ticket, CREATE, "ToDo", done, after={"description": "ERPAI-TEST bot"})
+		note = _bot_record("Note", title="B")
+		_bot_write(self.ticket, UPDATE, "Note", note, before={"title": "A"}, after={"title": "B"})
+		stuck = _bot_record("ToDo", description="ERPAI-TEST stuck")
+		_bot_write(self.ticket, CREATE, "ToDo", stuck, after={"description": "ERPAI-TEST stuck"})
+		items = plan(self.ticket)["undo"]
+		real = frappe.delete_doc
+
+		def delete_doc(doctype, name, *args, **kwargs):
+			if name == stuck:
+				raise frappe.LinkExistsError("liên kết")
+			return real(doctype, name, *args, **kwargs)
+
+		with patch.object(frappe, "delete_doc", side_effect=delete_doc):
+			result = undo_work.run(self.ticket, PERSON, items)
+
+		rows = self._bot_row()
+		self.assertEqual(len(rows), 1)
+		self.assertEqual(rows[0].instructor, PERSON)
+		entries = {entry["name"]: entry for entry in json.loads(rows[0].actions)}
+		self.assertEqual(len(entries), 3)
+		self.assertTrue(all(entry["tool"] == TOOL_UNDO for entry in entries.values()))
+		self.assertEqual(entries[done]["doctype"], "ToDo")
+		self.assertTrue(entries[done]["ok"])
+		self.assertEqual(entries[done]["value_before"]["description"], "ERPAI-TEST bot")
+		self.assertIsNone(entries[done]["value_after"])
+		self.assertTrue(entries[note]["ok"])
+		self.assertEqual(entries[note]["value_before"], {"name": note, "title": "B"})
+		self.assertEqual(entries[note]["value_after"], {"name": note, "title": "A"})
+		self.assertFalse(entries[stuck]["ok"])
+		self.assertEqual(entries[stuck]["reason"], result["failed"][0]["reason"])
+		# the done items are no longer listed; the failed one still is
+		self.assertEqual([item["name"] for item in plan(self.ticket)["undo"]], [stuck])
+
+	def test_no_items_writes_no_row(self):
+		self.assertEqual(undo_work.run(self.ticket, PERSON, []), {"done": [], "failed": []})
+		self.assertEqual(self._bot_row(), [])
+
+	def test_runs_as_the_caller_without_the_agent_account(self):
+		note = _bot_record("Note", title="B")
+		todo = _bot_record("ToDo", description="ERPAI-TEST bot")
+		frappe.set_user(PERSON)
+		users = []
+		real = frappe.delete_doc
+
+		def delete_doc(*args, **kwargs):
+			users.append(frappe.session.user)
+			return real(*args, **kwargs)
+
+		with patch.object(frappe, "delete_doc", side_effect=delete_doc):
+			result = undo_work.run(
+				self.ticket,
+				PERSON,
+				[_restore("Note", note, "Title", {"title": "A"}, {"title": "B"}), _delete("ToDo", todo)],
+			)
+
+		self.assertEqual(len(result["done"]), 2)
+		self.assertEqual(users, [PERSON])
+		self.assertEqual(frappe.session.user, PERSON)
+		self.assertEqual(frappe.db.get_value("Note", note, "modified_by"), PERSON)
+		self.assertEqual(frappe.db.get_value("Deleted Document", {"deleted_name": todo}, "owner"), PERSON)

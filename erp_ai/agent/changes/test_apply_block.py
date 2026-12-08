@@ -125,12 +125,14 @@ class TestWalkingSkeleton(FrappeTestCase):
 		)
 		self.assertEqual((row.base_hash, row.after_hash), (_sha(BEFORE), _sha(AFTER)))
 		self.assertIn(f"({FILE_PATH})", doc.commit_message)
+		# CHG-021: no ticket comment; the proposal's card in the panel names it and its file
 		comments = frappe.get_all(
 			"Comment", filters=authority.ticket_comment_filters(self.ticket), pluck="content"
 		)
-		self.assertEqual(len(comments), 1, comments)
-		self.assertIn(name, comments[0])
-		self.assertIn(FILE_PATH, comments[0])
+		self.assertEqual(comments, [])
+		(card,) = controller.panel_cards(self.ticket)
+		self.assertEqual(card["name"], name)
+		self.assertIn(FILE_PATH, "\n".join(card["notes"]))
 		# Nothing is written before the approval.
 		self.assertEqual(self.git("rev-parse", "HEAD"), head_before)
 

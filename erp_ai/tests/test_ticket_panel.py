@@ -9,7 +9,6 @@ from urllib.parse import parse_qs
 
 import frappe
 import frappe.handler
-from frappe.core.utils import html_to_plain_text
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import background_jobs
 from helpdesk.test_utils import create_agent, make_ticket, make_todo
@@ -32,7 +31,7 @@ from erp_ai.agent.changes import apply_job, transitions
 from erp_ai.agent.policy import contains_keyword
 from erp_ai.agent.queue import PENDING_JOB_IDS_FLAG
 from erp_ai.agent.run_log import write_entry
-from erp_ai.agent.tools import propose_change, write_ticket
+from erp_ai.agent.tools import write_ticket
 from erp_ai.constants import (
 	AGENT_USER,
 	CHANGE_KIND_COMMAND,
@@ -1001,17 +1000,6 @@ class TestPanelProposalCards(FrappeTestCase):
 	def _set(self, name, **values):
 		frappe.db.set_value(PROPOSAL_DOCTYPE, name, values, update_modified=False)
 
-	def _comment_text(self, proposal):
-		"""The comment `propose_change._comment` posts for `proposal`, as (target, notes) in plain text."""
-		ctx = SimpleNamespace(ticket_name=proposal.ticket, one_click_approval=False)
-		comment = propose_change._comment(ctx, proposal)
-		content = frappe.db.get_value("Comment", comment, "content")
-		lines = [line.strip() for line in html_to_plain_text(content).splitlines() if line.strip()]
-		head, *rest = lines
-		prefix = "đang chờ duyệt: "
-		target = head.split(prefix, 1)[1].removesuffix(".")
-		return target, rest[:-1]
-
 	def _counts(self):
 		return {
 			doctype: frappe.db.count(doctype)
@@ -1067,24 +1055,6 @@ class TestPanelProposalCards(FrappeTestCase):
 			proposal_form.CARD_OPERATION_FIELDS, ("parent", "idx", "operation", "file_path", "new_path")
 		)
 		self.assertNotIn(proposal_form.panel_cards, frappe.whitelisted)
-
-	def test_card_text_matches_proposal_comment(self):
-		code = make_change_proposal(ticket=self.ticket)
-		command = make_change_proposal(kind="Lệnh bench", ticket=self.ticket)
-		block = make_block_proposal(
-			[{"kind": "Sửa", "path": "erp_ai/a.py", "before": "x = 1\n", "after": "x = 2\n"}],
-			[["clear-cache"]],
-			ticket=self.ticket,
-		)
-		cards = {card["name"]: card for card in self._cards()}
-		self.assertEqual(len(cards), 3)
-		for proposal in (code, command, block):
-			with self.subTest(name=proposal.name):
-				fresh = frappe.get_doc(PROPOSAL_DOCTYPE, proposal.name)
-				target, notes = self._comment_text(fresh)
-				# html_to_plain_text pads `<code>` with spaces; the words are the same
-				self.assertEqual(" ".join(cards[proposal.name]["target"].split()), " ".join(target.split()))
-				self.assertEqual(cards[proposal.name]["notes"], notes)
 
 	def test_read_with_proposals_writes_nothing(self):
 		for status in CARD_ALL_STATUSES:

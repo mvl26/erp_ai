@@ -7,7 +7,7 @@ from frappe.tests.utils import FrappeTestCase
 from helpdesk.test_utils import create_agent, make_ticket
 
 from erp_ai import ticket_panel
-from erp_ai.agent import lifecycle, messages, prompts, run_log
+from erp_ai.agent import lifecycle, messages, prompts, run_log, undo_work
 from erp_ai.constants import (
 	AGENT_USER,
 	EVENT_CALL_RECEIVED,
@@ -288,6 +288,37 @@ class TestUndoCount(ResultCase):
 		(guidance,) = messages.thread(self.ticket)
 
 		self.assertEqual((guidance["actions"], guidance["undo_count"]), ("confirm", 0))
+
+	def test_an_error_in_the_undo_list_counts_zero_and_is_logged(self):
+		# R18: one record plan() cannot read must not break the panel
+		post_bot_guidance(self.ticket)
+		todo = self._bot_record("ToDo", description="ERPAI-TEST bot")
+		self._reason("api_create_record", "ToDo", todo)
+
+		queued = list(frappe.local.message_log)
+
+		def plan(ticket):
+			frappe.throw("bản ghi hỏng")
+
+		with patch.object(undo_work, "plan", side_effect=plan), patch.object(frappe, "log_error") as logged:
+			(guidance,) = messages.thread(self.ticket)
+			frappe.set_user(INSTRUCTOR)
+			try:
+				panel = ticket_panel.get_panel_data(self.ticket)
+			finally:
+				frappe.set_user("Administrator")
+
+		self.assertEqual((guidance["actions"], guidance["undo_count"]), ("confirm", 0))
+		self.assertEqual(
+			(panel["messages"][-1]["actions"], panel["messages"][-1]["undo_count"]), ("confirm", 0)
+		)
+		undo_logs = [
+			call.kwargs for call in logged.call_args_list if "CHG-022" in call.kwargs.get("title", "")
+		]
+		self.assertEqual(len(undo_logs), 2)
+		self.assertIn(f"ticket={self.ticket}", undo_logs[0]["message"])
+		# the error's message does not reach the reader as a dialog
+		self.assertEqual(frappe.local.message_log, queued)
 
 	def test_an_order_message_counts_zero(self):
 		todo = self._bot_record("ToDo", description="ERPAI-TEST bot")

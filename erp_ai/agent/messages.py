@@ -12,6 +12,7 @@ from erp_ai.agent.prompts import (
 	RESULT_REJECTED_TEXTS,
 	UNDO_REDO_TEXT,
 )
+from erp_ai.agent.redact import redact_secrets
 from erp_ai.agent.run_status import announce_message
 from erp_ai.constants import (
 	AGENT_USER,
@@ -28,6 +29,8 @@ from erp_ai.constants import (
 THREAD_LIMIT = 200
 # CHG-022: the most item lines the message of "Gỡ và làm lại" holds; the rest is one count line.
 REDO_LINES_MAX = 30
+# CHG-022 (R18): the undo list could not be read for the button message; it shows no "Gỡ".
+TITLE_UNDO_COUNT_FAILED = "erp_ai: CHG-022 đếm việc Gỡ lỗi"
 # ADR-050: the kind of the bot's guidance message in the panel's thread (the script holds the same value); any other
 # message has kind "".
 KIND_GUIDANCE = "guidance"
@@ -392,10 +395,7 @@ def last_message_actions(ticket: str, shaped: list[dict]) -> dict:
 		or not _has_result(ticket, shaped)
 	):
 		return none
-	# Imported on call: write_ticket imports add_message from this module.
-	from erp_ai.agent import undo_work
-
-	undo_count = len(undo_work.plan(ticket)["undo"])
+	undo_count = _undo_count(ticket)
 	if blockers := _blockers(ticket):
 		return {**none, "actions": ACTION_BLOCKED, "blockers": blockers, "undo_count": undo_count}
 	return {
@@ -404,6 +404,25 @@ def last_message_actions(ticket: str, shaped: list[dict]) -> dict:
 		"result_links": result_links(ticket),
 		"undo_count": undo_count,
 	}
+
+
+def _undo_count(ticket: str) -> int:
+	"""How many records "Gỡ" would undo; 0, and an Error Log row, when the list cannot be read (R18: one record
+	plan() fails on must not break the panel)."""
+	# Imported on call: write_ticket imports add_message from this module.
+	from erp_ai.agent import undo_work
+
+	queued = len(frappe.local.message_log)
+	try:
+		return len(undo_work.plan(ticket)["undo"])
+	except Exception:
+		# frappe.throw queued its message before raising; left there it reaches the reader as an error dialog
+		del frappe.local.message_log[queued:]
+		frappe.log_error(
+			title=TITLE_UNDO_COUNT_FAILED,
+			message=f"ticket={ticket}\n{redact_secrets(frappe.get_traceback())}",
+		)
+		return 0
 
 
 def thread(ticket: str) -> list[dict]:

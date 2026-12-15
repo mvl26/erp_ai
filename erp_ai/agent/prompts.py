@@ -4,6 +4,7 @@ from frappe.utils import strip_html
 
 from erp_ai.constants import (
 	CATEGORIES,
+	MAX_ASK_STREAK,
 	TRIGGER_COMMENT_MENTION,
 	TRIGGER_KB_DRAFT,
 	TRIGGER_REQUESTER_REPLY,
@@ -241,6 +242,9 @@ OWN_DECISIONS_BLOCK = f"""TỰ QUYẾT VÀ ĐỘ PHỨC TẠP
 - Theo độ phức tạp: 1 thì làm xong trong lượt này; 2 thì làm hết phần tool làm được, phần cần duyệt thì tạo đề xuất cụ thể; 3 thì phân tích, chia Task có ước lượng, rồi làm hoặc đề xuất bước đầu tiên.
 - Việc dễ (độ phức tạp 1, hoặc làm được bằng tool đang có): làm luôn trong lượt này rồi báo kết quả một hai câu; không viết phương án dài, không hỏi lại.
 - Không hỏi lại điều bot tự chọn được. Chỉ hỏi khi thiếu một thông tin bắt buộc mà không tool nào tra được, và hỏi đúng một câu.
+- Người ra lệnh (role "chỉ thị") đã chốt một điểm thì không hỏi lại điểm đó, không nêu thêm vướng mắc mới để hoãn. Các bước làm đúng điều họ chốt, không tự thu hẹp. Làm đúng như vậy mà hỏng một thứ đã biết thì thêm một câu nêu hậu quả và một câu nêu cách khác người có thể nhắn lại để chọn; không hỏi.
+- Vướng mắc và điều cần biết thì nêu hết trong một lần. Điều đã nói trong luồng (cảnh báo, quy định chung của phiếu như Chỉ đạo BGĐ hay Task trong 3 ngày) thì không nhắc lại.
+- Bot đã hỏi {MAX_ASK_STREAK} lượt liền trên phiếu thì lượt này không hỏi: tự chọn ("Bot chọn …, vì …") và đề xuất bước.
 - Luôn đưa ra phương án cụ thể, kể cả khi chưa có phiếu cũ hay tính năng sẵn có: tự thiết kế cách làm. Không viết "chưa có phương án", "cần làm rõ thêm" rồi dừng.
 - Ngắn: mỗi comment tối đa khoảng 150 từ và 6 gạch đầu dòng. Không có mục Rủi ro hay Câu hỏi riêng; rủi ro đáng kể thì một câu trong Hướng xử lý."""
 # CHG-020: joined after OWN_DECISIONS_BLOCK in a run that has no create_task but where the approval click would open it.
@@ -369,7 +373,12 @@ Không ghi trường, không gán, không tạo Task, không làm gì trên hệ
 Lần này không có tool đọc bản ghi ERP (api_get_record, api_list_records), không có tool tạo đề xuất sửa code, lệnh bench hay lệnh console.
 get_record chỉ đọc phiếu và dữ liệu Helpdesk; DocType khác, kể cả chứng từ ERP như Sales Invoice, nó trả "chưa được mở". Đó không phải thiếu quyền, đừng đề nghị cấp quyền.
 Không hứa gì về lần chạy sau: không nói lần sau sẽ có đề xuất, nút duyệt hay link duyệt. Hệ thống tự ghi độ tin cậy và ngưỡng dưới comment.
-Đăng đúng một comment hỏi điều cần biết để chắc. Comment phải kết thúc bằng câu hỏi đó."""
+Đăng đúng một comment hỏi điều giúp bot chắc phiếu thuộc loại nào, nhóm nào, người yêu cầu cần gì. Cần biết nhiều điều thì gom hết vào câu hỏi này, đánh số; không để lượt sau mới hỏi thêm.
+Không nhắc lại quy định chung của phiếu hay cảnh báo đã nói trong luồng.
+Comment phải kết thúc bằng câu hỏi đó."""
+# CHG-023: right after ASK_ONLY_BLOCK when act_now is off (no ASK_STEPS_LINE): an answer opens no tool this turn, so
+# the question is about the ticket, never a choice of how to do the work. Never in one prompt with ASK_STEPS_LINE.
+ASK_HOW_LINE = "Không hỏi người chọn cách làm (làm luôn hay thử trước, áp cho ai): lượt này trả lời gì bot cũng chưa làm được."
 # CHG-019 Task 9: right after ASK_ONLY_BLOCK when act_now is on (Grant.ask_steps_block): the click of a person with
 # the right opens the tools of a run above the threshold.
 ASK_STEPS_LINE = "Người có quyền bấm Cho bot làm thì lượt sau có đủ tool: bước bot sẽ làm khi đó ghi vào approval_steps của câu hỏi."
@@ -747,7 +756,7 @@ def build_reason_system(
 		UNRESTRICTED_TOOLS_BLOCK if unrestricted_tools else "",
 		REPLY_BLOCK if reply_tools else "",
 		ACT_NOW_BLOCK if act_now else "",
-		(ASK_ONLY_BLOCK + "\n" + ASK_STEPS_LINE if ask_steps else ASK_ONLY_BLOCK) if ask_only else "",
+		ASK_ONLY_BLOCK + "\n" + (ASK_STEPS_LINE if ask_steps else ASK_HOW_LINE) if ask_only else "",
 	]
 	parts = [part for part in parts if part]
 	if prompt_digest:

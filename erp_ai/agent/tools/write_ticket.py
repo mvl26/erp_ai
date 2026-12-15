@@ -70,7 +70,12 @@ REASON_STEPS_SHAPE = (
 )
 CONFIDENCE_LINE = re.compile(r"Độ tin cậy:\s*(\d{1,3})\s*%")
 EVIDENCE_HEADER = "Căn cứ"
-ASK_FOOTER = "Độ tin cậy phân loại: {pct} (ngưỡng {threshold}%). Bot chỉ hỏi, chưa ghi gì trên phiếu."
+# CHG-023: why the turn only asks and how a person unlocks it (an edit of the fields calls no run: "rồi nhắn bot").
+ASK_FOOTER = (
+	"Bot chưa chắc phiếu thuộc loại nào (độ tin cậy phân loại {pct}, ngưỡng {threshold}%) nên lượt này chỉ hỏi,"
+	" chưa làm gì. Để bot làm: trả lời câu hỏi trên, hoặc người phụ trách sửa Loại, Nhóm hay Ưu tiên trên phiếu rồi"
+	" nhắn bot (khi đó bot coi phân loại là người đã chốt)."
+)
 REASON_NO_CONFIDENCE = "comment đề xuất thiếu dòng 'Độ tin cậy: NN%' (NN từ 0 đến 100)"
 REASON_NO_EVIDENCE = f"comment thiếu phần '**{EVIDENCE_HEADER}:**' có nội dung"
 REASON_ASK_ONLY = "độ tin cậy dưới ngưỡng: chỉ được đăng comment hỏi (kind = hoi)"

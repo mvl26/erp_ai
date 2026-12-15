@@ -1353,6 +1353,15 @@ class TestPostCommentKinds(TicketCommentCase):
 		self.assertTrue(self._post("hoi", "Máy in nào?")["ok"])
 		self.assertEqual(self._said(), [proposal, "Máy in nào?"])
 
+	def test_ask_footer_says_how_to_unlock(self):
+		# CHG-023: the footer the system writes under a question says why the turn only asks and how to unlock it
+		self.assertEqual(
+			write_ticket.ASK_FOOTER.format(pct="chưa có", threshold=50),
+			"Bot chưa chắc phiếu thuộc loại nào (độ tin cậy phân loại chưa có, ngưỡng 50%) nên lượt này chỉ hỏi,"
+			" chưa làm gì. Để bot làm: trả lời câu hỏi trên, hoặc người phụ trách sửa Loại, Nhóm hay Ưu tiên trên"
+			" phiếu rồi nhắn bot (khi đó bot coi phân loại là người đã chốt).",
+		)
+
 	def test_third_question_in_a_row_is_refused(self):
 		# CHG-023: the bot asked twice in a row on this ticket: a third question is refused, nothing is said
 		for text in ("Máy in nào?", "Phòng nào?"):
@@ -1422,7 +1431,7 @@ class TestPostCommentKinds(TicketCommentCase):
 
 		self.assertTrue(first["ok"], first)
 		footer = write_ticket.ASK_FOOTER.format(pct="69%", threshold=70)
-		self.assertIn("69% (ngưỡng 70%)", footer)
+		self.assertIn("69%, ngưỡng 70%", footer)  # CHG-023 wording
 		self.assertEqual(self._said(), [f"{QUESTION}\n\n{footer}"])
 		self.assertTrue(write_ticket.asked_in_run(ctx.run_id))
 		self.assertEqual(self._post("hoi", QUESTION, ctx), self._refused(write_ticket.REASON_ONE_ASK))
@@ -1435,7 +1444,7 @@ class TestPostCommentKinds(TicketCommentCase):
 
 		self.assertTrue(unknown["ok"], unknown)
 		footer = write_ticket.ASK_FOOTER.format(pct="chưa có", threshold=80)
-		self.assertIn("chưa có (ngưỡng 80%)", footer)
+		self.assertIn("chưa có, ngưỡng 80%", footer)  # CHG-023 wording
 		self.assertEqual(self._said(), [f"{QUESTION}\n\n{footer}"])
 
 		self._classify_row(75)

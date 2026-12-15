@@ -10,6 +10,7 @@ from erp_ai.agent.policy import PermissionSwitches
 from erp_ai.agent.tools import read, registry
 from erp_ai.constants import (
 	CATEGORIES,
+	MAX_ASK_STREAK,
 	TRIGGER_CHANGE_ACTION,
 	TRIGGER_COMMENT_MENTION,
 	TRIGGER_KB_DRAFT,
@@ -106,7 +107,8 @@ def _flag_blocks():
 		("site_admin_tools", prompts.SITE_ADMIN_TOOLS_BLOCK),
 		("unrestricted_tools", prompts.UNRESTRICTED_TOOLS_BLOCK),
 		("act_now", prompts.ACT_NOW_BLOCK),
-		("ask_only", prompts.ASK_ONLY_BLOCK),
+		# CHG-023: without the steps line of act_now, the ask-only block brings ASK_HOW_LINE right after it
+		("ask_only", prompts.ASK_ONLY_BLOCK + "\n" + prompts.ASK_HOW_LINE),
 	)
 
 
@@ -402,6 +404,8 @@ class TestReasonSystem(FrappeTestCase):
 			only.endswith(
 				"\n\n"
 				+ "\n\n".join([prompts.CONVENTIONS, prompts.KNOWLEDGE_SOURCES_BLOCK, prompts.ASK_ONLY_BLOCK])
+				+ "\n"
+				+ prompts.ASK_HOW_LINE
 			)
 		)
 		self.assertEqual(_expected_blocks(dict.fromkeys(FLAG_NAMES, False)), [])
@@ -1376,6 +1380,59 @@ class TestAskSteps(FrappeTestCase):
 		self.assertNotIn(self.LINE, plain)
 		self.assertEqual(plain, prompts.build_reason_system("", ask_only=True, ask_steps=False)[0]["text"])
 		self.assertNotIn(self.LINE, prompts.build_reason_system("", ask_steps=True)[0]["text"])
+
+
+class TestAskLess(FrappeTestCase):
+	"""CHG-023: the ask-only turn asks what makes the bot sure of the ticket, never how to do the work (unless act_now
+	lets a click open the tools), all in one question; a point the instructor settled is not asked again; the prompt
+	names the streak post_comment enforces."""
+
+	HOW = (
+		"Không hỏi người chọn cách làm (làm luôn hay thử trước, áp cho ai): lượt này trả lời gì bot cũng chưa làm "
+		"được."
+	)
+
+	def test_ask_only_without_act_now_forbids_asking_how(self):
+		self.assertEqual(prompts.ASK_HOW_LINE, self.HOW)
+		text = prompts.build_reason_system("", ask_only=True)[0]["text"]
+		self.assertIn(prompts.ASK_ONLY_BLOCK + "\n" + self.HOW, text)
+		self.assertNotIn(prompts.ASK_STEPS_LINE, text)
+
+	def test_ask_only_with_act_now_keeps_the_steps_line(self):
+		text = prompts.build_reason_system("", ask_only=True, ask_steps=True)[0]["text"]
+		self.assertIn(prompts.ASK_STEPS_LINE, text)
+		self.assertNotIn(self.HOW, text)
+
+	def test_how_line_never_with_the_steps_line(self):
+		for flags in ALL_FLAGS:
+			for ask_steps in (False, True):
+				with self.subTest(flags=flags, ask_steps=ask_steps):
+					text = prompts.build_reason_system("", "", ask_steps=ask_steps, **flags)[0]["text"]
+					self.assertFalse(self.HOW in text and prompts.ASK_STEPS_LINE in text)
+					if not flags["ask_only"]:
+						self.assertNotIn(self.HOW, text)
+
+	def test_ask_only_block_asks_about_the_ticket_once(self):
+		block = prompts.ASK_ONLY_BLOCK
+		for phrase in (
+			"hỏi điều giúp bot chắc phiếu thuộc loại nào, nhóm nào, người yêu cầu cần gì",
+			"gom hết vào câu hỏi này, đánh số; không để lượt sau mới hỏi thêm",
+			"Không nhắc lại quy định chung của phiếu hay cảnh báo đã nói trong luồng.",
+		):
+			self.assertIn(phrase, block)
+		self.assertTrue(block.endswith("Comment phải kết thúc bằng câu hỏi đó."))
+
+	def test_own_decisions_block_keeps_the_settled_order_and_names_the_streak(self):
+		block = prompts.OWN_DECISIONS_BLOCK
+		for phrase in (
+			'Người ra lệnh (role "chỉ thị") đã chốt một điểm thì không hỏi lại điểm đó',
+			"Các bước làm đúng điều họ chốt, không tự thu hẹp.",
+			"thêm một câu nêu hậu quả và một câu nêu cách khác người có thể nhắn lại để chọn; không hỏi.",
+			"Vướng mắc và điều cần biết thì nêu hết trong một lần.",
+			"quy định chung của phiếu như Chỉ đạo BGĐ hay Task trong 3 ngày) thì không nhắc lại.",
+			f"Bot đã hỏi {MAX_ASK_STREAK} lượt liền trên phiếu thì lượt này không hỏi",
+		):
+			self.assertIn(phrase, block)
 
 
 class TestConciseActFirst(FrappeTestCase):

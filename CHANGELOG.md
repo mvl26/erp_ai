@@ -30,6 +30,12 @@ Mọi thay đổi đáng chú ý của app `erp_ai` được ghi ở đây. Đ�
 - Ô chỉ đọc `privilege_alert_checked_until` trên `ERP AI Setting` (nhóm cảnh báo, sau `alert_recipients`): mốc "đã báo tới đâu" của cảnh báo phân quyền hằng ngày, chỉ job ghi, người lưu form không đổi được. Single nên không đổi bảng; cần `bench migrate` để form có ô này (FEAT-005)
 
 ### Changed
+- Bot bớt hỏi, làm khi người đã chốt phân loại (CHG-023):
+  - Phiếu mà người tạo đã điền đủ Loại, Nhóm, Ưu tiên (kể cả phiếu tạo qua bot Telegram), hoặc có người sửa trường phân loại sau đó, không còn bị ngưỡng độ tin cậy chặn: bot làm hoặc đề xuất các bước kèm nút "Cho bot làm" thay vì chỉ hỏi. Đầu mục của phiếu đó lấy theo Loại người chọn (qua `category_mapping`), không theo đoán của model.
+  - Phiếu như vậy mà chưa có lần phân loại nào thì lần nhắn bot sau phân loại một lần (giữ các trường người điền) để có đầu mục, hai điểm và các trường AI; thay ngoại lệ CHG-005 AC-2(c).
+  - Dòng chân dưới câu hỏi ở lượt chỉ hỏi viết bằng lời thường và chỉ cách để bot làm: trả lời câu hỏi, hoặc sửa Loại, Nhóm hay Ưu tiên rồi nhắn bot. Lượt chỉ hỏi hỏi điều giúp bot chắc phiếu thuộc loại nào, gom mọi điều cần biết vào một câu hỏi, không hỏi người chọn cách làm (khi công tắc "Làm luôn" tắt).
+  - Bot hỏi tối đa 2 lượt liền trên một phiếu: câu hỏi thứ ba bị từ chối, bot tự chọn và đề xuất. Người ra lệnh đã chốt thì bot không hỏi lại, làm đúng điều đã chốt, hỏng gì thì nêu một câu hậu quả và một câu cách khác. Không giới hạn câu hỏi gửi người tạo qua email.
+  - Không cần `bench migrate`; cần khởi động lại web và worker.
 - Bot không ghi comment lên phiếu nữa; mọi điều bot nói nằm trong khung "Trao đổi với bot" (CHG-021):
   - Đề xuất sửa code, lệnh bench, script console: không còn comment "Đề xuất … đang chờ duyệt"; thẻ đề xuất trong khung có nút Duyệt / Từ chối. Liên kết duyệt trong comment cũ vẫn dùng được.
   - BA note là tin của bot. BA note cũ ở comment vẫn được tính, nên phiếu cũ không bị viết BA note lần hai và không bị nhắc thiếu BA note.

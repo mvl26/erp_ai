@@ -933,31 +933,42 @@ def _classify(
 			probe_hits.append(team)
 		return hit
 
-	decision = decide_route(
-		classification,
-		subject,
-		mapping,
-		routing,
-		team_exists=site_facts.team_exists,
-		is_excluded_team=excluded_probe,
-		is_active_agent=site_facts.is_active_agent,
-		due_at=field_values.get("due_date"),
-		due_field_configured="due_date" in field_map,
-		d_watcher=settings.get("d_ticket_watcher") or "",
-		now=now_datetime(),
-		# CHG-011, CHG-014: the tags an HD Agent put on the ticket, else the one tag the bot chose
-		tags=(*agent, *classification.labels),
-		tag_table=rules,
-		default_assignee=settings.get("default_assignee") or None,
-	)
+	def route_for(chosen, is_excluded_team):
+		return decide_route(
+			chosen,
+			subject,
+			mapping,
+			routing,
+			team_exists=site_facts.team_exists,
+			is_excluded_team=is_excluded_team,
+			is_active_agent=site_facts.is_active_agent,
+			due_at=field_values.get("due_date"),
+			due_field_configured="due_date" in field_map,
+			d_watcher=settings.get("d_ticket_watcher") or "",
+			now=now_datetime(),
+			# CHG-011, CHG-014: the tags an HD Agent put on the ticket, else the one tag the bot chose
+			tags=(*agent, *classification.labels),
+			tag_table=rules,
+			default_assignee=settings.get("default_assignee") or None,
+		)
+
+	decision = route_for(classification, excluded_probe)
 	# a department named like an excluded team counts too
 	excluded = bool(probe_hits) or policy.is_excluded_team(classification.department)
+	# CHG-023: on a classification the person settled, the category of their type (policy.human_category); the route
+	# (assignee, D watcher, SLA check) follows it, the log's predicted_* below stay the model's own guess (AC-19)
+	category = policy.human_category(ticket_name) or classification.category
+	routed = dataclasses.replace(classification, category=category)
+	if category != classification.category:
+		decision_routed = route_for(routed, policy.is_excluded_team)
+	else:
+		decision_routed = decision
 	labels = created_labels(ticket.get(CREATED_LABELS_FIELD))
 	# a broken record reads as all three typed (fail-closed): no value of it is a typed one
 	typed = {field: value for field, value in labels.items() if value is not True}
 	if len(typed) < len(labels):
 		frappe.logger(LOGGER_NAME).warning("erp_ai created_labels invalid ticket=%s", ticket_name)
-	route_decision = keep_human_fields(decision, labels)
+	route_decision = keep_human_fields(decision_routed, labels)
 	if label_note:
 		route_decision = dataclasses.replace(route_decision, notes=(*route_decision.notes, label_note))
 	# `predicted_*` stay the model's own prediction (AC-19); the route gets the decision without the typed fields
@@ -1011,8 +1022,6 @@ def _classify(
 		# before the below-threshold gate (excluded wins), at every level: no route, comment, notice or reasoning; from
 		# this row on send_refusal refuses the ticket until a person sets its team (C-5, U2-R2)
 		return False, classification, context
-	# CHG-023: on a classification the person settled, the category of their type (policy.human_category)
-	category = policy.human_category(ticket_name) or classification.category
 	if context is not None:
 		context = dataclasses.replace(
 			context,
@@ -1031,7 +1040,7 @@ def _classify(
 			status.working("set_classification")
 			_route(
 				log_name,
-				classification,
+				routed,
 				route_decision,
 				context,
 				auto_assign,

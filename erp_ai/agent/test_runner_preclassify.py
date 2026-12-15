@@ -21,6 +21,7 @@ from erp_ai.constants import (
 from erp_ai.gateway import GatewayError
 from erp_ai.test_utils import (
 	keep_agent_settings,
+	make_active_agent,
 	make_model_result,
 	make_routing_rules,
 	make_team,
@@ -285,6 +286,29 @@ class TestSettledClassification(PreclassifyTestBase):
 		context, classification = reason.call_args.args[4], reason.call_args.args[5]
 		self.assertEqual(context.main_path_level, "L2")
 		self.assertEqual(classification["category"], "C")
+
+	def test_settled_category_picks_the_route(self):
+		self._type_all_three()
+		c_person = make_active_agent(self)
+		mapping = {
+			"A": {"ticket_type": ROUTE_TYPE, "agent_group": self.team, "priority": "High"},
+			"C": {"ticket_type": HUMAN_TYPE, "agent_group": self.team, "priority": HUMAN_PRIORITY},
+		}
+		assignees = {cat: {"default": self.person, "prefixes": {}} for cat in "ABF"}
+		assignees["C"] = {"default": c_person, "prefixes": {}}
+		set_agent_settings(
+			category_mapping=json.dumps(mapping), routing_rules=make_routing_rules(assignees=assignees)
+		)
+		# the model says A below the threshold; the person's type is the type of C
+		self._model_says(classify_below(), make_model_result(stop_reason="end_turn"))
+		with patch.object(runner, "_route", wraps=runner._route) as route:
+			self._run(MENTION)
+
+		routed, decision = route.call_args.args[1], route.call_args.args[2]
+		self.assertEqual((routed.category, decision.assignee), ("C", c_person))
+		# AC-19: the log keeps the model's own guess
+		(entry,) = self._result_rows()
+		self.assertEqual((entry.predicted_category, entry.predicted_ticket_type), ("A", ROUTE_TYPE))
 
 
 class TestPreclassifyTypedFields(PreclassifyTestBase):

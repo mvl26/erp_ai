@@ -51,6 +51,8 @@ class ToolContext:
 	server_script_read: bool = False  # 2026-11-27: the read-only Server Script tools
 	approval_run: bool = False  # CHG-020: the run was started by the "Cho bot làm" click (CHG-019)
 	redo_run: bool = False  # CHG-022: the run was started by the "Gỡ và làm lại" message
+	# CHG-023: the person settled the ticket's classification (policy.human_classified): never below the threshold
+	human_classified: bool = False
 
 	def grant_inputs(self) -> GrantInputs:
 		switches = PermissionSwitches(

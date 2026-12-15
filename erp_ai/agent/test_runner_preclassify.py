@@ -11,7 +11,13 @@ from erp_ai.agent.test_agent_runner import PREFIX, requester_message
 from erp_ai.agent.test_runner_routing import CLASSIFY_SCORED, ROUTE_TYPE, AssignTestBase
 from erp_ai.agent.tools import write_ticket
 from erp_ai.agent.tools.write_ticket import CREATED_LABELS_FIELD, REASON_HUMAN_FILLED
-from erp_ai.constants import CLASSIFICATION_FIELDS, CLASSIFIED_BY_AI, LOG_DOCTYPE, MESSAGE_DOCTYPE
+from erp_ai.constants import (
+	CLASSIFICATION_FIELDS,
+	CLASSIFIED_BY_AI,
+	CLASSIFIED_BY_HUMAN,
+	LOG_DOCTYPE,
+	MESSAGE_DOCTYPE,
+)
 from erp_ai.gateway import GatewayError
 from erp_ai.test_utils import (
 	keep_agent_settings,
@@ -151,8 +157,9 @@ class TestPreclassify(PreclassifyTestBase):
 
 
 class TestNoPreclassify(PreclassifyTestBase):
-	"""AC-2, NFR-2: no classification first for a knowledge draft, at L0, on a ticket the person typed in full, or when
-	the ticket already has a classify row with a result at the threshold."""
+	"""AC-2, NFR-2: no classification first for a knowledge draft, at L0, or when the ticket already has a classify row
+	with a result at the threshold. CHG-023 replaced CHG-005 AC-2(c): a ticket the person typed in full classifies
+	once (TestSettledClassification)."""
 
 	def test_kb_draft_run_makes_no_classify_call(self):
 		set_agent_settings(kb_draft_enabled=1)
@@ -177,25 +184,6 @@ class TestNoPreclassify(PreclassifyTestBase):
 		self.assertEqual(self._tasks(), [])
 		self.assertEqual([(e.entry_type, e.stop_reason) for e in self._entries()], [("skip", "level_L0")])
 
-	def test_person_typed_all_three_makes_no_classify_call(self):
-		if not frappe.db.exists("HD Ticket Type", HUMAN_TYPE):
-			frappe.get_doc({"doctype": "HD Ticket Type", "name": HUMAN_TYPE}).insert()
-		values = {"ticket_type": HUMAN_TYPE, "agent_group": self.team, "priority": HUMAN_PRIORITY}
-		frappe.db.set_value(
-			"HD Ticket",
-			self.ticket.name,
-			{**values, CREATED_LABELS_FIELD: json.dumps(values, sort_keys=True)},
-		)
-		self._model_says(make_model_result(stop_reason="end_turn"))
-		self._run(MENTION)
-
-		self.assertEqual(self._tasks(), ["reason"])
-		self.assertEqual(self._result_rows(), [])
-		self.assertEqual(
-			dict(frappe.db.get_value("HD Ticket", self.ticket.name, CLASSIFICATION_FIELDS, as_dict=True)),
-			values,
-		)
-
 	def test_ticket_with_a_result_at_threshold_is_not_classified_again(self):
 		self._model_says()
 		self._run(MENTION)
@@ -214,6 +202,89 @@ class TestNoPreclassify(PreclassifyTestBase):
 
 		self.assertEqual(self._tasks(), ["classify", "reason"])
 		self.assertEqual(len(self._result_rows()), 2)
+
+
+class TestSettledClassification(PreclassifyTestBase):
+	"""CHG-023: a ticket whose classification the person settled (typed in full at creation, or changed by a person
+	later) classifies once when it has no classify row, is never below the threshold, and takes the category of the
+	person's type."""
+
+	def _type_all_three(self, ticket_type=HUMAN_TYPE):
+		if not frappe.db.exists("HD Ticket Type", ticket_type):
+			frappe.get_doc({"doctype": "HD Ticket Type", "name": ticket_type}).insert()
+		values = {"ticket_type": ticket_type, "agent_group": self.team, "priority": HUMAN_PRIORITY}
+		frappe.db.set_value(
+			"HD Ticket",
+			self.ticket.name,
+			{**values, CREATED_LABELS_FIELD: json.dumps(values, sort_keys=True)},
+		)
+		return values
+
+	def _fields(self):
+		return dict(frappe.db.get_value("HD Ticket", self.ticket.name, CLASSIFICATION_FIELDS, as_dict=True))
+
+	def test_person_typed_all_three_classifies_once_and_acts(self):
+		values = self._type_all_three()
+		self._model_says(classify_below(), make_model_result(stop_reason="end_turn"))
+		self._run(MENTION)
+
+		self.assertEqual(self._tasks(), ["classify", "reason"])
+		self.assertEqual(len(self._result_rows()), 1)
+		self.assertEqual(self._fields(), values)
+		# not below the threshold although the model said BELOW_PCT: the run writes its guidance
+		self.assertEqual(write_ticket.count_guidance(self.ticket.name), 1)
+
+	def test_settled_ticket_is_not_classified_again(self):
+		self._type_all_three()
+		self._model_says(classify_below(), make_model_result(stop_reason="end_turn"))
+		self._run(MENTION)
+		self._model_says(make_model_result(stop_reason="end_turn"))
+		self._run(MENTION)
+
+		self.assertEqual(self._tasks(), ["reason"])
+		self.assertEqual(len(self._result_rows()), 1)
+
+	def test_person_corrected_priority_unlocks_without_reroute(self):
+		self._model_says(classify_below(), make_model_result(stop_reason="end_turn"))
+		self._run(MENTION)
+		self.assertEqual(write_ticket.count_guidance(self.ticket.name), 0)
+		# what handlers.ticket_validate does when a person saves a changed priority
+		frappe.db.set_value(
+			"HD Ticket",
+			self.ticket.name,
+			{"priority": HUMAN_PRIORITY, "ai_classified_by": CLASSIFIED_BY_HUMAN},
+		)
+		self._model_says(make_model_result(stop_reason="end_turn"))
+		with (
+			patch.object(runner, "_route", wraps=runner._route) as route,
+			patch.object(runner, "_reason", wraps=runner._reason) as reason,
+		):
+			self._run(MENTION)
+
+		self.assertEqual(self._tasks(), ["reason"])
+		route.assert_not_called()
+		# the reasoning step runs above the threshold (a guidance needs content, which this model does not write)
+		context = reason.call_args.args[4]
+		self.assertIs(context.human_classified, True)
+		self.assertIs(context.below_threshold, False)
+
+	def test_settled_category_sets_the_level_cap(self):
+		self._type_all_three()
+		mapping = {
+			"A": {"ticket_type": ROUTE_TYPE, "agent_group": self.team, "priority": "High"},
+			"C": {"ticket_type": HUMAN_TYPE, "agent_group": self.team, "priority": HUMAN_PRIORITY},
+		}
+		set_agent_settings(
+			category_mapping=json.dumps(mapping), permission_level="L3", level_cap_a="L1", level_cap_c="L2"
+		)
+		# the model says A at 90; the person's type is the type of C
+		self._model_says()
+		with patch.object(runner, "_reason", wraps=runner._reason) as reason:
+			self._run(MENTION)
+
+		context, classification = reason.call_args.args[4], reason.call_args.args[5]
+		self.assertEqual(context.main_path_level, "L2")
+		self.assertEqual(classification["category"], "C")
 
 
 class TestPreclassifyTypedFields(PreclassifyTestBase):

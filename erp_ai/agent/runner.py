@@ -379,6 +379,8 @@ def _run(ticket_name, trigger, message_name=None, communication_name=None, run_i
 						"confidence_pct": pct,
 						**_ticket_complexity(ticket_name),
 					}
+			# CHG-023: computed once per run; a person's settled classification is never below the threshold
+			settled = not kb_run and policy.human_classified(ticket_name)
 			context = ToolContext(
 				ticket_name=ticket_name,
 				effective_level=level,
@@ -397,7 +399,9 @@ def _run(ticket_name, trigger, message_name=None, communication_name=None, run_i
 				server_script_read=switches.server_script_read,
 				over_budget=over_budget,
 				main_path_level=policy.main_path_level(settings, level, category),
-				below_threshold=not kb_run and _below_threshold(pct, threshold, instructor, switches.act_now),
+				below_threshold=not kb_run
+				and _below_threshold(pct, threshold, instructor, switches.act_now, settled),
+				human_classified=settled,
 				reply_enabled=not kb_run and lifecycle.lifecycle_settings(settings).reply,
 				kb_draft_run=kb_run,
 				in_conversation=trigger == TRIGGER_COMMENT_MENTION,
@@ -409,14 +413,15 @@ def _run(ticket_name, trigger, message_name=None, communication_name=None, run_i
 			# ADR-037 QĐ 1: a later run whose latest classification is below the threshold for this run (its
 			# instructor, its switch) runs the classification step again; decided on the data, not the trigger.
 			# CHG-005: a later run on a ticket with no classify row with a result classifies first, unless it is
-			# the knowledge-draft run or the person typed all three fields at creation (FEAT-007 AC-16, AC-21)
+			# the knowledge-draft run. CHG-023: also when the person typed all three fields at creation (replaces
+			# CHG-005 AC-2(c)): the classification gives the category, the scores and the panel's AI fields, and
+			# keeps the typed fields (keep_human_fields)
 			if trigger == TRIGGER_TICKET_INSERT:
 				reclassify = False
 			elif category is not None:
 				reclassify = context.below_threshold
 			else:
-				typed = created_labels(frappe.db.get_value("HD Ticket", ticket_name, CREATED_LABELS_FIELD))
-				reclassify = not kb_run and not set(CLASSIFICATION_FIELDS) <= set(typed)
+				reclassify = not kb_run
 		if trigger == TRIGGER_TICKET_INSERT or reclassify:
 			proceed, classified, context = _classify(
 				ticket_name,
@@ -571,9 +576,12 @@ def _redo_run(ticket_name: str, trigger: str, message_name: str | None) -> bool:
 	return trigger == TRIGGER_COMMENT_MENTION and is_redo_order(ticket_name, message_name)
 
 
-def _below_threshold(pct, threshold, instructor, act_now):
-	"""The run's one below-threshold predicate (ADR-030 QD 4), for both kinds of run."""
-	return policy.is_below_confidence(pct, threshold, has_instructor=bool(instructor), act_now=act_now)
+def _below_threshold(pct, threshold, instructor, act_now, human_classified=False):
+	"""The run's one below-threshold predicate (ADR-030 QD 4), for both kinds of run; CHG-023: never below on a
+	classification the person settled."""
+	return policy.is_below_confidence(
+		pct, threshold, has_instructor=bool(instructor), act_now=act_now, human_classified=human_classified
+	)
 
 
 def _end_status(status, delay, ticket_name, run_id, trigger):
@@ -1003,14 +1011,18 @@ def _classify(
 		# before the below-threshold gate (excluded wins), at every level: no route, comment, notice or reasoning; from
 		# this row on send_refusal refuses the ticket until a person sets its team (C-5, U2-R2)
 		return False, classification, context
+	# CHG-023: on a classification the person settled, the category of their type (policy.human_category)
+	category = policy.human_category(ticket_name) or classification.category
 	if context is not None:
 		context = dataclasses.replace(
 			context,
-			main_path_level=policy.main_path_level(
-				settings, context.effective_level, classification.category
-			),
+			main_path_level=policy.main_path_level(settings, context.effective_level, category),
 			below_threshold=_below_threshold(
-				classification.confidence_pct, threshold, context.instructor, context.act_now
+				classification.confidence_pct,
+				threshold,
+				context.instructor,
+				context.act_now,
+				context.human_classified,
 			),
 		)
 		# R5-2: after the below-threshold gate, before the route lock
@@ -1027,7 +1039,7 @@ def _classify(
 				collect_run_id=run_id,
 			)
 	summary = {
-		"category": classification.category,
+		"category": category,
 		"confidence": classification.confidence,
 		**values,
 		**_complexity(classification.complexity, classification.score_reason),

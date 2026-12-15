@@ -378,11 +378,13 @@ class TestRegistry(FrappeTestCase):
 				("server_script_read", False),  # 2026-11-27: the read-only Server Script tools
 				("approval_run", False),  # CHG-020
 				("redo_run", False),  # CHG-022
+				("human_classified", False),  # CHG-023
 			],
 		)
 		self.assertEqual(
-			len(fields), 23
-		)  # CHG-010: + console; 2026-11-27: + server_script_read; CHG-020: + approval_run; CHG-022: + redo_run
+			len(fields), 24
+		)  # CHG-010: + console; 2026-11-27: + server_script_read; CHG-020: + approval_run; CHG-022: + redo_run;
+		# CHG-023: + human_classified
 
 	def test_grant_functions_take_grant_inputs_without_default(self):
 		for function in (registry.grant, get_tool_schemas):

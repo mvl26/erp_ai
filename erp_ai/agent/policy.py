@@ -8,9 +8,12 @@ from frappe import _
 from frappe.utils import add_months, cint, get_datetime, now_datetime
 
 from erp_ai.agent.authority import NEVER_AUTHORITY
+from erp_ai.agent.classification import created_labels, load_mapping
 from erp_ai.agent.text_lines import filled_lines
 from erp_ai.constants import (
 	CATEGORIES,
+	CLASSIFICATION_FIELDS,
+	CLASSIFIED_BY_HUMAN,
 	LEVELS,
 	LOG_DOCTYPE,
 	ROLE_INSTRUCTOR,
@@ -255,17 +258,66 @@ def confidence_threshold(settings) -> int:
 
 
 def is_below_confidence(
-	confidence_pct: int | None, threshold: int, *, has_instructor: bool, act_now: bool
+	confidence_pct: int | None,
+	threshold: int,
+	*,
+	has_instructor: bool,
+	act_now: bool,
+	human_classified: bool = False,
 ) -> bool:
-	"""The single below-threshold predicate (ADR-030 QĐ 4): unknown is below, unless instructor AND act_now."""
-	if has_instructor and act_now:
+	"""The single below-threshold predicate (ADR-030 QĐ 4): unknown is below, unless instructor AND act_now, or the
+	person settled the classification (CHG-023: `human_classified`)."""
+	if human_classified or (has_instructor and act_now):
 		return False
 	pct = _known_pct(confidence_pct)
 	return pct is None or pct < threshold
 
 
+# CHG-023: the ticket fields that tell whether a person settled the classification, and its type.
+_SETTLED_FIELDS = ("ticket_type", "ai_classified_by", "ai_created_labels")
+
+
+def _settled_row(ticket_name: str):
+	return frappe.db.get_value("HD Ticket", ticket_name, list(_SETTLED_FIELDS), as_dict=True)
+
+
+def _is_settled(row) -> bool:
+	"""All three fields typed at creation (a broken record reads as all three), or changed by a person later."""
+	if not row:
+		return False
+	return row.ai_classified_by == CLASSIFIED_BY_HUMAN or set(CLASSIFICATION_FIELDS) <= set(
+		created_labels(row.ai_created_labels)
+	)
+
+
+def human_classified(ticket_name: str) -> bool:
+	"""CHG-023: the person settled the ticket's classification: they typed the three fields at creation (also through
+	the Telegram bot, whose summary the requester confirms), or a person changed a classification field later
+	(`ai_classified_by` = Người, set by handlers.ticket_validate). Such a classification is never below the
+	threshold."""
+	return _is_settled(_settled_row(ticket_name))
+
+
+def human_category(ticket_name: str) -> str | None:
+	"""CHG-023: the category of the type the person chose, read back through `category_mapping`, on a ticket whose
+	classification the person settled; None when they did not, or when the type is in no category or in more than
+	one (the caller then keeps the model's category)."""
+	row = _settled_row(ticket_name)
+	if not _is_settled(row) or not row.ticket_type:
+		return None
+	mapping = load_mapping(frappe.db.get_single_value(SETTING_DOCTYPE, "category_mapping"))
+	matches = [
+		category
+		for category, entry in mapping.items()
+		if isinstance(entry, dict) and entry.get("ticket_type") == row.ticket_type
+	]
+	return matches[0] if len(matches) == 1 else None
+
+
 def latest_classification(ticket_name: str) -> tuple[str | None, int | None]:
-	"""(predicted_category, pct) of the ticket's newest classify row with a category; (None, None) without one."""
+	"""(category, pct) of the ticket's newest classify row with a category; (None, None) without one. CHG-023: on a
+	ticket whose classification the person settled, the category is the one of their type (`human_category`) when
+	it has one, so every reader of the category agrees; the pct stays the model's."""
 	rows = frappe.get_all(
 		LOG_DOCTYPE,
 		filters={"ticket": ticket_name, "entry_type": "classify", "predicted_category": ("is", "set")},
@@ -275,7 +327,8 @@ def latest_classification(ticket_name: str) -> tuple[str | None, int | None]:
 	)
 	if not rows:
 		return None, None
-	return rows[0].predicted_category, _known_pct(rows[0].predicted_confidence_pct)
+	category = human_category(ticket_name) or rows[0].predicted_category
+	return category, _known_pct(rows[0].predicted_confidence_pct)
 
 
 # The triggers whose runs count toward the daily limit (ADR-033 QĐ 4).

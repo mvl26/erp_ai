@@ -16,6 +16,8 @@ from erp_ai.agent import policy
 from erp_ai.agent.policy import LessonSettings
 from erp_ai.constants import (
 	AGENT_USER,
+	CLASSIFIED_BY_AI,
+	CLASSIFIED_BY_HUMAN,
 	CORE_APPS,
 	LOG_DOCTYPE,
 	ROLE_INSTRUCTOR,
@@ -872,6 +874,112 @@ class TestConfidence(FrappeTestCase):
 		# A newer classify row with an unknown pct wins and reads None (no fallback to an older number).
 		self._classify_row(ticket, "C", -1, created=now + timedelta(minutes=1))
 		self.assertEqual(policy.latest_classification(ticket), ("C", None))
+
+
+SETTLED_MAPPING = {
+	"A": {"ticket_type": "ERPAI-TEST-type-a", "agent_group": "IT", "priority": "High"},
+	"C": {"ticket_type": "ERPAI-TEST-type-c", "agent_group": "IT", "priority": "Medium"},
+	"D": {"ticket_type": "ERPAI-TEST-type-shared", "agent_group": "", "priority": "Medium"},
+	"E": {"ticket_type": "ERPAI-TEST-type-shared", "agent_group": "", "priority": ""},
+}
+ALL_TYPED = {"ticket_type": "ERPAI-TEST-type-c", "agent_group": "IT", "priority": "Medium"}
+
+
+class TestHumanClassified(FrappeTestCase):
+	"""CHG-023: a classification the person settled (typed in full at creation, or changed by a person later) is never
+	below the threshold, and its category is the one of the person's ticket type."""
+
+	def setUp(self):
+		commit_guard = patch.object(
+			frappe.db, "commit", side_effect=AssertionError("test must not commit the transaction")
+		)
+		commit_guard.start()
+		self.addCleanup(commit_guard.stop)
+		self.addCleanup(frappe.db.rollback)
+		keep_agent_settings(self)
+		set_agent_settings(category_mapping=frappe.as_json(SETTLED_MAPPING))
+
+	def _ticket(self, **values):
+		ticket = make_ticket(subject="CHG-023 settled").name
+		if values:
+			frappe.db.set_value("HD Ticket", ticket, values, update_modified=False)
+		return ticket
+
+	def _classify_row(self, ticket, category, pct):
+		log = frappe.get_doc(
+			{
+				"doctype": LOG_DOCTYPE,
+				"ticket": ticket,
+				"run_id": f"settled-{frappe.generate_hash(length=8)}",
+				"entry_type": "classify",
+				"turn": 0,
+				"predicted_category": category,
+			}
+		).insert(ignore_permissions=True)
+		frappe.db.set_value(LOG_DOCTYPE, log.name, "predicted_confidence_pct", pct, update_modified=False)
+
+	def test_typed_all_three_at_creation_is_settled(self):
+		ticket = self._ticket(**ALL_TYPED, ai_created_labels=frappe.as_json(ALL_TYPED))
+		self.assertIs(policy.human_classified(ticket), True)
+
+	def test_typed_two_is_not_settled(self):
+		typed = {"ticket_type": "ERPAI-TEST-type-c", "priority": "Medium"}
+		ticket = self._ticket(**typed, ai_created_labels=frappe.as_json(typed))
+		self.assertIs(policy.human_classified(ticket), False)
+		self.assertIs(policy.human_classified(self._ticket()), False)
+		self.assertIs(policy.human_classified("no-such-ticket"), False)
+
+	def test_broken_labels_read_as_settled(self):
+		# created_labels reads a broken record as all three typed (fail-closed): the same reading here
+		for raw in ("{bad", "[1, 2]", '{"subject": "x"}'):
+			with self.subTest(raw=raw):
+				self.assertIs(policy.human_classified(self._ticket(ai_created_labels=raw)), True)
+
+	def test_person_correction_is_settled(self):
+		ticket = self._ticket(ai_classified_by=CLASSIFIED_BY_HUMAN)
+		self.assertIs(policy.human_classified(ticket), True)
+		self.assertIs(policy.human_classified(self._ticket(ai_classified_by=CLASSIFIED_BY_AI)), False)
+
+	def test_human_category_follows_the_persons_type(self):
+		settled = self._ticket(ticket_type="ERPAI-TEST-type-c", ai_classified_by=CLASSIFIED_BY_HUMAN)
+		self.assertEqual(policy.human_category(settled), "C")
+		unspecified = self._ticket(ticket_type="Unspecified", ai_classified_by=CLASSIFIED_BY_HUMAN)
+		self.assertIsNone(policy.human_category(unspecified))
+		not_settled = self._ticket(ticket_type="ERPAI-TEST-type-c", ai_classified_by=CLASSIFIED_BY_AI)
+		self.assertIsNone(policy.human_category(not_settled))
+		self.assertIsNone(policy.human_category("no-such-ticket"))
+
+	def test_human_category_ambiguous_type_is_none(self):
+		ticket = self._ticket(ticket_type="ERPAI-TEST-type-shared", ai_classified_by=CLASSIFIED_BY_HUMAN)
+		self.assertIsNone(policy.human_category(ticket))
+		set_agent_settings(category_mapping="not json")
+		self.assertIsNone(policy.human_category(ticket))
+
+	def test_settled_is_never_below(self):
+		for pct in (None, -1, 0, 49):
+			with self.subTest(pct=pct):
+				self.assertIs(
+					policy.is_below_confidence(
+						pct, 50, has_instructor=False, act_now=False, human_classified=True
+					),
+					False,
+				)
+		self.assertIs(policy.is_below_confidence(None, 50, has_instructor=False, act_now=False), True)
+		self.assertIs(
+			policy.is_below_confidence(None, 50, has_instructor=False, act_now=False, human_classified=False),
+			True,
+		)
+
+	def test_latest_classification_prefers_the_persons_category(self):
+		settled = self._ticket(ticket_type="ERPAI-TEST-type-c", ai_classified_by=CLASSIFIED_BY_HUMAN)
+		self._classify_row(settled, "A", 30)
+		self.assertEqual(policy.latest_classification(settled), ("C", 30))
+		not_settled = self._ticket(ticket_type="ERPAI-TEST-type-c")
+		self._classify_row(not_settled, "A", 30)
+		self.assertEqual(policy.latest_classification(not_settled), ("A", 30))
+		# no classify row with a result: nothing, even when the person settled the classification
+		without_row = self._ticket(ticket_type="ERPAI-TEST-type-c", ai_classified_by=CLASSIFIED_BY_HUMAN)
+		self.assertEqual(policy.latest_classification(without_row), (None, None))
 
 
 class TestRunsToday(FrappeTestCase):

@@ -221,6 +221,27 @@ def validate_mapping(raw) -> None:
 		frappe.throw(error)
 
 
+# A broken `ai_created_labels` record reads fail-closed: every classification field counts as typed by the person.
+EVERY_FIELD_HUMAN = dict.fromkeys(CLASSIFICATION_FIELDS, True)
+
+
+def created_labels(raw: str | None) -> dict:
+	"""The classification fields a person typed at creation, read from `ai_created_labels`; empty → {}.
+
+	Broken JSON, a value that is not a dict or a key outside CLASSIFICATION_FIELDS → all three (fail-closed);
+	the caller logs the warning, it knows the ticket. Here, not in write_ticket, so `policy` can read it (CHG-023).
+	"""
+	if not raw:
+		return {}
+	try:
+		labels = json.loads(raw)
+	except (TypeError, ValueError):
+		return dict(EVERY_FIELD_HUMAN)
+	if not isinstance(labels, dict) or not set(labels) <= set(CLASSIFICATION_FIELDS):
+		return dict(EVERY_FIELD_HUMAN)
+	return labels
+
+
 def load_mapping(raw) -> dict:
 	"""Parse category_mapping; a bad schema gives {} (validate_mapping already blocks it on save)."""
 	if _mapping_error(raw):

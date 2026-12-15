@@ -11,7 +11,12 @@ import frappe
 from frappe.utils import escape_html, now_datetime, strip_html
 
 from erp_ai.agent import messages, policy, site_facts
-from erp_ai.agent.classification import CONFIDENCE_PCT_MAX, Classification
+from erp_ai.agent.classification import (
+	CONFIDENCE_PCT_MAX,
+	EVERY_FIELD_HUMAN,
+	Classification,
+	created_labels,
+)
 from erp_ai.agent.messages import add_message
 from erp_ai.agent.ops_data import BA_NOTE_MARKER
 from erp_ai.agent.routing import RouteDecision, decide_route
@@ -36,8 +41,6 @@ HINT_FIELD = "ai_resolution_hint"
 CREATED_LABELS_FIELD = "ai_created_labels"
 REASON_TASK_NOT_APPROVED = "Task chỉ tạo sau khi người ra lệnh bấm Cho bot làm"  # CHG-020, CHG-019
 REASON_HUMAN_FILLED = "người đã điền lúc tạo phiếu"
-# A broken record reads fail-closed: every classification field counts as filled by the person.
-_EVERY_FIELD_HUMAN = dict.fromkeys(CLASSIFICATION_FIELDS, True)
 # Target field -> DocType holding its allowed values (design 3.5).
 LINKED_DOCTYPES = {
 	"ticket_type": "HD Ticket Type",
@@ -211,23 +214,6 @@ def _existing_values(wanted: dict, reasons: dict | None = None) -> tuple[dict, l
 	return values, skipped
 
 
-def created_labels(raw: str | None) -> dict:
-	"""The classification fields a person typed at creation, read from `ai_created_labels`; empty → {}.
-
-	Broken JSON, a value that is not a dict or a key outside CLASSIFICATION_FIELDS → all three (fail-closed);
-	the caller logs the warning, it knows the ticket.
-	"""
-	if not raw:
-		return {}
-	try:
-		labels = json.loads(raw)
-	except (TypeError, ValueError):
-		return dict(_EVERY_FIELD_HUMAN)
-	if not isinstance(labels, dict) or not set(labels) <= set(CLASSIFICATION_FIELDS):
-		return dict(_EVERY_FIELD_HUMAN)
-	return labels
-
-
 def keep_human_fields(decision: RouteDecision, labels: dict) -> RouteDecision:
 	"""`decision` with every field of `labels` emptied and noted REASON_HUMAN_FILLED; the rest unchanged."""
 	filled = [field for field in CLASSIFICATION_FIELDS if field in labels]
@@ -245,7 +231,7 @@ def _mapped_values(doc, args: dict, ctx: ToolContext) -> tuple[dict, list]:
 		importance=doc.ai_importance or 0,
 	)
 	labels = created_labels(doc.get(CREATED_LABELS_FIELD))
-	if labels == _EVERY_FIELD_HUMAN:
+	if labels == EVERY_FIELD_HUMAN:
 		frappe.logger(LOGGER_NAME).warning(f"erp_ai created_labels invalid ticket={doc.name}")
 	decision = keep_human_fields(
 		decide_route(

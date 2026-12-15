@@ -30,6 +30,7 @@ from erp_ai.constants import (
 	CONFIDENCE_VALUES,
 	LEVELS,
 	LOGGER_NAME,
+	MAX_ASK_STREAK,
 	MESSAGE_DOCTYPE,
 	SETTING_DOCTYPE,
 )
@@ -74,6 +75,11 @@ REASON_NO_CONFIDENCE = "comment đề xuất thiếu dòng 'Độ tin cậy: NN%
 REASON_NO_EVIDENCE = f"comment thiếu phần '**{EVIDENCE_HEADER}:**' có nội dung"
 REASON_ASK_ONLY = "độ tin cậy dưới ngưỡng: chỉ được đăng comment hỏi (kind = hoi)"
 REASON_ONE_ASK = "đã đăng comment hỏi trong lần chạy này"
+# CHG-023: above the threshold, after MAX_ASK_STREAK questions in a row the bot picks and proposes.
+REASON_ASK_STREAK = (
+	"đã hỏi {n} lượt liền mà chưa đề xuất: tự chọn ('Bot chọn …, vì …') rồi đăng kind=de_xuat kèm"
+	" approval_steps, hoặc ghi việc người làm tay"
+)
 # The BA note (AC-62, CHG-010): four non-empty parts with the plan the bot decided, no open-questions part, at most
 # BA_NOTE_MAX_CHARS; once per category C ticket, posted under ops_data.BA_NOTE_MARKER (the 08:00 report finds it by it).
 BA_NOTE_CATEGORY = "C"
@@ -805,6 +811,9 @@ def post_comment_tool(args: dict, ctx: ToolContext) -> dict:
 			return refusal
 	if ctx.below_threshold:
 		return _ask_below_threshold(kind, content, ctx, steps)
+	# CHG-023: above the threshold the bot asks at most MAX_ASK_STREAK times in a row on the ticket
+	if kind == "hoi" and (streak := messages.ask_streak(ctx.ticket_name)) >= MAX_ASK_STREAK:
+		return _fail(REASON_ASK_STREAK.format(n=streak))
 	if kind == "de_xuat" and (refusal := _confidence_refusal(content)):
 		return refusal
 	# Step (3b): once the ticket has its guidance, a comment only reports the work just done (AC-65 (c)).

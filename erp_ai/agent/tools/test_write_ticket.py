@@ -24,6 +24,7 @@ from erp_ai.constants import (
 	CLASSIFICATION_FIELDS,
 	CLASSIFIED_BY_AI,
 	CLASSIFIED_BY_HUMAN,
+	MAX_ASK_STREAK,
 	MESSAGE_DOCTYPE,
 	ROLE_AGENT,
 )
@@ -1351,6 +1352,33 @@ class TestPostCommentKinds(TicketCommentCase):
 		# Above the threshold a question is posted as written: no grounds, no confidence, no footer (step 4).
 		self.assertTrue(self._post("hoi", "Máy in nào?")["ok"])
 		self.assertEqual(self._said(), [proposal, "Máy in nào?"])
+
+	def test_third_question_in_a_row_is_refused(self):
+		# CHG-023: the bot asked twice in a row on this ticket: a third question is refused, nothing is said
+		for text in ("Máy in nào?", "Phòng nào?"):
+			self.assertTrue(self._post("hoi", text)["ok"])
+
+		result = self._post("hoi", "Tầng mấy?")
+
+		self.assertEqual(result, self._refused(write_ticket.REASON_ASK_STREAK.format(n=MAX_ASK_STREAK)))
+		self.assertEqual(self._said(), ["Máy in nào?", "Phòng nào?"])
+
+	def test_question_after_a_proposal_is_allowed(self):
+		self.assertTrue(self._post("hoi", "Máy in nào?")["ok"])
+		self.assertTrue(
+			self._post("de_xuat", f"**Nhận định:** máy in hỏng\n{EVIDENCE}\nĐộ tin cậy: 90%")["ok"]
+		)
+		for text in ("Phòng nào?", "Tầng mấy?"):
+			with self.subTest(text):
+				self.assertTrue(self._post("hoi", text)["ok"])
+
+	def test_below_threshold_question_is_never_capped(self):
+		for text in ("Máy in nào?", "Phòng nào?"):
+			self.assertTrue(self._post("hoi", text)["ok"])
+
+		result = self._post("hoi", f"Tầng mấy?\n{EVIDENCE}", self._ctx(below_threshold=True))
+
+		self.assertTrue(result["ok"], result)
 
 	def test_section_text_reads_one_section(self):
 		content = "**Nhận định:** A\n**Căn cứ:** dòng 1\ndòng 2\n**Hướng xử lý:** B\nĐộ tin cậy: 90%"

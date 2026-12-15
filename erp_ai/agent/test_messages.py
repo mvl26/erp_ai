@@ -26,6 +26,7 @@ from erp_ai.constants import (
 	CHANGE_STATUS_APPROVED,
 	CHANGE_STATUS_PENDING,
 	CHANGE_STATUS_UNDOING,
+	MAX_ASK_STREAK,
 	MESSAGE_DOCTYPE,
 	PROPOSAL_DOCTYPE,
 	ROLE_INSTRUCTOR,
@@ -538,3 +539,60 @@ class TestRedoText(FrappeTestCase):
 		name = messages.add_redo_order(self.ticket, text)
 
 		self.assertIs(messages.is_redo_order(self.ticket, name), True)
+
+
+class TestAskStreak(FrappeTestCase):
+	"""CHG-023: the bot's questions in a row on the ticket, newest first, read from the kind of its replies; its
+	notices and people's messages neither count nor break the run of questions."""
+
+	def setUp(self):
+		self.addCleanup(frappe.db.rollback)
+		self.addCleanup(frappe.set_user, frappe.session.user)
+		frappe.set_user("Administrator")
+		pin_agent_roles(self)
+		_make_user(HUMAN_USER)
+		self.ticket = make_ticket().name
+		self.day = 0
+
+	def _say(self, user, kind=None):
+		frappe.set_user(user)
+		with patch.object(frappe, "enqueue"):
+			name = add_message(self.ticket, f"tin {self.day}", trusted=True, reply_kind=kind)
+		frappe.set_user("Administrator")
+		self.day += 1
+		frappe.db.set_value(MESSAGE_DOCTYPE, name, "creation", f"2001-01-{self.day:02d} 10:00:00")
+
+	def test_no_message_is_no_streak(self):
+		self.assertEqual(messages.ask_streak(self.ticket), 0)
+
+	def test_two_questions_in_a_row(self):
+		self._say(AGENT_USER, "hoi")
+		self._say(AGENT_USER, "hoi")
+		self.assertEqual(messages.ask_streak(self.ticket), 2)
+
+	def test_a_proposal_ends_the_streak(self):
+		self._say(AGENT_USER, "hoi")
+		self._say(AGENT_USER, "de_xuat")
+		self._say(AGENT_USER, "hoi")
+		self.assertEqual(messages.ask_streak(self.ticket), 1)
+		self._say(AGENT_USER, "guidance")
+		self.assertEqual(messages.ask_streak(self.ticket), 0)
+
+	def test_notices_and_people_do_not_break_the_streak(self):
+		self._say(AGENT_USER, "hoi")
+		self._say(AGENT_USER)  # a notice of the bot: no reply_kind
+		self._say(HUMAN_USER)
+		self._say(AGENT_USER, "hoi")
+		self.assertEqual(messages.ask_streak(self.ticket), 2)
+
+	def test_old_messages_without_a_kind_do_not_count(self):
+		self._say(AGENT_USER)
+		self._say(AGENT_USER)
+		self._say(AGENT_USER, "hoi")
+		self.assertEqual(messages.ask_streak(self.ticket), 1)
+
+	def test_reads_at_most_the_limit(self):
+		for _ in range(MAX_ASK_STREAK + 2):
+			self._say(AGENT_USER, "hoi")
+		self.assertEqual(messages.ask_streak(self.ticket), MAX_ASK_STREAK)
+		self.assertEqual(messages.ask_streak(self.ticket, limit=MAX_ASK_STREAK + 2), MAX_ASK_STREAK + 2)

@@ -22,6 +22,7 @@ from erp_ai.constants import (
 	CHANGE_STATUS_PENDING,
 	CHANGE_STATUS_UNDOING,
 	LOG_DOCTYPE,
+	MAX_ASK_STREAK,
 	MESSAGE_DOCTYPE,
 	PROPOSAL_DOCTYPE,
 )
@@ -90,6 +91,25 @@ def _rows(ticket: str, limit: int) -> list:
 		order_by="creation desc, name desc",
 		limit_page_length=limit,
 	)
+
+
+def ask_streak(ticket: str, limit: int = MAX_ASK_STREAK) -> int:
+	"""CHG-023: how many of the bot's latest replies on the ticket are questions in a row, newest first, reading at
+	most `limit`. Only the bot's messages with a `reply_kind` count: its notices and people's messages neither count
+	nor end the run; a proposal or a guidance ends it. Messages from before CHG-019 have no kind and are skipped."""
+	kinds = frappe.get_all(
+		MESSAGE_DOCTYPE,
+		filters={"ticket": ticket, "owner": AGENT_USER, "reply_kind": ("is", "set")},
+		pluck="reply_kind",
+		order_by="creation desc, name desc",
+		limit_page_length=limit,
+	)
+	streak = 0
+	for kind in kinds:
+		if kind != "hoi":
+			break
+		streak += 1
+	return streak
 
 
 def is_plan_approval(ticket: str, message_name: str | None) -> bool:

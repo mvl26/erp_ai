@@ -19,7 +19,7 @@ from erp_ai.constants import (
 	ROLE_INSTRUCTOR,
 )
 from erp_ai.erp_ai_agent.doctype.erp_ai_lesson import erp_ai_lesson
-from erp_ai.test_utils import clear_lesson_store, keep_agent_settings, set_agent_settings
+from erp_ai.test_utils import clear_lesson_store, keep_agent_settings, read_as_vietnamese, set_agent_settings
 
 DOCTYPE_JSON = Path(__file__).with_name("erp_ai_lesson.json")
 FORM_JS = Path(__file__).with_name("erp_ai_lesson.js")
@@ -103,6 +103,7 @@ def _lesson_values(**fields):
 
 class TestLessonController(FrappeTestCase):
 	def setUp(self):
+		read_as_vietnamese(self)
 		frappe.db.rollback()
 		commit_guard = patch.object(frappe.db, "commit", side_effect=AssertionError("test must not commit"))
 		commit_guard.start()

@@ -32,7 +32,13 @@ from erp_ai.constants import (
 	SETTING_DOCTYPE,
 )
 from erp_ai.erp_ai_agent.doctype.erp_ai_change_proposal import erp_ai_change_proposal as proposal_form
-from erp_ai.test_utils import GitSandbox, keep_agent_settings, make_change_proposal, set_agent_settings
+from erp_ai.test_utils import (
+	GitSandbox,
+	keep_agent_settings,
+	make_change_proposal,
+	read_as_vietnamese,
+	set_agent_settings,
+)
 
 INSTRUCTOR = "decision.instructor@example.com"
 PLAIN = "decision.plain@example.com"
@@ -91,6 +97,7 @@ class _DecisionCase(FrappeTestCase):
 				raise AssertionError(f"stale roles cache for {user}: {cached}, site grants role: {granted}")
 
 	def setUp(self):
+		read_as_vietnamese(self)
 		# `add_roles` re-caches the Redis `roles` hash; cleanups run in reverse, so these clear it after the rollback.
 		for user in (AGENT_USER, INSTRUCTOR):
 			self.addCleanup(frappe.clear_cache, user=user)

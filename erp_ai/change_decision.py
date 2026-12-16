@@ -5,14 +5,14 @@ The link only carries the decision; the role and state checks are the same ones 
 """
 
 import frappe
-from frappe import _
+from frappe import N_, _
 
 from erp_ai.agent import change_link, policy
 from erp_ai.constants import LOGGER_NAME, SETTING_DOCTYPE
 from erp_ai.erp_ai_agent.doctype.erp_ai_change_proposal import erp_ai_change_proposal as proposal_form
 
-BAD_LINK = "Đường dẫn duyệt không hợp lệ hoặc đã bị sửa."
-ONE_CLICK_OFF = (
+BAD_LINK = N_("Đường dẫn duyệt không hợp lệ hoặc đã bị sửa.")
+ONE_CLICK_OFF = N_(
 	"Duyệt một lần bấm đang tắt. Mở đề xuất và dùng nút Duyệt hoặc Từ chối trên form (có bước xác nhận)."
 )
 DECIDERS = {

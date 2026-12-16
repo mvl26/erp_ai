@@ -9,6 +9,7 @@ checks no gate (its one caller, the panel's read, has), and writes nothing, read
 from datetime import datetime
 
 import frappe
+from frappe import N_, _
 from frappe.utils import add_to_date, ceil, now_datetime
 
 from erp_ai.constants import (
@@ -54,33 +55,36 @@ EVENT_KINDS = {
 }
 
 # design 3.3, ADR-048 QĐ 6: the one table from a code to its sentence. `{clock}` is the only value put into a
-# sentence; a reason names its kind only, never a keyword, a limit, a prefix or a team (A-8).
+# sentence; a reason names its kind only, never a keyword, a limit, a prefix or a team (A-8). CHG-024: marked
+# for translation here, translated in the reader's language by `_say` when the panel reads them.
 STATUS_TEXTS = {
-	STATE_RUNNING: "Đang xử lý…",
-	STATE_DONE: "Đã xong lúc {clock}",
-	STATE_FAILED: "Lỗi lúc {clock}",
-	STATE_NOT_RUN: "Không chạy: {reason}",
-	STATE_NEVER: "Bot chưa chạy trên phiếu này",
+	STATE_RUNNING: N_("Đang xử lý…"),
+	STATE_DONE: N_("Đã xong lúc {clock}"),
+	STATE_FAILED: N_("Lỗi lúc {clock}"),
+	STATE_NOT_RUN: N_("Không chạy: {reason}"),
+	STATE_NEVER: N_("Bot chưa chạy trên phiếu này"),
 }
 LINE_TEXTS = {
-	STATE_DONE: "Đã xong lúc {clock}",
-	STATE_FAILED: "Lỗi lúc {clock}",
-	STATE_NOT_RUN: "Không chạy lúc {clock}: {reason}",
-	KIND_MERGED: "Bot sẽ đọc tin này trong lần xử lý đang chờ.",
+	STATE_DONE: N_("Đã xong lúc {clock}"),
+	STATE_FAILED: N_("Lỗi lúc {clock}"),
+	STATE_NOT_RUN: N_("Không chạy lúc {clock}: {reason}"),
+	KIND_MERGED: N_("Bot sẽ đọc tin này trong lần xử lý đang chờ."),
 	KIND_BUSY: (
-		"Bot đang xử lý tin trước nên có thể chưa đọc tin này; nếu bot không trả lời, hãy gửi lại sau khi bot xong."
+		N_(
+			"Bot đang xử lý tin trước nên có thể chưa đọc tin này; nếu bot không trả lời, hãy gửi lại sau khi bot xong."
+		)
 	),
 }
 REASONS = {
-	SKIP_AGENT_DISABLED: "bot đang tắt",
-	SKIP_CREATED_BY_AGENT: "phiếu do tài khoản bot tạo",
-	SKIP_PREFILLED: "phiếu đã có đủ phân loại khi tạo",
-	f"{SKIP_NOT_SENDABLE}:opted_out": "phiếu được đánh dấu không dùng AI",
-	f"{SKIP_NOT_SENDABLE}:excluded_team": "phiếu thuộc nhóm bị loại trừ",
-	f"{SKIP_NOT_SENDABLE}:excluded_title": "tiêu đề phiếu có tiền tố bị loại trừ",
-	f"{SKIP_NOT_SENDABLE}:excluded_by_classification": "phiếu bị loại trừ theo kết quả phân loại",
-	SKIP_LEVEL_L0: "bot đang ở chế độ chỉ ghi nhận nên chỉ phân loại lúc phiếu mới tạo",
-	SKIP_DAILY_LIMIT: "phiếu đã hết lượt của bot hôm nay",
+	SKIP_AGENT_DISABLED: N_("bot đang tắt"),
+	SKIP_CREATED_BY_AGENT: N_("phiếu do tài khoản bot tạo"),
+	SKIP_PREFILLED: N_("phiếu đã có đủ phân loại khi tạo"),
+	f"{SKIP_NOT_SENDABLE}:opted_out": N_("phiếu được đánh dấu không dùng AI"),
+	f"{SKIP_NOT_SENDABLE}:excluded_team": N_("phiếu thuộc nhóm bị loại trừ"),
+	f"{SKIP_NOT_SENDABLE}:excluded_title": N_("tiêu đề phiếu có tiền tố bị loại trừ"),
+	f"{SKIP_NOT_SENDABLE}:excluded_by_classification": N_("phiếu bị loại trừ theo kết quả phân loại"),
+	SKIP_LEVEL_L0: N_("bot đang ở chế độ chỉ ghi nhận nên chỉ phân loại lúc phiếu mới tạo"),
+	SKIP_DAILY_LIMIT: N_("phiếu đã hết lượt của bot hôm nay"),
 }
 
 
@@ -137,14 +141,14 @@ def panel_status(ticket: str, message_names: list[str], now: datetime | None = N
 	live = [deadline for deadline in deadlines if deadline > now]
 	if live:
 		latest = max(live)
-		state, text = STATE_RUNNING, STATUS_TEXTS[STATE_RUNNING]
+		state, text = STATE_RUNNING, _say(STATUS_TEXTS[STATE_RUNNING])
 		expires_in_s = max(1, ceil((latest - now).total_seconds()))
-		expired_text = STATUS_TEXTS[STATE_FAILED].format(clock=_clock(latest, now))
+		expired_text = _say(STATUS_TEXTS[STATE_FAILED], clock=_clock(latest, now))
 	elif ends:
 		at, state, reason = ends[-1]
-		text = STATUS_TEXTS[state].format(clock=_clock(at, now), reason=reason)
+		text = _say(STATUS_TEXTS[state], clock=_clock(at, now), reason=reason)
 	else:
-		state, text = STATE_NEVER, STATUS_TEXTS[STATE_NEVER]
+		state, text = STATE_NEVER, _say(STATUS_TEXTS[STATE_NEVER])
 	return {
 		"state": state,
 		"text": text,
@@ -187,9 +191,14 @@ def _anchored(lines: list, message_names: list[str], now: datetime) -> list:
 		while index < len(messages) and messages[index][0] <= at:
 			after = messages[index][2]
 			index += 1
-		text = LINE_TEXTS[kind].format(clock=_clock(at, now), reason=reason)
+		text = _say(LINE_TEXTS[kind], clock=_clock(at, now), reason=reason)
 		anchored.append({"kind": kind, "text": text, "after_message": after})
 	return anchored
+
+
+def _say(sentence: str, clock: str | None = None, reason: str | None = None) -> str:
+	"""A sentence of the tables above and its reason, both in the reader's language (CHG-024)."""
+	return _(sentence).format(clock=clock, reason=_(reason) if reason else reason)
 
 
 def _clock(at: datetime, now: datetime) -> str:

@@ -8,7 +8,7 @@ the proposal's own ticket, then the panel predicate, then its controller method 
 """
 
 import frappe
-from frappe import _
+from frappe import N_, _
 from frappe.core.utils import html_to_plain_text
 from frappe.utils import cstr, format_datetime
 from helpdesk.utils import is_agent
@@ -21,7 +21,7 @@ from erp_ai.erp_ai_agent.doctype.erp_ai_change_proposal import erp_ai_change_pro
 
 TICKET_DOCTYPE = "HD Ticket"
 # The three fields the bot classifies, with the wording its own "Đã làm" line uses for them.
-CLASSIFICATION_LABELS = {"ticket_type": "Loại", "agent_group": "Nhóm", "priority": "Ưu tiên"}
+CLASSIFICATION_LABELS = {"ticket_type": N_("Loại"), "agent_group": N_("Nhóm"), "priority": N_("Ưu tiên")}
 # Display order: why it was classified so and how it was scored, what the run concluded and did, who and when.
 AI_FIELDS = (
 	"ai_classification_reason",
@@ -50,17 +50,17 @@ PANEL_DECISIONS = {
 
 
 # CHG-019: the refusals of a "Cho bot làm" click, shown by the panel as they are.
-ORDER_DENIED = "Chỉ người có vai trò ERP AI Instructor hoặc người được giao phiếu được cho bot làm."
-ORDER_STALE = "Bot đã có tin mới hơn hoặc tin này không còn chờ duyệt."
+ORDER_DENIED = N_("Chỉ người có vai trò ERP AI Instructor hoặc người được giao phiếu được cho bot làm.")
+ORDER_STALE = N_("Bot đã có tin mới hơn hoặc tin này không còn chờ duyệt.")
 # Final review: a click while a run of the ticket is open would merge into that run and never be read.
-ORDER_BUSY = "Bot đang làm trên phiếu này; bấm Cho bot làm lại khi bot xong."
+ORDER_BUSY = N_("Bot đang làm trên phiếu này; bấm Cho bot làm lại khi bot xong.")
 
 # CHG-022: the refusals of "Gỡ" and "Gỡ và làm lại", shown by the panel as they are.
-UNDO_DENIED = "Chỉ người có vai trò ERP AI Instructor hoặc người được giao phiếu được gỡ việc của bot."
-UNDO_STALE = "Việc của bot đã đổi, bấm Gỡ để xem lại."
-UNDO_NOTHING = "Không còn việc nào của bot gỡ được trên phiếu này."
-UNDO_BUSY = "Bot đang làm trên phiếu này; bấm Gỡ lại khi bot xong."
-UNDO_ALL_FAILED = "Không gỡ được việc nào: {reasons}"
+UNDO_DENIED = N_("Chỉ người có vai trò ERP AI Instructor hoặc người được giao phiếu được gỡ việc của bot.")
+UNDO_STALE = N_("Việc của bot đã đổi, bấm Gỡ để xem lại.")
+UNDO_NOTHING = N_("Không còn việc nào của bot gỡ được trên phiếu này.")
+UNDO_BUSY = N_("Bot đang làm trên phiếu này; bấm Gỡ lại khi bot xong.")
+UNDO_ALL_FAILED = N_("Không gỡ được việc nào: {reasons}")
 # The button messages "Gỡ" sits under: the bot's result to confirm, or the result open Tasks or proposals hold back.
 UNDO_ACTIONS = (messages.ACTION_CONFIRM, messages.ACTION_BLOCKED)
 # What the panel is shown of an item: the values a restore puts back stay on the server.
@@ -120,7 +120,7 @@ def _ai_fields(ticket: str) -> list[dict]:
 	doc.apply_fieldlevel_read_permissions()
 	labels = {**CLASSIFICATION_LABELS, **{name: meta.get_label(name) for name in AI_FIELDS}}
 	return [
-		{"fieldname": name, "label": label, "text": _field_text(meta, doc, name)}
+		{"fieldname": name, "label": _(label), "text": _field_text(meta, doc, name)}
 		for name, label in labels.items()
 	]
 

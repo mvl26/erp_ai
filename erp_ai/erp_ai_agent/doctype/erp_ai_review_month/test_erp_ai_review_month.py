@@ -8,7 +8,7 @@ from frappe.tests.utils import FrappeTestCase
 from helpdesk.test_utils import make_ticket
 
 from erp_ai.constants import AGENT_USER, LESSON_DOCTYPE, ROLE_INSTRUCTOR
-from erp_ai.test_utils import clear_lesson_store, keep_agent_settings, set_agent_settings
+from erp_ai.test_utils import clear_lesson_store, keep_agent_settings, read_as_vietnamese, set_agent_settings
 
 REVIEW_MONTH = "ERP AI Review Month"
 FAKE_KEY = "sk-ant-api03-" + "Ab1" * 13 + "Z"
@@ -58,6 +58,7 @@ def _new_month(tickets: list[str], month: str = MONTH, **fields):
 
 class ReviewMonthTestCase(FrappeTestCase):
 	def setUp(self):
+		read_as_vietnamese(self)
 		self.assertTrue(frappe.db.exists("DocType", REVIEW_MONTH), "DocType ERP AI Review Month is missing")
 		keep_agent_settings(self)
 		# FrappeTestCase rolls back only after the whole class: undo each test's rows and users.

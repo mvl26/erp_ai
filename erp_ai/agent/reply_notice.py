@@ -4,7 +4,6 @@ read when the person opens that ticket's chat.
 """
 
 import frappe
-from frappe import _
 from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
 
 from erp_ai.constants import AGENT_USER, BOT_REPLY_NOTIFICATION_TYPE, MESSAGE_DOCTYPE
@@ -48,8 +47,8 @@ def notify(message) -> None:
 			"source_doctype": MESSAGE_DOCTYPE,
 			"source_name": message.name,
 			"from_user": AGENT_USER,
-			"subject": _("Bot Miyano trả lời trong phiếu #{0}: {1}").format(
-				message.ticket, preview(message.content)
-			),
+			# CHG-024: the subject quotes the bot's reply, content like the reply; never translated in the
+			# language of the bot's run.
+			"subject": f"Bot Miyano trả lời trong phiếu #{message.ticket}: {preview(message.content)}",
 		},
 	)

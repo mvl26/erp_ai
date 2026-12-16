@@ -9,6 +9,7 @@ import unicodedata
 import uuid
 
 import frappe
+from frappe import _
 from frappe.utils import escape_html, now_datetime
 
 from erp_ai.agent import authority, policy
@@ -396,19 +397,20 @@ def transition(name: str, action: str) -> str:
 	"""
 	user = _actor()
 	if not isinstance(action, str) or action not in ACTIONS:
-		frappe.throw("Thao tác với bài học không hợp lệ", InvalidLessonTransition)
+		frappe.throw(_("Thao tác với bài học không hợp lệ"), InvalidLessonTransition)
 	from_status, to_status, step = ACTIONS[action]
 	allowed = policy.is_lesson_approver if action in APPROVER_ACTIONS else policy.can_manage_lessons
 	if not allowed(user):
-		frappe.throw(f"Bạn không có quyền {step.lower()} bài học", frappe.PermissionError)
+		frappe.throw(_("Bạn không có quyền {0} bài học").format(_(step).lower()), frappe.PermissionError)
 	current = None
 	if isinstance(name, str) and name:
 		current = frappe.db.get_value(LESSON_DOCTYPE, name, "lesson_status", for_update=True)
 	if current is None:
-		frappe.throw(f"Không có bài học {escape_html(str(name))}", frappe.DoesNotExistError)
+		frappe.throw(_("Không có bài học {0}").format(escape_html(str(name))), frappe.DoesNotExistError)
 	if current != from_status:
 		frappe.throw(
-			f"Bài học đang ở trạng thái {current}, không {step.lower()} được", InvalidLessonTransition
+			_("Bài học đang ở trạng thái {0}, không {1} được").format(_(current), _(step).lower()),
+			InvalidLessonTransition,
 		)
 	now = now_datetime()
 	doc = frappe.get_doc(LESSON_DOCTYPE, name)
@@ -429,11 +431,11 @@ def teach(rule: str, situation: str = "") -> str:
 	"""
 	user = _actor()
 	if not policy.can_manage_lessons(user):
-		frappe.throw("Chỉ người có vai trò ERP AI Instructor được dạy bot", frappe.PermissionError)
+		frappe.throw(_("Chỉ người có vai trò ERP AI Instructor được dạy bot"), frappe.PermissionError)
 	if not policy.lessons_enabled():
-		frappe.throw("Bot đang tắt việc học", frappe.ValidationError)
+		frappe.throw(_("Bot đang tắt việc học"), frappe.ValidationError)
 	if not isinstance(rule, str) or not _clean(rule, TEXT_MAX):
-		frappe.throw("Cần nhập quy tắc", frappe.ValidationError)
+		frappe.throw(_("Cần nhập quy tắc"), frappe.ValidationError)
 	return _store(
 		LESSON_SOURCE_TEACHING,
 		f"teach:{uuid.uuid4().hex}",

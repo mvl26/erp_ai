@@ -15,10 +15,16 @@ Bật thì bot có hai tool của nhóm `script_read` (`erp_ai/agent/tools/scrip
   (`script_cut`) sao cho cả kết quả vừa `read.TOOL_RESULT_MAX_CHARS`, trần runner đặt cho JSON của mỗi kết quả tool.
   Không có tên đó: `{"ok": false, "reason": "không tìm thấy Server Script"}`.
 
-`get_record` vẫn không đọc Server Script. Lời từ chối nói cách đọc: dùng `get_server_script` khi lượt chạy có tool đó
+Sửa đổi 2026-12-15 (người quản trị muốn bot đọc Server Script ở mọi lượt): công tắc bật thì `get_record` đọc thẳng
+Server Script, trả `{"ok": true, "record": …}` với đúng nội dung của `get_server_script` (cùng `get_script`, cùng che
+bí mật và cắt). Vì `get_record` thuộc nhóm `read`, việc đọc có cả ở lượt dưới ngưỡng và lượt soạn bài KB, những lượt
+không có hai tool `script_read`. Công tắc tắt thì `get_record` vẫn trả "chưa được mở (công tắc … đang tắt)". Bản gốc
+dưới đây (`get_record` không đọc, lời từ chối chỉ sang `get_server_script`) không còn đúng.
+
+~~`get_record` vẫn không đọc Server Script. Lời từ chối nói cách đọc: dùng `get_server_script` khi lượt chạy có tool đó
 (hỏi `registry.grant`), "chưa được mở (công tắc … đang tắt)" khi công tắc tắt, và chỉ "chưa được mở" khi công tắc bật
-mà lượt không có tool (dưới ngưỡng, soạn bài KB). Không đổi đường ghi: Server Script ghi qua `site_api` vẫn luôn bị lưu
-ở trạng thái tắt.
+mà lượt không có tool (dưới ngưỡng, soạn bài KB).~~ Không đổi đường ghi: Server Script ghi qua `site_api` vẫn luôn bị
+lưu ở trạng thái tắt.
 
 ## Cấp quyền
 

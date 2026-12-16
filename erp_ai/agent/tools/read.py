@@ -3,8 +3,9 @@ from frappe.utils import get_fullname
 
 from erp_ai.agent import authority, policy, prompts, site_facts
 from erp_ai.agent.labels import parse_tags
+from erp_ai.agent.redact import MASK
 from erp_ai.agent.server_script_read import SERVER_SCRIPT_DOCTYPE
-from erp_ai.agent.tools.registry import ToolContext, ToolSpec, grant
+from erp_ai.agent.tools.registry import ToolContext, ToolSpec
 from erp_ai.constants import AGENT_USER, SETTING_DOCTYPE
 
 AI_MODULE = "ERP AI agent"
@@ -49,11 +50,6 @@ SEARCH_RESULT_FIELDS = (
 	"resolution_details",
 )
 MAX_DOCTYPE_ECHO = 80
-# 2026-11-27: Server Script is never read by get_record; with its switch on the script_read tools read it.
-SCRIPT_READ_TOOL = "get_server_script"
-SCRIPT_TOOLS_REASON = (
-	f"Server Script đọc bằng {SCRIPT_READ_TOOL} (tìm bằng list_server_scripts), không qua get_record"
-)
 
 
 def _refuse(reason: str) -> dict:
@@ -195,17 +191,19 @@ def _password_fieldnames(doctype: str) -> set:
 	return {df.fieldname for df in frappe.get_meta(doctype).fields if df.fieldtype == "Password"}
 
 
-def _server_script_refusal(ctx: ToolContext) -> dict:
-	"""The refusal says how a Server Script is read: by its tools when this run has them, or that their switch is off."""
-	if SCRIPT_READ_TOOL in grant(ctx.grant_inputs()).names():
-		return _refuse(SCRIPT_TOOLS_REASON)
-	if ctx.server_script_read:
-		# the switch is on but this run is not given the tools (below the threshold, a KB-draft run)
-		return _refuse(f"DocType {SERVER_SCRIPT_DOCTYPE} chưa được mở")
-	label = frappe.get_meta(SETTING_DOCTYPE).get_label(policy.SERVER_SCRIPT_READ_FIELD)
-	return _refuse(
-		f'DocType {SERVER_SCRIPT_DOCTYPE} chưa được mở (công tắc "{label}" của ERP AI Setting đang tắt)'
-	)
+def _server_script(name: str, ctx: ToolContext) -> dict:
+	"""A Server Script read as get_server_script reads it (secrets masked, cut to fit) while its switch is on, in
+	every run that has get_record; with the switch off the refusal names the switch."""
+	if not ctx.server_script_read:
+		label = frappe.get_meta(SETTING_DOCTYPE).get_label(policy.SERVER_SCRIPT_READ_FIELD)
+		return _refuse(
+			f'DocType {SERVER_SCRIPT_DOCTYPE} chưa được mở (công tắc "{label}" của ERP AI Setting đang tắt)'
+		)
+	# Imported on call: script_read imports this module as it loads.
+	from erp_ai.agent.tools import script_read
+
+	result = script_read.get_server_script({"name": name}, ctx)
+	return {"ok": True, "record": result["server_script"]} if result["ok"] else result
 
 
 def get_record(args: dict, ctx: ToolContext) -> dict:
@@ -216,7 +214,7 @@ def get_record(args: dict, ctx: ToolContext) -> dict:
 	if doctype in denied_doctypes():
 		return _refuse(f"DocType {doctype[:MAX_DOCTYPE_ECHO]} bị cấm")
 	if doctype == SERVER_SCRIPT_DOCTYPE:
-		return _server_script_refusal(ctx)
+		return _server_script(name, ctx)
 	if doctype not in ALLOWED_READ_DOCTYPES:
 		return _refuse(f"DocType {doctype[:MAX_DOCTYPE_ECHO]} chưa được mở")
 	if not frappe.db.exists(doctype, name):
@@ -308,7 +306,9 @@ TOOLS: list[ToolSpec] = [
 		"read",
 		_schema(
 			"get_record",
-			"Đọc một bản ghi của DocType được phép (phiếu, comment của phiếu, nhóm, loại, ưu tiên, bài viết).",
+			"Đọc một bản ghi của DocType được phép (phiếu, comment của phiếu, nhóm, loại, ưu tiên, bài viết; "
+			"Server Script khi công tắc cho bot đọc Server Script bật). Token, khóa API, mật khẩu trong Server Script "
+			f"đã được che thành {MASK}: đó không phải giá trị thật. script_cut = true là script dài đã bị cắt phần cuối.",
 			{
 				"doctype": {"type": "string", "minLength": 1, "maxLength": 140},
 				"name": {"type": "string", "minLength": 1},

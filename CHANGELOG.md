@@ -30,6 +30,7 @@ Mọi thay đổi đáng chú ý của app `erp_ai` được ghi ở đây. Đ�
 - Ô chỉ đọc `privilege_alert_checked_until` trên `ERP AI Setting` (nhóm cảnh báo, sau `alert_recipients`): mốc "đã báo tới đâu" của cảnh báo phân quyền hằng ngày, chỉ job ghi, người lưu form không đổi được. Single nên không đổi bảng; cần `bench migrate` để form có ô này (FEAT-005)
 
 ### Changed
+- Khi công tắc "Cho bot đọc Server Script" bật, `get_record` đọc thẳng Server Script, như `get_server_script`: token, khóa API, mật khẩu trong script đã che, script dài bị cắt phần cuối (`script_cut`), không cần quyền đọc Server Script của tài khoản agent. Đọc được ở mọi lượt có `get_record`, kể cả lượt dưới ngưỡng độ tin cậy và lượt soạn bài KB, những lượt không có `list_server_scripts`/`get_server_script`. Công tắc tắt thì vẫn từ chối và nêu tên công tắc. Không cần `bench migrate`; cần khởi động lại web và worker
 - Bot bớt hỏi, làm khi người đã chốt phân loại (CHG-023):
   - Phiếu mà người tạo đã điền đủ Loại, Nhóm, Ưu tiên (kể cả phiếu tạo qua bot Telegram), hoặc có người sửa trường phân loại sau đó, không còn bị ngưỡng độ tin cậy chặn: bot làm hoặc đề xuất các bước kèm nút "Cho bot làm" thay vì chỉ hỏi. Đầu mục của phiếu đó lấy theo Loại người chọn (qua `category_mapping`), không theo đoán của model.
   - Phiếu như vậy mà chưa có lần phân loại nào thì lần nhắn bot sau phân loại một lần (giữ các trường người điền) để có đầu mục, hai điểm và các trường AI; thay ngoại lệ CHG-005 AC-2(c).

@@ -1,4 +1,5 @@
-"""Bounded, read-only reads of Server Script for the `script_read` tools (2026-11-27).
+"""Bounded, read-only reads of Server Script for the `script_read` tools (2026-11-27), and for `get_record` through
+`script_read.get_server_script` (2026-12-15).
 
 The switch is the grant: `server_script_read_enabled` of ERP AI Setting opens these reads, and only System Manager
 may write that Setting, so turning it on is the administrator's decision. The reads therefore skip document

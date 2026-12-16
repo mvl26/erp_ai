@@ -1,4 +1,5 @@
 import dataclasses
+import json
 import uuid
 from unittest.mock import patch
 
@@ -6,7 +7,8 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from helpdesk.test_utils import create_agent, make_ticket
 
-from erp_ai.agent.tools import read
+from erp_ai.agent.redact import MASK
+from erp_ai.agent.tools import read, script_read
 from erp_ai.agent.tools.registry import ToolContext, ToolSpec, _first_invalid_key
 from erp_ai.constants import AGENT_USER, ROLE_INSTRUCTOR
 from erp_ai.test_utils import keep_agent_settings, set_agent_settings
@@ -322,26 +324,51 @@ class TestReadTools(FrappeTestCase):
 			{"HD Ticket", "Comment", "HD Team", "HD Ticket Type", "HD Ticket Priority", "HD Article"},
 		)
 
-	def test_get_record_server_script_points_at_its_switch_or_tool(self):
-		# 2026-11-27: Server Script stays outside get_record; the refusal says how the bot can read it instead.
+	def test_get_record_server_script_with_its_switch_off_names_the_switch(self):
 		label = frappe.get_meta("ERP AI Setting").get_label("server_script_read_enabled")
 		off = read.get_record({"doctype": "Server Script", "name": "x"}, _ctx(self.ticket))
 		self.assertFalse(off["ok"])
 		self.assertIn("chưa được mở", off["reason"])
 		self.assertIn(label, off["reason"])
 		self.assertNotIn("get_server_script", off["reason"])
-		on_ctx = dataclasses.replace(_ctx(self.ticket), server_script_read=True)
-		on = read.get_record({"doctype": "Server Script", "name": "x"}, on_ctx)
-		self.assertFalse(on["ok"])
-		self.assertIn("get_server_script", on["reason"])
-		# switch on but the run has no script tool (below the threshold, a KB-draft run): no tool is named
-		for fields in ({"below_threshold": True}, {"kb_draft_run": True}):
-			with self.subTest(fields):
-				closed = read.get_record(
-					{"doctype": "Server Script", "name": "x"}, dataclasses.replace(on_ctx, **fields)
-				)
-				self.assertEqual(closed, {"ok": False, "reason": "DocType Server Script chưa được mở"})
 		self.assertNotIn("Server Script", read.ALLOWED_READ_DOCTYPES)
+
+	def test_get_record_reads_server_script_when_its_switch_is_on(self):
+		# 2026-12-15: with the switch on get_record reads a Server Script itself, as get_server_script does (secrets
+		# masked, the switch is the grant), in every run that has get_record: below the threshold and KB-draft too.
+		secret = "sk-" + "Z9y8X7w6V5u4T3s2R1q0"
+		name = "ERPAI-TEST-T24 Server Script"
+		frappe.get_doc(
+			{
+				"doctype": "Server Script",
+				"name": name,
+				"script_type": "API",
+				"api_method": "erpai_test_t24_probe",
+				"script": f'api_key = "{secret}"\nfrappe.response["message"] = 1\n',
+				"disabled": 1,
+			}
+		).insert()
+		self.assertFalse(frappe.has_permission("Server Script", "read", user=AGENT_A))
+		on_ctx = dataclasses.replace(_ctx(self.ticket), server_script_read=True)
+		expected = script_read.get_server_script({"name": name}, on_ctx)["server_script"]
+		self.assertIn(MASK, expected["script"])
+		for fields in ({}, {"below_threshold": True}, {"kb_draft_run": True}):
+			with self.subTest(fields):
+				frappe.set_user(AGENT_A)
+				result = read.get_record(
+					{"doctype": "Server Script", "name": name}, dataclasses.replace(on_ctx, **fields)
+				)
+				frappe.set_user("Administrator")
+				self.assertEqual(result, {"ok": True, "record": expected})
+				self.assertNotIn(secret, json.dumps(result, ensure_ascii=False, default=str))
+		self.assertEqual(
+			read.get_record({"doctype": "Server Script", "name": f"{name} không có"}, on_ctx),
+			{"ok": False, "reason": "không tìm thấy Server Script"},
+		)
+		# the model learns it from the tool: Server Script is readable here, and the mask is not a real value
+		description = next(spec.schema["description"] for spec in read.TOOLS if spec.name == "get_record")
+		for text in ("Server Script", MASK):
+			self.assertIn(text, description)
 
 	def test_get_record_returns_allowed_record(self):
 		result = read.get_record({"doctype": "HD Ticket", "name": self.ticket}, _ctx(self.ticket))

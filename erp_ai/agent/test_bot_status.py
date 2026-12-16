@@ -29,7 +29,7 @@ from erp_ai.constants import (
 	SKIP_NOT_SENDABLE,
 	SKIP_PREFILLED,
 )
-from erp_ai.test_utils import keep_agent_settings, make_log_entry, set_agent_settings
+from erp_ai.test_utils import keep_agent_settings, make_log_entry, read_as_vietnamese, set_agent_settings
 
 NOW = datetime(2026, 11, 3, 15, 47, 10)
 YESTERDAY = NOW - timedelta(days=1)
@@ -76,6 +76,7 @@ def not_run(code, clock=None) -> str:
 
 class _StatusCase(FrappeTestCase):
 	def setUp(self):
+		read_as_vietnamese(self)
 		self.addCleanup(frappe.db.rollback)
 		self.addCleanup(frappe.set_user, "Administrator")
 		frappe.set_user("Administrator")

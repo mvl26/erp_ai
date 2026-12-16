@@ -1,4 +1,8 @@
+import csv
+
 import frappe
+from frappe import N_
+from frappe.core.doctype.translation.translation import clear_user_translation_cache
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.permissions import setup_custom_perms
 
@@ -30,6 +34,10 @@ TASK_TICKET_FIELD = "ai_ticket"
 ARTICLE_DOCTYPE = "HD Article"
 ARTICLE_SOURCE_FIELD = "ai_source_ticket"
 FORM_SCRIPT_DOCTYPE = "HD Form Script"
+# CHG-024 design 6, 7: the Japanese of the core labels people see most (Frappe, ERPNext, Helpdesk), one row a source
+# text; seeded once as Translation records the site then owns.
+CORE_TRANSLATION_LANGUAGE = "ja"
+CORE_TRANSLATIONS_FILE = ("core_translations", "ja.csv")
 AGENT_STATUS_SCRIPT = "ERP AI Agent Status"
 AGENT_STATUS_SCRIPT_FILE = ("public", "js", "agent_status_indicator.js")
 AGENT_STATUS_SCRIPT_FLAGS = {
@@ -58,10 +66,12 @@ def seed_once() -> None:
 	"""The data defaults: the ERP AI Setting values and the ticket types and teams of the category mapping.
 
 	Runs once: from after_install on a new site, from the CHG-013 patch on a site that already had the app.
-	Fills only what is missing and never overwrites what a human set.
+	Fills only what is missing and never overwrites what a human set. CHG-024: also the Japanese of the core
+	labels, which a site that already had the app gets from the CHG-024 patch.
 	"""
 	_ensure_default_settings()
 	_ensure_ticket_types_and_teams()
+	_seed_core_translations()
 
 
 def ensure_setup() -> None:
@@ -206,6 +216,57 @@ def _insert_team(team_name) -> None:
 	)
 
 
+def _seed_core_translations() -> None:
+	"""CHG-024: one Translation record (Japanese) for each core label of CORE_TRANSLATIONS_FILE that has none yet.
+
+	A source text that already has a Japanese record keeps it, whoever made or changed it; nothing is deleted. The
+	rows go in one bulk insert (about a thousand short plain texts, no HTML to sanitize), then the language's
+	translation cache is cleared as a Translation save would.
+	"""
+	if not frappe.db.exists("Language", CORE_TRANSLATION_LANGUAGE):
+		return
+	with open(frappe.get_app_path("erp_ai", *CORE_TRANSLATIONS_FILE), encoding="utf-8", newline="") as handle:
+		rows = [(row["source"], row["translation"]) for row in csv.DictReader(handle)]
+	have = set(
+		frappe.get_all("Translation", filters={"language": CORE_TRANSLATION_LANGUAGE}, pluck="source_text")
+	)
+	now, user = frappe.utils.now(), frappe.session.user
+	values = []
+	for source, translation in rows:
+		if not source or not translation or source in have:
+			continue
+		have.add(source)
+		values.append(
+			(
+				frappe.generate_hash(length=10),
+				now,
+				now,
+				user,
+				user,
+				CORE_TRANSLATION_LANGUAGE,
+				source,
+				translation,
+			)
+		)
+	if not values:
+		return
+	frappe.db.bulk_insert(
+		"Translation",
+		(
+			"name",
+			"creation",
+			"modified",
+			"owner",
+			"modified_by",
+			"language",
+			"source_text",
+			"translated_text",
+		),
+		values,
+	)
+	clear_user_translation_cache(CORE_TRANSLATION_LANGUAGE)
+
+
 def _ensure_ticket_custom_fields() -> None:
 	# Keep the section where it was first placed; the last field of the meta changes once ours exist.
 	insert_after = frappe.db.get_value(
@@ -232,70 +293,70 @@ def _ai_field_specs() -> list[dict]:
 	return [
 		{
 			"fieldname": AI_SECTION_FIELD,
-			"label": "ERP AI",
+			"label": N_("ERP AI"),
 			"fieldtype": "Section Break",
 		},
 		{
 			"fieldname": "ai_resolution_hint",
-			"label": "Hướng giải quyết (AI)",
+			"label": N_("Hướng giải quyết (AI)"),
 			"fieldtype": "Text Editor",
 			"read_only": 1,
 		},
 		{
 			"fieldname": "ai_confidence",
-			"label": "Độ tin cậy (AI)",
+			"label": N_("Độ tin cậy (AI)"),
 			"fieldtype": "Select",
 			"options": "\nCao\nTrung bình\nThấp",
 			"read_only": 1,
 		},
 		{
 			"fieldname": "ai_confidence_pct",
-			"label": "Độ tin cậy % (AI)",
+			"label": N_("Độ tin cậy % (AI)"),
 			"fieldtype": "Int",
 			"read_only": 1,
 		},
 		{
 			"fieldname": "ai_complexity",
-			"label": "Độ phức tạp (AI)",
+			"label": N_("Độ phức tạp (AI)"),
 			"fieldtype": "Int",
 			"default": "0",
 			"read_only": 1,
 		},
 		{
 			"fieldname": "ai_importance",
-			"label": "Độ quan trọng (AI)",
+			"label": N_("Độ quan trọng (AI)"),
 			"fieldtype": "Int",
 			"default": "0",
 			"read_only": 1,
 		},
 		{
 			"fieldname": "ai_score_reason",
-			"label": "Lý do chấm điểm (AI)",
+			"label": N_("Lý do chấm điểm (AI)"),
 			"fieldtype": "Small Text",
 			"read_only": 1,
 		},
 		{
 			"fieldname": "ai_classified_by",
-			"label": "Phân loại bởi",
+			"label": N_("Phân loại bởi"),
 			"fieldtype": "Select",
 			"options": "\nAI\nNgười",
 			"read_only": 1,
 		},
 		{
 			"fieldname": "ai_updated_at",
-			"label": "AI cập nhật lúc",
+			"label": N_("AI cập nhật lúc"),
 			"fieldtype": "Datetime",
 			"read_only": 1,
 		},
 		{
 			"fieldname": OPT_OUT_FIELD,
-			"label": "Không dùng AI cho phiếu này",
+			"label": N_("Không dùng AI cho phiếu này"),
 			"fieldtype": "Check",
 		},
 		{
 			# Server-only: labels the requester filled at creation; no template row (hidden).
 			"fieldname": "ai_created_labels",
-			"label": "Nhãn người tạo điền (AI)",
+			"label": N_("Nhãn người tạo điền (AI)"),
 			"fieldtype": "Small Text",
 			"hidden": 1,
 			"read_only": 1,
@@ -305,31 +366,31 @@ def _ai_field_specs() -> list[dict]:
 		# They come after the labels field: every field installed before keeps its place.
 		{
 			"fieldname": "ai_classification_reason",
-			"label": "Lý do phân loại (AI)",
+			"label": N_("Lý do phân loại (AI)"),
 			"fieldtype": "Small Text",
 			"read_only": 1,
 		},
 		{
 			"fieldname": "ai_analysis",
-			"label": "Nhận định (AI)",
+			"label": N_("Nhận định (AI)"),
 			"fieldtype": "Text Editor",
 			"read_only": 1,
 		},
 		{
 			"fieldname": "ai_done",
-			"label": "Đã làm (AI)",
+			"label": N_("Đã làm (AI)"),
 			"fieldtype": "Small Text",
 			"read_only": 1,
 		},
 		{
 			"fieldname": "ai_pending",
-			"label": "Chờ duyệt (AI)",
+			"label": N_("Chờ duyệt (AI)"),
 			"fieldtype": "Small Text",
 			"read_only": 1,
 		},
 		{
 			"fieldname": "ai_manual",
-			"label": "Cần người xử lý (AI)",
+			"label": N_("Cần người xử lý (AI)"),
 			"fieldtype": "Small Text",
 			"read_only": 1,
 		},
@@ -381,7 +442,7 @@ def _ensure_task_ticket_field() -> None:
 			TASK_DOCTYPE: [
 				{
 					"fieldname": TASK_TICKET_FIELD,
-					"label": "Phiếu Helpdesk",
+					"label": N_("Phiếu Helpdesk"),
 					"fieldtype": "Link",
 					"options": TICKET_DOCTYPE,
 					"permlevel": 0,
@@ -405,7 +466,7 @@ def _ensure_article_source_field() -> None:
 			ARTICLE_DOCTYPE: [
 				{
 					"fieldname": ARTICLE_SOURCE_FIELD,
-					"label": "Phiếu nguồn (AI)",
+					"label": N_("Phiếu nguồn (AI)"),
 					"fieldtype": "Link",
 					"options": TICKET_DOCTYPE,
 					"read_only": 1,

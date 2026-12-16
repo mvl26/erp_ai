@@ -246,10 +246,10 @@ LOG_SINK_METHODS = ("debug", "info", "warning", "error", "exception", "critical"
 STATUS_SCRIPT_FILE = "public/js/agent_status_indicator.js"
 # CHG-019: the Miyano bot widget (mascot, launcher, card with the support chat) lives in the same script.
 MIYANO_WIDGET_REQUIRED = (
-	r'TEXT_BOT_TITLE = "Miyano bot"',
-	r'TEXT_BOT_HELLO = "Xin chào! Hãy hỏi tôi cách dùng helpdesk hoặc ERP\."',
-	r'TEXT_BOT_FAILED = "Miyano bot chưa trả lời được\. Hãy thử lại\."',
-	r'TEXT_BOT_NEW_TICKET = "Tạo phiếu từ cuộc trò chuyện này"',
+	r'TEXT_BOT_TITLE = \(\) =>\s+__\("Miyano bot"\)',
+	r'TEXT_BOT_HELLO = \(\) =>\s+__\("Xin chào! Hãy hỏi tôi cách dùng helpdesk hoặc ERP\."\)',
+	r'TEXT_BOT_FAILED = \(\) =>\s+__\("Miyano bot chưa trả lời được\. Hãy thử lại\."\)',
+	r'TEXT_BOT_NEW_TICKET = \(\) =>\s+__\("Tạo phiếu từ cuộc trò chuyện này"\)',
 	r'createElementNS\(SVG_NS, "svg"\)',
 	r"state\.bot = state\.bot \|\| newBotState\(\)",
 	r"const buildBot = \(\) => \{",
@@ -266,7 +266,7 @@ MIYANO_WIDGET_REQUIRED = (
 	r'BOT_SOUND_KEY = "miyano_bot_sound"',
 	r'BOT_POSITION_KEY = "miyano_bot_position"',
 	r'BOT_CHAT_KEY = "miyano_support_chat"',
-	r'TEXT_BOT_FOR_YOU = "Dành cho bạn"',
+	r'TEXT_BOT_FOR_YOU = \(\) =>\s+__\("Dành cho bạn"\)',
 	r"const refreshNotices = \(\) => \{",
 	r"const playChime = \(\) => \{",
 )
@@ -336,9 +336,9 @@ STATUS_SCRIPT_REQUIRED = (
 	r"threadEl",
 	# CHG-010: one thread of messages and cards, so renderThread replaces renderMessages and renderProposals.
 	r"renderThread",
-	r'TEXT_EMPTY_THREAD = "Chưa có tin nào\."',
-	r'TEXT_BOT_LABEL = "Bot"',
-	r'TEXT_CLOSE = "Đóng"',
+	r'TEXT_EMPTY_THREAD = \(\) =>\s+__\("Chưa có tin nào\."\)',
+	r'TEXT_BOT_LABEL = \(\) =>\s+__\("Bot"\)',
+	r'TEXT_CLOSE = \(\) =>\s+__\("Đóng"\)',
 	r"Bot có thể không trả lời khi đang tắt, đang ở chế độ chỉ ghi nhận, "
 	r"phiếu không dùng AI hoặc thuộc nhóm loại trừ, đã hết lượt hôm nay, "
 	r"hoặc đang trả lời tin trước của phiếu này \(khi đó hãy gửi lại sau\)\. "
@@ -350,7 +350,7 @@ STATUS_SCRIPT_REQUIRED = (
 	# approve_steps with that message.
 	r"messageRow\(message, Boolean\(message\?\.actions\), viewer\)",
 	r'\.call\("erp_ai\.ticket_panel\.approve_steps", \{ ticket, message: message\.name \}\)',
-	r'TEXT_LOAD_FAILED = "Không tải được dữ liệu của khu vực\. Hãy đóng rồi mở lại\."',
+	r'TEXT_LOAD_FAILED = \(\) =>\s+__\("Không tải được dữ liệu của khu vực\. Hãy đóng rồi mở lại\."\)',
 	r"\(docked \? state\.panel\.slotEl : document\.body\)\.appendChild\(el\)",
 	# T12: stale-result guard (design F1 reload).
 	r"seq !== panel\.seq \|\| ticket !== state\.ticket \|\| !panel\.open",
@@ -360,42 +360,42 @@ STATUS_SCRIPT_REQUIRED = (
 	r"if \(isStale\(\)\) \{\s*return;",
 	r"dockIndicator\(true\)",
 	r"dockIndicator\(false\)",
-	r"textContent = TEXT_BOT_GUIDANCE",
-	r"textContent = TEXT_EMPTY_THREAD",
-	r"textContent = TEXT_CLOSE",
-	r"\? TEXT_BOT_LABEL :",
+	r"textContent = TEXT_BOT_GUIDANCE\(\)",
+	r"textContent = TEXT_EMPTY_THREAD\(\)",
+	r"textContent = TEXT_CLOSE\(\)",
+	r"\? TEXT_BOT_LABEL\(\) :",
 	# A failed reload clears both lists (no new AI fields beside an old thread); reset tolerates an old panel state.
-	r"panel\.threadEl\.replaceChildren\(\);\s*panel\.errorEl\.textContent = TEXT_LOAD_FAILED",
+	r"panel\.threadEl\.replaceChildren\(\);\s*panel\.errorEl\.textContent = TEXT_LOAD_FAILED\(\)",
 	r"panel\.threadEl\?\.replaceChildren\(\)",
 	# T13 send box: fixed texts, then the use sites (declaration-only pins were rejected in review).
-	r'TEXT_SEND_FAILED = "Không gửi được tin\. Chữ bạn gõ vẫn còn, hãy thử lại\."',
-	r'TEXT_EMPTY_MESSAGE = "Hãy nhập nội dung trước khi gửi\."',
-	r'TEXT_TOO_LONG = "Tin dài quá 2000 ký tự\."',
-	r'TEXT_SENDING = "Đang gửi…"',
+	r'TEXT_SEND_FAILED = \(\) =>\s+__\("Không gửi được tin\. Chữ bạn gõ vẫn còn, hãy thử lại\."\)',
+	r'TEXT_EMPTY_MESSAGE = \(\) =>\s+__\("Hãy nhập nội dung trước khi gửi\."\)',
+	r'TEXT_TOO_LONG = \(\) =>\s+__\("Tin dài quá 2000 ký tự\."\)',
+	r'TEXT_SENDING = \(\) =>\s+__\("Đang gửi…"\)',
 	r"MAX_MESSAGE_CHARS = 2000",
 	r'event\.key === "Enter" && !event\.shiftKey && !event\.isComposing',
 	r'sendEl\.addEventListener\("click"',
 	r"const value = panel\.inputEl\.value\.trim\(\)",
-	r"if \(!value\) \{\s*panel\.errorEl\.textContent = TEXT_EMPTY_MESSAGE;\s*return;",
-	r"value\.length > MAX_MESSAGE_CHARS\) \{\s*panel\.errorEl\.textContent = TEXT_TOO_LONG;\s*return;",
+	r"if \(!value\) \{\s*panel\.errorEl\.textContent = TEXT_EMPTY_MESSAGE\(\);\s*return;",
+	r"value\.length > MAX_MESSAGE_CHARS\) \{\s*panel\.errorEl\.textContent = TEXT_TOO_LONG\(\);\s*return;",
 	r"if \(panel\.sending \|\| !panel\.open",
 	r"panel\.sending = true",
 	r"panel\.sending = false",
 	r'state\s*\.call\("erp_ai\.ticket_panel\.send_message", \{ ticket, text: value \}\)',
 	r'panel\.inputEl\.value = "";\s*panel\.errorEl\.textContent = "";\s*reload\(\)',
 	# Failure only shows the fixed text: nothing else (such as clearing the box) happens in that branch.
-	r"if \(!isStale\(\)\) \{\s*panel\.errorEl\.textContent = TEXT_SEND_FAILED;\s*\}",
-	r"sendEl\.textContent = TEXT_SENDING",
-	r"sendEl\.textContent = TEXT_SEND\b",
-	r"inputEl\.placeholder = TEXT_INPUT_PLACEHOLDER",
+	r"if \(!isStale\(\)\) \{\s*panel\.errorEl\.textContent = TEXT_SEND_FAILED\(\);\s*\}",
+	r"sendEl\.textContent = TEXT_SENDING\(\)",
+	r"sendEl\.textContent = TEXT_SEND\(\)",
+	r"inputEl\.placeholder = TEXT_INPUT_PLACEHOLDER\(\)",
 	# T13 r1: fixed values of the remaining texts, and the box is locked while a send is pending.
-	r'TEXT_SEND = "Gửi";',
-	r'TEXT_INPUT_PLACEHOLDER =\s*"Nhập câu hỏi cho bot\. Enter để gửi, Shift\+Enter để xuống dòng\."',
-	r"panel\.sendEl\.disabled = true;\s*panel\.sendEl\.textContent = TEXT_SENDING",
+	r'TEXT_SEND = \(\) =>\s+__\("Gửi"\);',
+	r'TEXT_INPUT_PLACEHOLDER =\s*\(\) =>\s+__\("Nhập câu hỏi cho bot\. Enter để gửi, Shift\+Enter để xuống dòng\."\)',
+	r"panel\.sendEl\.disabled = true;\s*panel\.sendEl\.textContent = TEXT_SENDING\(\)",
 	r"panel\.inputEl\.disabled = true",
 	# T13 r1: each wiring point pinned at its use site (a declaration or a copy elsewhere must not satisfy it).
 	r"const isStale = \(\) => ticket !== state\.ticket;",
-	r"unlock = \(\) => \{\s*panel\.sending = false;\s*panel\.inputEl\.disabled = false;\s*panel\.sendEl\.disabled = false;\s*panel\.sendEl\.textContent = TEXT_SEND;\s*\}",
+	r"unlock = \(\) => \{\s*panel\.sending = false;\s*panel\.inputEl\.disabled = false;\s*panel\.sendEl\.disabled = false;\s*panel\.sendEl\.textContent = TEXT_SEND\(\);\s*\}",
 	r'unlock\(\);\s*if \(isStale\(\)\) \{\s*return;\s*\}\s*panel\.inputEl\.value = ""',
 	r"onSendFailed = \(\) => \{\s*try \{\s*unlock\(\);\s*if \(!isStale\(\)\)",
 	r"\.then\(onSent, onSendFailed\)",
@@ -408,24 +408,24 @@ STATUS_SCRIPT_REQUIRED = (
 	r"threadEl,\s*proposalErrorEl,\s*errorEl,\s*formEl\s*\)",
 	# CHG-010: console cards show the script and its result; cards are ordered with the messages by time.
 	# CHG-010 final review F-9: the label says the script runs as Administrator.
-	r'TEXT_CONSOLE_SCRIPT = "Script sẽ chạy \(quyền Administrator\):"',
-	r'TEXT_CONSOLE_OUTPUT = "Kết quả:"',
+	r'TEXT_CONSOLE_SCRIPT = \(\) =>\s+__\("Script sẽ chạy \(quyền Administrator\):"\)',
+	r'TEXT_CONSOLE_OUTPUT = \(\) =>\s+__\("Kết quả:"\)',
 	# CHG-010 final review F-5: an empty script or output (None from the server) draws no block.
-	r"if \(card\?\.script\) \{\s*addBlock\(TEXT_CONSOLE_SCRIPT, card\.script\);",
-	r"if \(card\?\.output\) \{\s*addBlock\(TEXT_CONSOLE_OUTPUT, card\.output\);",
+	r"if \(card\?\.script\) \{\s*addBlock\(TEXT_CONSOLE_SCRIPT\(\), card\.script\);",
+	r"if \(card\?\.output\) \{\s*addBlock\(TEXT_CONSOLE_OUTPUT\(\), card\.output\);",
 	# CHG-010 final review F-6: a pending console card the viewer can open but not decide is held by the console
 	# switch (server PANEL_REFUSALS["console_off"]); the viewer keeps the button that only shows it.
-	r'TEXT_CONSOLE_OFF = "Chạy bench console đang tắt\."',
-	r"note\.textContent = canOpen \? TEXT_CONSOLE_OFF : TEXT_NEEDS_INSTRUCTOR;\s*row\.append\(note\);\s*"
-	r"if \(canOpen\) \{\s*row\.append\(proposalButton\(TEXT_OPEN_PROPOSAL, name\)\);",
+	r'TEXT_CONSOLE_OFF = \(\) =>\s+__\("Chạy bench console đang tắt\."\)',
+	r"note\.textContent = canOpen \? TEXT_CONSOLE_OFF\(\) : TEXT_NEEDS_INSTRUCTOR\(\);\s*row\.append\(note\);\s*"
+	r"if \(canOpen\) \{\s*row\.append\(proposalButton\(TEXT_OPEN_PROPOSAL\(\), name\)\);",
 	r'maxHeight = "240px"',
 	r'overflow = "auto"',
 	r"\.sort\(\(a, b\) =>[^;]*\.created",
 	r"card\?\.is_console !== true",
-	r'TEXT_OPEN_PROPOSAL = "Xem nội dung thay đổi"',
-	r'OPEN_PROPOSAL_LABEL = "Mở đề xuất để Duyệt hoặc Từ chối"',
-	r'TEXT_NEEDS_INSTRUCTOR = "Cần người có vai trò ERP AI Instructor duyệt\."',
-	r'TEXT_UNDO_AT_FORM = "Hoàn tác ở form"',
+	r'TEXT_OPEN_PROPOSAL = \(\) =>\s+__\("Xem nội dung thay đổi"\)',
+	r'OPEN_PROPOSAL_LABEL = \(\) =>\s+__\("Mở đề xuất để Duyệt hoặc Từ chối"\)',
+	r'TEXT_NEEDS_INSTRUCTOR = \(\) =>\s+__\("Cần người có vai trò ERP AI Instructor duyệt\."\)',
+	r'TEXT_UNDO_AT_FORM = \(\) =>\s+__\("Hoàn tác ở form"\)',
 	r'PROPOSAL_FORM_PREFIX = "/app/erp-ai-change-proposal/"',
 	r'window\.open\(PROPOSAL_FORM_PREFIX \+ encodeURIComponent\(name\), "_blank", "noopener"\)',
 	r"deciding: false",
@@ -433,10 +433,10 @@ STATUS_SCRIPT_REQUIRED = (
 	r"Array\.isArray\(proposals\)",
 	# CHG-008 T5 (design 4.2, 4.3; AC-5, AC-11): Duyệt / Từ chối post once, lock both buttons while waiting, show
 	# the fixed error sentence on failure and reload the panel once in both branches.
-	r'TEXT_APPROVE = "Duyệt";',
-	r'TEXT_REJECT = "Từ chối";',
-	r'TEXT_DECIDE_FAILED =\s*"Không duyệt hoặc từ chối được đề xuất; hãy xem trạng thái hiện tại trên thẻ\."',
-	r"decisionButton\(TEXT_APPROVE, name, ACTION_APPROVE\),\s*decisionButton\(TEXT_REJECT, name, ACTION_REJECT\)",
+	r'TEXT_APPROVE = \(\) =>\s+__\("Duyệt"\);',
+	r'TEXT_REJECT = \(\) =>\s+__\("Từ chối"\);',
+	r'TEXT_DECIDE_FAILED =\s*\(\) =>\s+__\("Không duyệt hoặc từ chối được đề xuất; hãy xem trạng thái hiện tại trên thẻ\."\)',
+	r"decisionButton\(TEXT_APPROVE\(\), name, ACTION_APPROVE\),\s*decisionButton\(TEXT_REJECT\(\), name, ACTION_REJECT\)",
 	r"button\.disabled = panel\.deciding;",
 	r"panel\.decisionButtons\.push\(button\)",
 	r'addEventListener\("click", \(\) => \{\s*try \{\s*decide\(name, action\);',
@@ -445,7 +445,7 @@ STATUS_SCRIPT_REQUIRED = (
 	r'state\s*\.call\("erp_ai\.ticket_panel\.decide_proposal", \{ name, action \}\)\s*\.then\(onDecided, onDecideFailed\)',
 	r"onDecided = \(\) => \{\s*try \{\s*if \(isStale\(\)\) \{\s*return;\s*\}\s*panel\.deciding = false;\s*reload\(\);",
 	r"onDecideFailed = \(\) => \{\s*try \{\s*if \(isStale\(\)\) \{\s*return;\s*\}\s*panel\.deciding = false;\s*"
-	r"lockDecisions\(false\);\s*panel\.proposalErrorEl\.textContent = TEXT_DECIDE_FAILED;\s*reload\(\);",
+	r"lockDecisions\(false\);\s*panel\.proposalErrorEl\.textContent = TEXT_DECIDE_FAILED\(\);\s*reload\(\);",
 	r"catch \(e\) \{\s*onDecideFailed\(\);",
 	# T6 review ruling: a card without a name has no button; a failed card render clears only the proposals.
 	r'const name = String\(card\?\.name \?\? ""\);\s*if \(!name\) \{\s*return row;',
@@ -477,10 +477,10 @@ STATUS_SCRIPT_REQUIRED = (
 	# the thread and the cards, holding the docked indicator; a live indicator wins, an open call past its deadline
 	# reads its failed time by a timer that only changes the text; the status is set before the thread that carries
 	# its system lines.
-	r'TEXT_STATUS_RUNNING = "Đang xử lý…"',
+	r'TEXT_STATUS_RUNNING = \(\) =>\s+__\("Đang xử lý…"\)',
 	r"statusEl\.append\(statusTextEl, slotEl\)",
 	r"chatTitle,\s*statusEl,\s*guidanceEl,\s*threadEl",
-	r"state\.runs\.size > 0 \? TEXT_STATUS_RUNNING",
+	r"state\.runs\.size > 0 \? TEXT_STATUS_RUNNING\(\)",
 	r"panel\.statusExpired && status\.expired_text",
 	# CHG-010: the thread (messages, system lines and cards) is drawn by renderThread, still after the status.
 	r"renderBotStatus\(data\);\s*renderThread\(data\)",
@@ -501,7 +501,7 @@ STATUS_SCRIPT_REQUIRED = (
 )
 # CHG-009 design 8.2: each pin above with the wiring it guards broken, as (pattern, regex to break, replacement).
 STATUS_LINE_VIOLATIONS = (
-	(r'TEXT_STATUS_RUNNING = "Đang xử lý…"', r'"Đang xử lý…"', '"Đang chạy…"'),
+	(r'TEXT_STATUS_RUNNING = \(\) =>\s+__\("Đang xử lý…"\)', r'"Đang xử lý…"', '"Đang chạy…"'),
 	(
 		r"statusEl\.append\(statusTextEl, slotEl\)",
 		r"statusEl\.append\(statusTextEl, slotEl\)",
@@ -512,7 +512,7 @@ STATUS_LINE_VIOLATIONS = (
 		r"chatTitle,(\s*)statusEl,(\s*)guidanceEl,(\s*)threadEl",
 		r"chatTitle,\1guidanceEl,\2threadEl,\3statusEl",
 	),
-	(r"state\.runs\.size > 0 \? TEXT_STATUS_RUNNING", r"state\.runs\.size > 0 \?", "false ?"),
+	(r"state\.runs\.size > 0 \? TEXT_STATUS_RUNNING\(\)", r"state\.runs\.size > 0 \?", "false ?"),
 	(r"panel\.statusExpired && status\.expired_text", r"panel\.statusExpired && ", ""),
 	# CHG-010: renderThread replaced renderMessages at this use site.
 	(
@@ -3146,8 +3146,10 @@ def check_status_script_constants_match_server(script: str) -> list:
 	}
 	found = []
 	for name, value in expected.items():
-		# prettier may break a long one after `=` (ADR-050's approval text)
-		if not re.search(rf"^\s*const {name} =\s+\"{re.escape(value)}\";\s*$", script, re.MULTILINE):
+		# prettier may break a long one after `=` or `=>` (ADR-050's approval text); CHG-024: a text is `() => __("…")`
+		if not re.search(
+			rf"^\s*const {name} =\s+(?:\(\) =>\s+__\()?\"{re.escape(value)}\"\)?;\s*$", script, re.MULTILINE
+		):
 			found.append(f"{STATUS_SCRIPT_FILE}: const {name} is not the server value {value!r}")
 	return found
 
@@ -6351,10 +6353,10 @@ class TestArchitecture(unittest.TestCase):
 		script = self.status_script()
 		for needle in (
 			'"erp_ai.ticket_panel.approve_steps"',
-			'TEXT_ORDER = "Cho bot làm";',
-			'TEXT_RESULT_APPROVE = "Xác nhận xong, đóng phiếu";',
-			'TEXT_RESULT_REJECT = "Chưa đạt";',
-			'TEXT_STEPS_TITLE = "Các bước chờ duyệt:";',
+			'TEXT_ORDER = () => __("Cho bot làm");',
+			'TEXT_RESULT_APPROVE = () => __("Xác nhận xong, đóng phiếu");',
+			'TEXT_RESULT_REJECT = () => __("Chưa đạt");',
+			'TEXT_STEPS_TITLE = () => __("Các bước chờ duyệt:");',
 			"TEXT_ORDER_WHO =",
 			"TEXT_CONFIRM_WHO =",
 			"viewer?.can_order",
@@ -6385,17 +6387,17 @@ class TestArchitecture(unittest.TestCase):
 		# undone; the preview is drawn under that message only, as text; one call at a time, a refusal in its words.
 		script = self.status_script()
 		for needle in (
-			'TEXT_UNDO = "Gỡ";',
-			'TEXT_UNDO_REDO = "Gỡ và làm lại";',
-			'TEXT_UNDO_CANCEL = "Thôi";',
-			'TEXT_UNDO_LIST = "Bot sẽ gỡ:";',
-			'TEXT_UNDO_KEEP = "Giữ lại:";',
-			'TEXT_UNDO_DELETED = "Bản ghi bị xóa vẫn còn trong Deleted Document.";',
-			'TEXT_UNDO_FAILED = "Không gỡ được; hãy thử lại.";',
+			'TEXT_UNDO = () => __("Gỡ");',
+			'TEXT_UNDO_REDO = () => __("Gỡ và làm lại");',
+			'TEXT_UNDO_CANCEL = () => __("Thôi");',
+			'TEXT_UNDO_LIST = () => __("Bot sẽ gỡ:");',
+			'TEXT_UNDO_KEEP = () => __("Giữ lại:");',
+			'TEXT_UNDO_DELETED = () => __("Bản ghi bị xóa vẫn còn trong Deleted Document.");',
+			'TEXT_UNDO_FAILED = () => __("Không gỡ được; hãy thử lại.");',
 			'Khi bot làm chưa đúng, người có vai trò ERP AI Instructor hoặc người được giao phiếu bấm "Gỡ" để gỡ '
-			"việc bot đã làm và cho bot đề xuất hướng khác.';",
+			"việc bot đã làm và cho bot đề xuất hướng khác.'",
 			"panel.undoPreview = { ticket, message: message.name, data };",
-			"refusalText(error, TEXT_UNDO_FAILED)",
+			"refusalText(error, TEXT_UNDO_FAILED())",
 			'item?.kind === "delete"',
 		):
 			with self.subTest(needle=needle):
@@ -6437,7 +6439,7 @@ class TestArchitecture(unittest.TestCase):
 		):
 			with self.subTest(constant=name):
 				drifted = re.sub(
-					rf'(const {name} =\s+"){re.escape(value)}(";)',
+					rf'(const {name} =\s+(?:\(\) =>\s+__\()?"){re.escape(value)}("\)?;)',
 					lambda match: f"{match.group(1)}{value}x{match.group(2)}",
 					script,
 					count=1,
@@ -6452,7 +6454,7 @@ class TestArchitecture(unittest.TestCase):
 		self.assertEqual(check_status_script_decides_once(script), [])
 		cases = {
 			"no reload after a failure": (
-				re.sub(r"(= TEXT_DECIDE_FAILED;)\s*reload\(\);", r"\1", script, count=1),
+				re.sub(r"(= TEXT_DECIDE_FAILED\(\);)\s*reload\(\);", r"\1", script, count=1),
 				"reload() 1 times",
 			),
 			"a second call": (script + f'\nstate.call("{PANEL_DECIDE_METHOD}", {{}});\n', "called 2 times"),

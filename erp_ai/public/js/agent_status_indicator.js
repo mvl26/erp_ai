@@ -1,67 +1,73 @@
 function setupForm({ doc, call, router }) {
 	try {
+		// CHG-024: Helpdesk loads its translations after this script starts, so every text below is a function
+		// that translates when the text is shown; without Helpdesk's `__` the Vietnamese source is shown.
+		const __ = (text) => (typeof window.__ === "function" ? window.__(text) : text);
 		const EVENT = "erp_ai:agent_status";
-		const ACTION_LABEL = "Trao đổi với bot";
-		const TEXT_PANEL_TITLE = "Thông tin AI của phiếu & trao đổi với bot";
-		const TEXT_CLOSE = "Đóng";
-		const TEXT_AI_SECTION = "Thông tin AI của phiếu";
-		const TEXT_CHAT_SECTION = "Trao đổi với bot";
-		const TEXT_EMPTY_FIELD = "Chưa có";
-		const TEXT_EMPTY_THREAD = "Chưa có tin nào.";
+		const ACTION_LABEL = () => __("Trao đổi với bot");
+		const TEXT_PANEL_TITLE = () => __("Thông tin AI của phiếu & trao đổi với bot");
+		const TEXT_CLOSE = () => __("Đóng");
+		const TEXT_AI_SECTION = () => __("Thông tin AI của phiếu");
+		const TEXT_CHAT_SECTION = () => __("Trao đổi với bot");
+		const TEXT_EMPTY_FIELD = () => __("Chưa có");
+		const TEXT_EMPTY_THREAD = () => __("Chưa có tin nào.");
 		// The one status sentence of the script, shown while an indicator is live (design 4.1);
 		// every other sentence comes from the server.
-		const TEXT_STATUS_RUNNING = "Đang xử lý…";
-		const TEXT_LOADING = "Đang tải…";
-		const TEXT_BOT_LABEL = "Bot";
-		const TEXT_BOT_GUIDANCE =
-			'Bot có thể không trả lời khi đang tắt, đang ở chế độ chỉ ghi nhận, phiếu không dùng AI hoặc thuộc nhóm loại trừ, đã hết lượt hôm nay, hoặc đang trả lời tin trước của phiếu này (khi đó hãy gửi lại sau). Nhận định và hướng xử lý của bot là tin trong ngăn này. Bot còn bước tự làm được thì dưới tin mới nhất có danh sách các bước và nút "Cho bot làm" cho người có vai trò ERP AI Instructor hoặc người được giao phiếu; bot làm xong thì có nút "Xác nhận xong, đóng phiếu". Khi bot làm chưa đúng, người có vai trò ERP AI Instructor hoặc người được giao phiếu bấm "Gỡ" để gỡ việc bot đã làm và cho bot đề xuất hướng khác.';
+		const TEXT_STATUS_RUNNING = () => __("Đang xử lý…");
+		const TEXT_LOADING = () => __("Đang tải…");
+		const TEXT_BOT_LABEL = () => __("Bot");
+		const TEXT_BOT_GUIDANCE = () =>
+			__(
+				'Bot có thể không trả lời khi đang tắt, đang ở chế độ chỉ ghi nhận, phiếu không dùng AI hoặc thuộc nhóm loại trừ, đã hết lượt hôm nay, hoặc đang trả lời tin trước của phiếu này (khi đó hãy gửi lại sau). Nhận định và hướng xử lý của bot là tin trong ngăn này. Bot còn bước tự làm được thì dưới tin mới nhất có danh sách các bước và nút "Cho bot làm" cho người có vai trò ERP AI Instructor hoặc người được giao phiếu; bot làm xong thì có nút "Xác nhận xong, đóng phiếu". Khi bot làm chưa đúng, người có vai trò ERP AI Instructor hoặc người được giao phiếu bấm "Gỡ" để gỡ việc bot đã làm và cho bot đề xuất hướng khác.'
+			);
 		// CHG-019: the steps the bot waits to be approved for, listed under each message that stored them; the newest
 		// message of the bot alone gets "Cho bot làm" (ticket_panel.approve_steps sends the stored steps).
-		const TEXT_STEPS_TITLE = "Các bước chờ duyệt:";
-		const TEXT_ORDER = "Cho bot làm";
-		const TEXT_ORDER_WHO =
-			"Người có vai trò ERP AI Instructor hoặc người được giao phiếu bấm Cho bot làm.";
-		const TEXT_ORDER_FAILED = "Không gửi được lệnh cho bot; hãy thử lại.";
+		const TEXT_STEPS_TITLE = () => __("Các bước chờ duyệt:");
+		const TEXT_ORDER = () => __("Cho bot làm");
+		const TEXT_ORDER_WHO = () =>
+			__("Người có vai trò ERP AI Instructor hoặc người được giao phiếu bấm Cho bot làm.");
+		const TEXT_ORDER_FAILED = () => __("Không gửi được lệnh cho bot; hãy thử lại.");
 		// CHG-017, CHG-019: the two buttons under the bot's newest reply when its work is done; the server
 		// (ticket_panel.decide_result) checks who may click and refuses while Tasks or proposals are still open.
-		const TEXT_RESULT_APPROVE = "Xác nhận xong, đóng phiếu";
-		const TEXT_RESULT_REJECT = "Chưa đạt";
-		const TEXT_CONFIRM_WHO =
-			"Người tạo phiếu hoặc người có vai trò ERP AI Instructor xác nhận đóng phiếu.";
-		const TEXT_RESULT_LINKS = "Bot đã tạo hoặc sửa (bấm để mở):";
-		const TEXT_RESULT_FAILED = "Không ghi được kết quả duyệt; hãy thử lại.";
+		const TEXT_RESULT_APPROVE = () => __("Xác nhận xong, đóng phiếu");
+		const TEXT_RESULT_REJECT = () => __("Chưa đạt");
+		const TEXT_CONFIRM_WHO = () =>
+			__("Người tạo phiếu hoặc người có vai trò ERP AI Instructor xác nhận đóng phiếu.");
+		const TEXT_RESULT_LINKS = () => __("Bot đã tạo hoặc sửa (bấm để mở):");
+		const TEXT_RESULT_FAILED = () => __("Không ghi được kết quả duyệt; hãy thử lại.");
 		// CHG-022: "Gỡ" next to "Chưa đạt" and under the open Tasks, for who may order the bot: what the server would
 		// undo and keep (ticket_panel.undo_preview), then "Gỡ và làm lại" (ticket_panel.undo_work).
-		const TEXT_UNDO = "Gỡ";
-		const TEXT_UNDO_REDO = "Gỡ và làm lại";
-		const TEXT_UNDO_CANCEL = "Thôi";
-		const TEXT_UNDO_LIST = "Bot sẽ gỡ:";
-		const TEXT_UNDO_KEEP = "Giữ lại:";
-		const TEXT_UNDO_DELETED = "Bản ghi bị xóa vẫn còn trong Deleted Document.";
-		const TEXT_UNDO_FAILED = "Không gỡ được; hãy thử lại.";
-		const TEXT_LOAD_FAILED = "Không tải được dữ liệu của khu vực. Hãy đóng rồi mở lại.";
-		const TEXT_INPUT_PLACEHOLDER =
-			"Nhập câu hỏi cho bot. Enter để gửi, Shift+Enter để xuống dòng.";
-		const TEXT_SEND = "Gửi";
-		const TEXT_SENDING = "Đang gửi…";
-		const TEXT_EMPTY_MESSAGE = "Hãy nhập nội dung trước khi gửi.";
-		const TEXT_TOO_LONG = "Tin dài quá 2000 ký tự.";
-		const TEXT_SEND_FAILED = "Không gửi được tin. Chữ bạn gõ vẫn còn, hãy thử lại.";
-		const TEXT_CONSOLE_SCRIPT = "Script sẽ chạy (quyền Administrator):";
-		const TEXT_CONSOLE_OUTPUT = "Kết quả:";
-		const TEXT_OPEN_PROPOSAL = "Xem nội dung thay đổi";
-		const OPEN_PROPOSAL_LABEL = "Mở đề xuất để Duyệt hoặc Từ chối";
-		const TEXT_NEEDS_INSTRUCTOR = "Cần người có vai trò ERP AI Instructor duyệt.";
+		const TEXT_UNDO = () => __("Gỡ");
+		const TEXT_UNDO_REDO = () => __("Gỡ và làm lại");
+		const TEXT_UNDO_CANCEL = () => __("Thôi");
+		const TEXT_UNDO_LIST = () => __("Bot sẽ gỡ:");
+		const TEXT_UNDO_KEEP = () => __("Giữ lại:");
+		const TEXT_UNDO_DELETED = () => __("Bản ghi bị xóa vẫn còn trong Deleted Document.");
+		const TEXT_UNDO_FAILED = () => __("Không gỡ được; hãy thử lại.");
+		const TEXT_LOAD_FAILED = () =>
+			__("Không tải được dữ liệu của khu vực. Hãy đóng rồi mở lại.");
+		const TEXT_INPUT_PLACEHOLDER = () =>
+			__("Nhập câu hỏi cho bot. Enter để gửi, Shift+Enter để xuống dòng.");
+		const TEXT_SEND = () => __("Gửi");
+		const TEXT_SENDING = () => __("Đang gửi…");
+		const TEXT_EMPTY_MESSAGE = () => __("Hãy nhập nội dung trước khi gửi.");
+		const TEXT_TOO_LONG = () => __("Tin dài quá 2000 ký tự.");
+		const TEXT_SEND_FAILED = () => __("Không gửi được tin. Chữ bạn gõ vẫn còn, hãy thử lại.");
+		const TEXT_CONSOLE_SCRIPT = () => __("Script sẽ chạy (quyền Administrator):");
+		const TEXT_CONSOLE_OUTPUT = () => __("Kết quả:");
+		const TEXT_OPEN_PROPOSAL = () => __("Xem nội dung thay đổi");
+		const OPEN_PROPOSAL_LABEL = () => __("Mở đề xuất để Duyệt hoặc Từ chối");
+		const TEXT_NEEDS_INSTRUCTOR = () => __("Cần người có vai trò ERP AI Instructor duyệt.");
 		// Server PANEL_REFUSALS["console_off"]: why a console card its viewer can open has no Duyệt.
-		const TEXT_CONSOLE_OFF = "Chạy bench console đang tắt.";
-		const TEXT_UNDO_AT_FORM = "Hoàn tác ở form";
-		const TEXT_DECIDED_BY = "Người duyệt: ";
-		const TEXT_RESTART = "Restart: ";
-		const TEXT_FAILURE_REASON = "Lý do lỗi: ";
-		const TEXT_APPROVE = "Duyệt";
-		const TEXT_REJECT = "Từ chối";
-		const TEXT_DECIDE_FAILED =
-			"Không duyệt hoặc từ chối được đề xuất; hãy xem trạng thái hiện tại trên thẻ.";
+		const TEXT_CONSOLE_OFF = () => __("Chạy bench console đang tắt.");
+		const TEXT_UNDO_AT_FORM = () => __("Hoàn tác ở form");
+		const TEXT_DECIDED_BY = () => __("Người duyệt: ");
+		const TEXT_RESTART = () => __("Restart: ");
+		const TEXT_FAILURE_REASON = () => __("Lý do lỗi: ");
+		const TEXT_APPROVE = () => __("Duyệt");
+		const TEXT_REJECT = () => __("Từ chối");
+		const TEXT_DECIDE_FAILED = () =>
+			__("Không duyệt hoặc từ chối được đề xuất; hãy xem trạng thái hiện tại trên thẻ.");
 		// The actions of the panel's decision method (server PANEL_DECISIONS), not method paths.
 		const ACTION_APPROVE = "approve";
 		const ACTION_REJECT = "reject";
@@ -77,18 +83,19 @@ function setupForm({ doc, call, router }) {
 		// CHG-019: the Miyano bot (mascot, launcher, card with the support chat); plain DOM, one per page load.
 		const SVG_NS = "http://www.w3.org/2000/svg";
 		const MASCOT_COLOR = "#12b5d8";
-		const TEXT_BOT_TITLE = "Miyano bot";
-		const TEXT_BOT_LAUNCHER = "Trò chuyện với Miyano bot";
-		const TEXT_BOT_DRAG_HINT = "Kéo để di chuyển, bấm để mở";
-		const TEXT_BOT_ASK_TITLE = "Hỏi Miyano bot";
-		const TEXT_BOT_HELLO = "Xin chào! Hãy hỏi tôi cách dùng helpdesk hoặc ERP.";
-		const TEXT_BOT_THINKING = "Miyano bot đang suy nghĩ…";
-		const TEXT_BOT_FAILED = "Miyano bot chưa trả lời được. Hãy thử lại.";
-		const TEXT_BOT_PLACEHOLDER = "Nhập câu hỏi, Enter để gửi";
-		const TEXT_BOT_NEW_TICKET = "Tạo phiếu từ cuộc trò chuyện này";
-		const TEXT_BOT_RESTART = "Cuộc trò chuyện mới";
-		const TEXT_BOT_QUESTION = "Câu hỏi";
-		const TEXT_BOT_COPIED = "Đã chép cuộc trò chuyện. Hãy dán (Ctrl+V) vào mô tả phiếu.";
+		const TEXT_BOT_TITLE = () => __("Miyano bot");
+		const TEXT_BOT_LAUNCHER = () => __("Trò chuyện với Miyano bot");
+		const TEXT_BOT_DRAG_HINT = () => __("Kéo để di chuyển, bấm để mở");
+		const TEXT_BOT_ASK_TITLE = () => __("Hỏi Miyano bot");
+		const TEXT_BOT_HELLO = () => __("Xin chào! Hãy hỏi tôi cách dùng helpdesk hoặc ERP.");
+		const TEXT_BOT_THINKING = () => __("Miyano bot đang suy nghĩ…");
+		const TEXT_BOT_FAILED = () => __("Miyano bot chưa trả lời được. Hãy thử lại.");
+		const TEXT_BOT_PLACEHOLDER = () => __("Nhập câu hỏi, Enter để gửi");
+		const TEXT_BOT_NEW_TICKET = () => __("Tạo phiếu từ cuộc trò chuyện này");
+		const TEXT_BOT_RESTART = () => __("Cuộc trò chuyện mới");
+		const TEXT_BOT_QUESTION = () => __("Câu hỏi");
+		const TEXT_BOT_COPIED = () =>
+			__("Đã chép cuộc trò chuyện. Hãy dán (Ctrl+V) vào mô tả phiếu.");
 		const MAX_QUESTION_CHARS = 1000;
 		const SUBJECT_CHARS = 140;
 		const BOT_WIDTH_PX = 72;
@@ -105,15 +112,15 @@ function setupForm({ doc, call, router }) {
 		const BOT_CHAT_KEY = "miyano_support_chat";
 		const BOT_REPLY_TYPE = "Bot Reply";
 		const MAX_BADGE = 99;
-		const TEXT_BOT_FOR_YOU = "Dành cho bạn";
-		const TEXT_BOT_NEW = "mới";
-		const TEXT_BOT_SHOW = "Xem ▾";
-		const TEXT_BOT_HIDE = "Thu gọn ▴";
-		const TEXT_BOT_READ_ALL = "Đọc hết";
-		const TEXT_BOT_ASSIGNED = "Giao cho bạn";
-		const TEXT_BOT_REPLIED = "Bot đã trả lời";
-		const TEXT_BOT_MUTE = "Tắt tiếng";
-		const TEXT_BOT_UNMUTE = "Bật tiếng";
+		const TEXT_BOT_FOR_YOU = () => __("Dành cho bạn");
+		const TEXT_BOT_NEW = () => __("mới");
+		const TEXT_BOT_SHOW = () => __("Xem ▾");
+		const TEXT_BOT_HIDE = () => __("Thu gọn ▴");
+		const TEXT_BOT_READ_ALL = () => __("Đọc hết");
+		const TEXT_BOT_ASSIGNED = () => __("Giao cho bạn");
+		const TEXT_BOT_REPLIED = () => __("Bot đã trả lời");
+		const TEXT_BOT_MUTE = () => __("Tắt tiếng");
+		const TEXT_BOT_UNMUTE = () => __("Bật tiếng");
 		// Two short rising sine notes (A5 then E6), quiet enough not to startle.
 		const CHIME_NOTES_HZ = [880, 1318.5];
 		const CHIME_GAP_S = 0.12;
@@ -456,7 +463,7 @@ function setupForm({ doc, call, router }) {
 
 		const renderSound = () => {
 			const bot = state.bot;
-			const label = bot.soundOn ? TEXT_BOT_MUTE : TEXT_BOT_UNMUTE;
+			const label = bot.soundOn ? TEXT_BOT_MUTE() : TEXT_BOT_UNMUTE();
 			bot.soundEl.textContent = bot.soundOn ? "🔊" : "🔇";
 			bot.soundEl.title = label;
 			bot.soundEl.setAttribute("aria-label", label);
@@ -590,7 +597,7 @@ function setupForm({ doc, call, router }) {
 			if (bot.turns.length === 0) {
 				const hello = document.createElement("p");
 				hello.className = "miyano-bot-muted";
-				hello.textContent = TEXT_BOT_HELLO;
+				hello.textContent = TEXT_BOT_HELLO();
 				nodes.push(hello);
 			}
 			for (const turn of bot.turns) {
@@ -622,7 +629,7 @@ function setupForm({ doc, call, router }) {
 			if (bot.asking) {
 				const thinking = document.createElement("p");
 				thinking.className = "miyano-bot-muted";
-				thinking.textContent = TEXT_BOT_THINKING;
+				thinking.textContent = TEXT_BOT_THINKING();
 				nodes.push(thinking);
 			}
 			bot.threadEl.replaceChildren(...nodes);
@@ -660,7 +667,7 @@ function setupForm({ doc, call, router }) {
 					bot.turns.pop();
 					saveTurns();
 					bot.inputEl.value = question;
-					bot.errorEl.textContent = TEXT_BOT_FAILED;
+					bot.errorEl.textContent = TEXT_BOT_FAILED();
 					renderBotChat();
 				} catch (e) {
 					// A widget handler must never break the page (ADR-051 decision 4).
@@ -700,14 +707,14 @@ function setupForm({ doc, call, router }) {
 			const transcript = bot.turns
 				.map(
 					(turn) =>
-						(turn.role === "user" ? TEXT_BOT_QUESTION : TEXT_BOT_TITLE) +
+						(turn.role === "user" ? TEXT_BOT_QUESTION() : TEXT_BOT_TITLE()) +
 						": " +
 						turn.content
 				)
 				.join("\n\n");
 			navigator.clipboard?.writeText(transcript).then(
 				() => {
-					bot.noteEl.textContent = TEXT_BOT_COPIED;
+					bot.noteEl.textContent = TEXT_BOT_COPIED();
 				},
 				() => {}
 			);
@@ -727,13 +734,13 @@ function setupForm({ doc, call, router }) {
 			bot.launcher.setAttribute(
 				"aria-label",
 				unread > 0
-					? TEXT_BOT_LAUNCHER + ", " + unread + " " + TEXT_BOT_NEW
-					: TEXT_BOT_LAUNCHER
+					? TEXT_BOT_LAUNCHER() + ", " + unread + " " + TEXT_BOT_NEW()
+					: TEXT_BOT_LAUNCHER()
 			);
 			bot.noticesEl.hidden = tickets.length === 0;
 			// Folded by default: the chat keeps the card; the list opens on a press.
-			bot.noticesCountEl.textContent = unread + " " + TEXT_BOT_NEW;
-			bot.noticesLabelEl.textContent = bot.noticesOpen ? TEXT_BOT_HIDE : TEXT_BOT_SHOW;
+			bot.noticesCountEl.textContent = unread + " " + TEXT_BOT_NEW();
+			bot.noticesLabelEl.textContent = bot.noticesOpen ? TEXT_BOT_HIDE() : TEXT_BOT_SHOW();
 			bot.noticesToggleEl.setAttribute("aria-expanded", String(bot.noticesOpen));
 			bot.noticeListEl.hidden = !bot.noticesOpen;
 			bot.noticesReadAllEl.hidden = !bot.noticesOpen;
@@ -749,14 +756,14 @@ function setupForm({ doc, call, router }) {
 					"#" +
 					notice.ticket +
 					" · " +
-					(notice.type === BOT_REPLY_TYPE ? TEXT_BOT_REPLIED : TEXT_BOT_ASSIGNED);
+					(notice.type === BOT_REPLY_TYPE ? TEXT_BOT_REPLIED() : TEXT_BOT_ASSIGNED());
 				const sub = document.createElement("span");
 				sub.className = "miyano-bot-notice-sub";
 				sub.textContent = notice.creation.slice(0, 16) + " · " + notice.subject;
 				main.append(title, sub);
 				const count = document.createElement("span");
 				count.className = "miyano-bot-notice-count";
-				count.textContent = notice.unread + " " + TEXT_BOT_NEW;
+				count.textContent = notice.unread + " " + TEXT_BOT_NEW();
 				row.append(main, count);
 				row.addEventListener("click", () => {
 					try {
@@ -988,8 +995,8 @@ function setupForm({ doc, call, router }) {
 			const launcher = document.createElement("button");
 			launcher.type = "button";
 			launcher.className = "miyano-bot-launcher";
-			launcher.title = TEXT_BOT_DRAG_HINT;
-			launcher.setAttribute("aria-label", TEXT_BOT_LAUNCHER);
+			launcher.title = TEXT_BOT_DRAG_HINT();
+			launcher.setAttribute("aria-label", TEXT_BOT_LAUNCHER());
 			launcher.setAttribute("aria-expanded", "false");
 			Object.assign(launcher.style, {
 				width: BOT_WIDTH_PX + "px",
@@ -1010,13 +1017,13 @@ function setupForm({ doc, call, router }) {
 			const card = document.createElement("div");
 			card.className = "miyano-bot-card";
 			card.setAttribute("role", "dialog");
-			card.setAttribute("aria-label", TEXT_BOT_TITLE);
+			card.setAttribute("aria-label", TEXT_BOT_TITLE());
 			card.hidden = true;
 			const head = document.createElement("div");
 			head.className = "miyano-bot-head";
 			const title = document.createElement("strong");
 			title.className = "miyano-bot-head-title";
-			title.textContent = TEXT_BOT_TITLE;
+			title.textContent = TEXT_BOT_TITLE();
 			const soundEl = botButton("ghost", "", () => {
 				bot.soundOn = !bot.soundOn;
 				saveSound(bot.soundOn);
@@ -1031,7 +1038,7 @@ function setupForm({ doc, call, router }) {
 				makeMascot("miyano-bot-head-mascot"),
 				title,
 				soundEl,
-				botButton("ghost", TEXT_CLOSE, () => setBotOpen(false))
+				botButton("ghost", TEXT_CLOSE(), () => setBotOpen(false))
 			);
 
 			// Only unread notices are listed: a seen ticket drops out, and with none left the section hides.
@@ -1044,7 +1051,7 @@ function setupForm({ doc, call, router }) {
 			noticesToggleEl.type = "button";
 			noticesToggleEl.className = "miyano-bot-notices-toggle";
 			const noticesTitle = document.createElement("span");
-			noticesTitle.textContent = TEXT_BOT_FOR_YOU;
+			noticesTitle.textContent = TEXT_BOT_FOR_YOU();
 			const noticesCountEl = document.createElement("span");
 			noticesCountEl.className = "miyano-bot-notice-count";
 			const noticesLabelEl = document.createElement("span");
@@ -1057,7 +1064,7 @@ function setupForm({ doc, call, router }) {
 			const noticesReadAllEl = document.createElement("button");
 			noticesReadAllEl.type = "button";
 			noticesReadAllEl.className = "miyano-bot-notices-readall";
-			noticesReadAllEl.textContent = TEXT_BOT_READ_ALL;
+			noticesReadAllEl.textContent = TEXT_BOT_READ_ALL();
 			noticesReadAllEl.hidden = true;
 			noticesReadAllEl.addEventListener("click", () => {
 				bot.notices = { unread: 0, tickets: [] };
@@ -1082,8 +1089,8 @@ function setupForm({ doc, call, router }) {
 			chatHead.className = "miyano-bot-chat-head";
 			const chatTitle = document.createElement("strong");
 			chatTitle.className = "miyano-bot-head-title";
-			chatTitle.textContent = TEXT_BOT_ASK_TITLE;
-			const restartEl = botButton("ghost", TEXT_BOT_RESTART, () => {
+			chatTitle.textContent = TEXT_BOT_ASK_TITLE();
+			const restartEl = botButton("ghost", TEXT_BOT_RESTART(), () => {
 				if (!bot.asking) {
 					bot.turns = [];
 					saveTurns();
@@ -1103,15 +1110,15 @@ function setupForm({ doc, call, router }) {
 			noteEl.className = "miyano-bot-note";
 			const foot = document.createElement("div");
 			foot.className = "miyano-bot-foot";
-			const newTicketEl = botButton("subtle", TEXT_BOT_NEW_TICKET, createTicketFromChat);
+			const newTicketEl = botButton("subtle", TEXT_BOT_NEW_TICKET(), createTicketFromChat);
 			const row = document.createElement("div");
 			row.className = "miyano-bot-row";
 			const inputEl = document.createElement("textarea");
 			inputEl.rows = 2;
 			inputEl.maxLength = MAX_QUESTION_CHARS;
 			inputEl.className = "miyano-bot-input";
-			inputEl.placeholder = TEXT_BOT_PLACEHOLDER;
-			inputEl.setAttribute("aria-label", TEXT_BOT_PLACEHOLDER);
+			inputEl.placeholder = TEXT_BOT_PLACEHOLDER();
+			inputEl.setAttribute("aria-label", TEXT_BOT_PLACEHOLDER());
 			inputEl.addEventListener("keydown", (event) => {
 				try {
 					if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
@@ -1122,7 +1129,7 @@ function setupForm({ doc, call, router }) {
 					// A widget handler must never break the page (ADR-051 decision 4).
 				}
 			});
-			const sendEl = botButton("solid", TEXT_SEND, askBot);
+			const sendEl = botButton("solid", TEXT_SEND(), askBot);
 			row.append(inputEl, sendEl);
 			foot.append(newTicketEl, row);
 			chatEl.append(chatHead, threadEl, errorEl, noteEl, foot);
@@ -1255,7 +1262,7 @@ function setupForm({ doc, call, router }) {
 				const expired = panel.statusExpired && status.expired_text;
 				text = expired ? status.expired_text : status.text || "";
 			}
-			panel.statusTextEl.textContent = state.runs.size > 0 ? TEXT_STATUS_RUNNING : text;
+			panel.statusTextEl.textContent = state.runs.size > 0 ? TEXT_STATUS_RUNNING() : text;
 		};
 
 		const render = () => {
@@ -1334,11 +1341,11 @@ function setupForm({ doc, call, router }) {
 			header.className = "erp-ai-head";
 			const title = document.createElement("strong");
 			title.className = "erp-ai-head-title";
-			title.textContent = TEXT_PANEL_TITLE;
+			title.textContent = TEXT_PANEL_TITLE();
 			const closeEl = document.createElement("button");
 			closeEl.type = "button";
 			closeEl.className = BUTTON_CLASS + "ghost";
-			closeEl.textContent = TEXT_CLOSE;
+			closeEl.textContent = TEXT_CLOSE();
 			closeEl.addEventListener("click", () => {
 				try {
 					if (host()) {
@@ -1353,12 +1360,12 @@ function setupForm({ doc, call, router }) {
 			header.append(title, closeEl);
 			const aiTitle = document.createElement("strong");
 			aiTitle.className = "erp-ai-section";
-			aiTitle.textContent = TEXT_AI_SECTION;
+			aiTitle.textContent = TEXT_AI_SECTION();
 			const aiListEl = document.createElement("div");
 			aiListEl.className = "erp-ai-fields";
 			const chatTitle = document.createElement("strong");
 			chatTitle.className = "erp-ai-section";
-			chatTitle.textContent = TEXT_CHAT_SECTION;
+			chatTitle.textContent = TEXT_CHAT_SECTION();
 			// The status line, above messages and cards, holds the docked indicator (A-7).
 			const statusEl = document.createElement("div");
 			statusEl.className = "erp-ai-status";
@@ -1367,7 +1374,7 @@ function setupForm({ doc, call, router }) {
 			statusEl.append(statusTextEl, slotEl);
 			const guidanceEl = document.createElement("div");
 			guidanceEl.className = "erp-ai-hint";
-			guidanceEl.textContent = TEXT_BOT_GUIDANCE;
+			guidanceEl.textContent = TEXT_BOT_GUIDANCE();
 			const threadEl = document.createElement("div");
 			threadEl.className = "erp-ai-thread";
 			const proposalErrorEl = document.createElement("div");
@@ -1379,7 +1386,7 @@ function setupForm({ doc, call, router }) {
 			const inputEl = document.createElement("textarea");
 			inputEl.rows = 2;
 			inputEl.className = "erp-ai-input";
-			inputEl.placeholder = TEXT_INPUT_PLACEHOLDER;
+			inputEl.placeholder = TEXT_INPUT_PLACEHOLDER();
 			inputEl.addEventListener("keydown", (event) => {
 				try {
 					if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
@@ -1393,7 +1400,7 @@ function setupForm({ doc, call, router }) {
 			const sendEl = document.createElement("button");
 			sendEl.type = "button";
 			sendEl.className = BUTTON_CLASS + "dark";
-			sendEl.textContent = TEXT_SEND;
+			sendEl.textContent = TEXT_SEND();
 			sendEl.addEventListener("click", () => {
 				try {
 					submit();
@@ -1459,7 +1466,7 @@ function setupForm({ doc, call, router }) {
 				label.textContent = field?.label || "";
 				const body = document.createElement("div");
 				body.className = "erp-ai-pre";
-				body.textContent = field?.text ?? TEXT_EMPTY_FIELD;
+				body.textContent = field?.text ?? TEXT_EMPTY_FIELD();
 				row.append(label, body);
 				return row;
 			});
@@ -1563,7 +1570,7 @@ function setupForm({ doc, call, router }) {
 			const head = document.createElement("div");
 			head.className = "erp-ai-msg-head";
 			const who = document.createElement("strong");
-			who.textContent = [message?.is_bot ? TEXT_BOT_LABEL : "", message?.author]
+			who.textContent = [message?.is_bot ? TEXT_BOT_LABEL() : "", message?.author]
 				.filter(Boolean)
 				.join(" · ");
 			const when = document.createElement("span");
@@ -1580,7 +1587,7 @@ function setupForm({ doc, call, router }) {
 				list.className = "erp-ai-steps";
 				const title = document.createElement("div");
 				title.className = "erp-ai-steps-title";
-				title.textContent = TEXT_STEPS_TITLE;
+				title.textContent = TEXT_STEPS_TITLE();
 				list.append(title);
 				for (const text of steps) {
 					const step = document.createElement("div");
@@ -1601,12 +1608,12 @@ function setupForm({ doc, call, router }) {
 					const orderEl = document.createElement("button");
 					orderEl.type = "button";
 					orderEl.className = BUTTON_CLASS + "blue";
-					orderEl.textContent = TEXT_ORDER;
+					orderEl.textContent = TEXT_ORDER();
 					orderEl.addEventListener("click", () => {
 						try {
 							orderSteps(message, (error) => {
 								const panel = state.panel;
-								panel.keptError = refusalText(error, TEXT_ORDER_FAILED);
+								panel.keptError = refusalText(error, TEXT_ORDER_FAILED());
 								panel.errorEl.textContent = panel.keptError;
 							});
 						} catch (e) {
@@ -1615,21 +1622,21 @@ function setupForm({ doc, call, router }) {
 					});
 					actions.append(orderEl);
 				} else {
-					row.append(noteLine(TEXT_ORDER_WHO));
+					row.append(noteLine(TEXT_ORDER_WHO()));
 				}
 			} else if (message?.actions === "confirm") {
 				if (viewer?.can_confirm) {
 					// The records the bot wrote, above the buttons; the server builds each desk path (CHG-017).
-					const box = deskLinks(TEXT_RESULT_LINKS, message?.result_links);
+					const box = deskLinks(TEXT_RESULT_LINKS(), message?.result_links);
 					if (box) {
 						row.append(box);
 					}
 					actions.append(
-						resultButton(TEXT_RESULT_APPROVE, "approve"),
-						resultButton(TEXT_RESULT_REJECT, "reject")
+						resultButton(TEXT_RESULT_APPROVE(), "approve"),
+						resultButton(TEXT_RESULT_REJECT(), "reject")
 					);
 				} else {
-					row.append(noteLine(TEXT_CONFIRM_WHO));
+					row.append(noteLine(TEXT_CONFIRM_WHO()));
 				}
 				// CHG-022: "Gỡ" after "Chưa đạt", for who may order the bot, while some of its work can be undone.
 				if (viewer?.can_order && message?.undo_count > 0) {
@@ -1663,7 +1670,7 @@ function setupForm({ doc, call, router }) {
 		const loadingRow = () => {
 			const row = document.createElement("div");
 			row.className = "erp-ai-empty";
-			row.textContent = TEXT_LOADING;
+			row.textContent = TEXT_LOADING();
 			state.panel.loadingEl = row;
 			return row;
 		};
@@ -1740,30 +1747,32 @@ function setupForm({ doc, call, router }) {
 			const canOpen = card?.can_open === true;
 			if (card?.can_decide === true) {
 				row.append(
-					decisionButton(TEXT_APPROVE, name, ACTION_APPROVE),
-					decisionButton(TEXT_REJECT, name, ACTION_REJECT)
+					decisionButton(TEXT_APPROVE(), name, ACTION_APPROVE),
+					decisionButton(TEXT_REJECT(), name, ACTION_REJECT)
 				);
 				if (canOpen) {
-					row.append(proposalButton(TEXT_OPEN_PROPOSAL, name));
+					row.append(proposalButton(TEXT_OPEN_PROPOSAL(), name));
 				}
 			} else if (card?.status === STATUS_PENDING) {
 				// A console proposal cannot be approved on its form, so it never gets this button.
 				if (canOpen && card?.is_console !== true) {
-					row.append(proposalButton(OPEN_PROPOSAL_LABEL, name));
+					row.append(proposalButton(OPEN_PROPOSAL_LABEL(), name));
 				} else {
 					// A console card its viewer can open waits for the console switch; the button only shows it.
 					const note = document.createElement("span");
 					note.className = "erp-ai-note";
-					note.textContent = canOpen ? TEXT_CONSOLE_OFF : TEXT_NEEDS_INSTRUCTOR;
+					note.textContent = canOpen ? TEXT_CONSOLE_OFF() : TEXT_NEEDS_INSTRUCTOR();
 					row.append(note);
 					if (canOpen) {
-						row.append(proposalButton(TEXT_OPEN_PROPOSAL, name));
+						row.append(proposalButton(TEXT_OPEN_PROPOSAL(), name));
 					}
 				}
 			} else if (canOpen) {
 				row.append(
 					proposalButton(
-						card?.status === STATUS_APPLIED ? TEXT_UNDO_AT_FORM : TEXT_OPEN_PROPOSAL,
+						card?.status === STATUS_APPLIED
+							? TEXT_UNDO_AT_FORM()
+							: TEXT_OPEN_PROPOSAL(),
 						name
 					)
 				);
@@ -1776,7 +1785,9 @@ function setupForm({ doc, call, router }) {
 			el.className = "erp-ai-card";
 			const head = document.createElement("strong");
 			head.className = "erp-ai-card-head";
-			head.textContent = [card?.name, card?.status].filter(Boolean).join(" · ");
+			head.textContent = [card?.name, card?.status && __(card.status)]
+				.filter(Boolean)
+				.join(" · ");
 			el.append(head);
 			const addLine = (text, preWrap) => {
 				const line = document.createElement("div");
@@ -1805,20 +1816,20 @@ function setupForm({ doc, call, router }) {
 					el.append(pre);
 				};
 				if (card?.script) {
-					addBlock(TEXT_CONSOLE_SCRIPT, card.script);
+					addBlock(TEXT_CONSOLE_SCRIPT(), card.script);
 				}
 				if (card?.output) {
-					addBlock(TEXT_CONSOLE_OUTPUT, card.output);
+					addBlock(TEXT_CONSOLE_OUTPUT(), card.output);
 				}
 			}
 			if (card?.decided_by) {
-				addLine(TEXT_DECIDED_BY + card.decided_by, false);
+				addLine(TEXT_DECIDED_BY() + card.decided_by, false);
 			}
 			if (card?.restart_status) {
-				addLine(TEXT_RESTART + card.restart_status, false);
+				addLine(TEXT_RESTART() + card.restart_status, false);
 			}
 			if (card?.failure_reason) {
-				addLine(TEXT_FAILURE_REASON + card.failure_reason, true);
+				addLine(TEXT_FAILURE_REASON() + card.failure_reason, true);
 			}
 			el.append(proposalActions(card));
 			return el;
@@ -1883,7 +1894,7 @@ function setupForm({ doc, call, router }) {
 			if (entries.length === 0) {
 				const empty = document.createElement("div");
 				empty.className = "erp-ai-empty";
-				empty.textContent = TEXT_EMPTY_THREAD;
+				empty.textContent = TEXT_EMPTY_THREAD();
 				panel.threadEl.replaceChildren(empty, ...first, ...last);
 				return;
 			}
@@ -1905,7 +1916,7 @@ function setupForm({ doc, call, router }) {
 			const showLoadFailed = () => {
 				if (!isStale()) {
 					panel.loadingEl?.remove();
-					panel.errorEl.textContent = TEXT_LOAD_FAILED;
+					panel.errorEl.textContent = TEXT_LOAD_FAILED();
 				}
 			};
 			try {
@@ -1934,7 +1945,7 @@ function setupForm({ doc, call, router }) {
 							panel.aiListEl.replaceChildren();
 							clearProposals();
 							panel.threadEl.replaceChildren();
-							panel.errorEl.textContent = TEXT_LOAD_FAILED;
+							panel.errorEl.textContent = TEXT_LOAD_FAILED();
 							return;
 						}
 					})
@@ -1977,7 +1988,7 @@ function setupForm({ doc, call, router }) {
 					}
 					panel.deciding = false;
 					lockDecisions(false);
-					panel.proposalErrorEl.textContent = TEXT_DECIDE_FAILED;
+					panel.proposalErrorEl.textContent = TEXT_DECIDE_FAILED();
 					reload();
 				} catch (e) {
 					// A panel handler must never break the ticket page (ADR-009 decision 4).
@@ -2002,11 +2013,11 @@ function setupForm({ doc, call, router }) {
 			}
 			const value = panel.inputEl.value.trim();
 			if (!value) {
-				panel.errorEl.textContent = TEXT_EMPTY_MESSAGE;
+				panel.errorEl.textContent = TEXT_EMPTY_MESSAGE();
 				return;
 			}
 			if (value.length > MAX_MESSAGE_CHARS) {
-				panel.errorEl.textContent = TEXT_TOO_LONG;
+				panel.errorEl.textContent = TEXT_TOO_LONG();
 				return;
 			}
 			const ticket = state.ticket;
@@ -2015,7 +2026,7 @@ function setupForm({ doc, call, router }) {
 				panel.sending = false;
 				panel.inputEl.disabled = false;
 				panel.sendEl.disabled = false;
-				panel.sendEl.textContent = TEXT_SEND;
+				panel.sendEl.textContent = TEXT_SEND();
 			};
 			const onSent = () => {
 				try {
@@ -2034,7 +2045,7 @@ function setupForm({ doc, call, router }) {
 				try {
 					unlock();
 					if (!isStale()) {
-						panel.errorEl.textContent = TEXT_SEND_FAILED;
+						panel.errorEl.textContent = TEXT_SEND_FAILED();
 					}
 				} catch (e) {
 					// A panel handler must never break the ticket page (ADR-009 decision 4).
@@ -2044,7 +2055,7 @@ function setupForm({ doc, call, router }) {
 			panel.sending = true;
 			panel.inputEl.disabled = true;
 			panel.sendEl.disabled = true;
-			panel.sendEl.textContent = TEXT_SENDING;
+			panel.sendEl.textContent = TEXT_SENDING();
 			try {
 				state
 					.call("erp_ai.ticket_panel.send_message", { ticket, text: value })
@@ -2080,7 +2091,7 @@ function setupForm({ doc, call, router }) {
 							panel.keptError =
 								error === undefined
 									? undefined
-									: refusalText(error, TEXT_RESULT_FAILED);
+									: refusalText(error, TEXT_RESULT_FAILED());
 							panel.errorEl.textContent = panel.keptError ?? "";
 							reload();
 						} catch (e) {
@@ -2154,7 +2165,7 @@ function setupForm({ doc, call, router }) {
 						if (error !== undefined) {
 							// A refusal names its reason (nothing left, who may click); the thread is read again.
 							panel.undoPreview = undefined;
-							panel.keptError = refusalText(error, TEXT_UNDO_FAILED);
+							panel.keptError = refusalText(error, TEXT_UNDO_FAILED());
 							panel.errorEl.textContent = panel.keptError;
 							reload();
 							return;
@@ -2202,7 +2213,9 @@ function setupForm({ doc, call, router }) {
 						}
 						panel.undoPreview = undefined;
 						panel.keptError =
-							error === undefined ? undefined : refusalText(error, TEXT_UNDO_FAILED);
+							error === undefined
+								? undefined
+								: refusalText(error, TEXT_UNDO_FAILED());
 						panel.errorEl.textContent = panel.keptError ?? "";
 						reload();
 					} catch (e) {
@@ -2222,7 +2235,7 @@ function setupForm({ doc, call, router }) {
 			const button = document.createElement("button");
 			button.type = "button";
 			button.className = BUTTON_CLASS + "danger";
-			button.textContent = TEXT_UNDO;
+			button.textContent = TEXT_UNDO();
 			button.addEventListener("click", () => {
 				try {
 					previewUndo(message, row, viewer);
@@ -2261,12 +2274,12 @@ function setupForm({ doc, call, router }) {
 				}
 			};
 			addList(
-				TEXT_UNDO_LIST,
+				TEXT_UNDO_LIST(),
 				undo.map((item) => String(item?.label ?? ""))
 			);
 			if (keep.length > 0) {
 				addList(
-					TEXT_UNDO_KEEP,
+					TEXT_UNDO_KEEP(),
 					keep.map(
 						(item) =>
 							String(item?.label ?? "") + " (" + String(item?.reason ?? "") + ")"
@@ -2274,14 +2287,14 @@ function setupForm({ doc, call, router }) {
 				);
 			}
 			if (undo.some((item) => item?.kind === "delete")) {
-				box.append(noteLine(TEXT_UNDO_DELETED));
+				box.append(noteLine(TEXT_UNDO_DELETED()));
 			}
 			const buttons = document.createElement("div");
 			buttons.className = "erp-ai-actions";
 			const redoEl = document.createElement("button");
 			redoEl.type = "button";
 			redoEl.className = BUTTON_CLASS + "danger";
-			redoEl.textContent = TEXT_UNDO_REDO;
+			redoEl.textContent = TEXT_UNDO_REDO();
 			redoEl.addEventListener("click", () => {
 				try {
 					runUndo(preview.data?.token);
@@ -2292,7 +2305,7 @@ function setupForm({ doc, call, router }) {
 			const cancelEl = document.createElement("button");
 			cancelEl.type = "button";
 			cancelEl.className = BUTTON_CLASS + "subtle";
-			cancelEl.textContent = TEXT_UNDO_CANCEL;
+			cancelEl.textContent = TEXT_UNDO_CANCEL();
 			cancelEl.addEventListener("click", () => {
 				try {
 					if (state.panel.deciding) {
@@ -2581,7 +2594,7 @@ function setupForm({ doc, call, router }) {
 		if (window.innerWidth < NARROW_SCREEN_PX) {
 			return { actions: [] };
 		}
-		return { actions: [{ label: ACTION_LABEL, onClick: togglePanel }] };
+		return { actions: [{ label: ACTION_LABEL(), onClick: togglePanel }] };
 	} catch (e) {
 		// The indicator must never break the ticket page (ADR-007 decision 5).
 	}

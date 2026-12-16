@@ -72,6 +72,7 @@ from erp_ai.test_utils import (
 	make_block_proposal,
 	make_change_proposal,
 	make_model_result,
+	read_as_vietnamese,
 	record_status_signals,
 	set_agent_settings,
 	stub_job_states,
@@ -172,6 +173,7 @@ def _add_message(ticket, content, owner="Administrator", creation=None):
 
 class TestTicketPanelRead(FrappeTestCase):
 	def setUp(self):
+		read_as_vietnamese(self)
 		# FrappeTestCase rolls back only after the whole class: undo each test.
 		self.addCleanup(frappe.db.rollback)
 		self.addCleanup(frappe.set_user, "Administrator")
@@ -1468,6 +1470,7 @@ class TestPanelDecision(FrappeTestCase):
 	the panel gate on the proposal's own ticket and the panel predicate, then the form's own approve / reject."""
 
 	def setUp(self):
+		read_as_vietnamese(self)
 		# Cleanups run LIFO: settings restore, set_user, rollback, then the roles cache the rollback leaves stale.
 		for user in (DECIDE_INSTRUCTOR, AGENT_USER, NO_READ_EMAIL):
 			self.addCleanup(frappe.clear_cache, user=user)
@@ -2006,6 +2009,7 @@ class TestPanelBotStatus(FrappeTestCase):
 	TEXT = "Kiểm tra giúp mã nhân viên"
 
 	def setUp(self):
+		read_as_vietnamese(self)
 		self.addCleanup(frappe.db.rollback)
 		self.addCleanup(frappe.set_user, "Administrator")
 		frappe.set_user("Administrator")

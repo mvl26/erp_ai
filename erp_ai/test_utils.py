@@ -155,6 +155,13 @@ def insert_legacy_agent_comment(ticket: str, content: str) -> str:
 	return doc.name
 
 
+def read_as_vietnamese(testcase) -> None:
+	"""CHG-024: the test reads what a Vietnamese user sees. Frappe runs tests in English, and erp_ai now has an
+	English translation, so a test that checks the Vietnamese wording of a translated message sets this in setUp."""
+	frappe.local.lang = "vi"
+	testcase.addCleanup(setattr, frappe.local, "lang", "en")
+
+
 def keep_agent_settings(testcase) -> None:
 	"""Snapshot ERP AI Setting (its `tabSingles` rows, the rows of its child tables and their `__Auth` rows);
 	`addCleanup` puts them back.

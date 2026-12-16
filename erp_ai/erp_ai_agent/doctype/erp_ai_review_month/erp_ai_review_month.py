@@ -1,11 +1,12 @@
 import frappe
+from frappe import N_, _
 from frappe.model.document import Document
 from frappe.utils import now_datetime
 
 from erp_ai.agent import lessons
 from erp_ai.agent.agent_write_guard import refuse_agent_write
 
-LOCKED_MESSAGE = "Không được đổi danh sách phiếu của kỳ rà soát"
+LOCKED_MESSAGE = N_("Không được đổi danh sách phiếu của kỳ rà soát")
 
 
 class ERPAIReviewMonth(Document):
@@ -51,7 +52,7 @@ class ERPAIReviewMonth(Document):
 			pluck="ticket",
 		)
 		if stored != [row.ticket for row in self.items]:
-			frappe.throw(LOCKED_MESSAGE)
+			frappe.throw(_(LOCKED_MESSAGE))
 
 	def stamp_reviewer(self):
 		"""A row whose verdict or note changed records who changed it and when."""

@@ -1,5 +1,5 @@
 import frappe
-from frappe import _
+from frappe import N_, _
 from frappe.model.document import Document
 from frappe.utils import cint, cstr, get_datetime, get_system_timezone, now_datetime
 
@@ -139,16 +139,16 @@ class ERPAIChangeProposal(Document):
 
 # CHG-008 design 3.2 lines 4-6: why the ticket panel shows no Duyệt / Từ chối buttons (or why the POST is refused).
 PANEL_REFUSALS = {
-	"role": "Chỉ người có vai trò ERP AI Instructor mới duyệt hoặc từ chối được.",
-	"not_pending": "Đề xuất không còn chờ duyệt.",
-	"switch_off": "Duyệt một lần bấm đang tắt; hãy duyệt ở form đề xuất.",
+	"role": N_("Chỉ người có vai trò ERP AI Instructor mới duyệt hoặc từ chối được."),
+	"not_pending": N_("Đề xuất không còn chờ duyệt."),
+	"switch_off": N_("Duyệt một lần bấm đang tắt; hãy duyệt ở form đề xuất."),
 	# CHG-010: a console proposal is decided with its own switch, not the one-click one
-	"console_off": "Chạy bench console đang tắt.",
+	"console_off": N_("Chạy bench console đang tắt."),
 }
 # CHG-010: the form button and the signed link may not approve a console script; only the chat panel may.
-CONSOLE_PANEL_ONLY = "Script console chỉ duyệt được bằng nút Duyệt trong khung Trao đổi với bot."
+CONSOLE_PANEL_ONLY = N_("Script console chỉ duyệt được bằng nút Duyệt trong khung Trao đổi với bot.")
 # CHG-010 final review F-7: nobody approves a script they cannot read.
-CONSOLE_NEEDS_READ = "Bạn cần quyền xem đề xuất để duyệt script console."
+CONSOLE_NEEDS_READ = N_("Bạn cần quyền xem đề xuất để duyệt script console.")
 
 
 def has_decider_role(user: str) -> bool:

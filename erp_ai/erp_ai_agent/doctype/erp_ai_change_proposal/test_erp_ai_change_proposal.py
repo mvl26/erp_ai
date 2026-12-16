@@ -46,6 +46,7 @@ from erp_ai.test_utils import (
 	keep_agent_settings,
 	make_block_proposal,
 	make_change_proposal,
+	read_as_vietnamese,
 	set_agent_settings,
 )
 
@@ -205,6 +206,7 @@ def _fields_by_name():
 
 class TestERPAIChangeProposal(FrappeTestCase):
 	def setUp(self):
+		read_as_vietnamese(self)
 		self.assertTrue(JSON_PATH.exists(), "erp_ai_change_proposal.json is missing")
 		self.assertTrue(
 			frappe.db.exists("DocType", PROPOSAL_DOCTYPE), "DocType ERP AI Change Proposal is missing"
@@ -718,6 +720,7 @@ def _change_rows(name) -> list:
 
 class TestChangeProposalMethods(FrappeTestCase):
 	def setUp(self):
+		read_as_vietnamese(self)
 		self.addCleanup(frappe.db.rollback)
 		self.addCleanup(frappe.set_user, "Administrator")
 		frappe.set_user("Administrator")
@@ -1099,6 +1102,7 @@ class TestConfirmRestart(FrappeTestCase):
 	"""CHG-002 T24: `confirm_restart` (design 3.3, 4.4 step 5; addendum-1 A-2.1; addendum-5 P-4)."""
 
 	def setUp(self):
+		read_as_vietnamese(self)
 		self.addCleanup(frappe.db.rollback)
 		self.addCleanup(frappe.set_user, "Administrator")
 		frappe.set_user("Administrator")
@@ -1986,6 +1990,7 @@ class TestConsoleProposalDecision(FrappeTestCase):
 	"""CHG-010: a console proposal is approved only from the chat panel; rejecting stays possible everywhere."""
 
 	def setUp(self):
+		read_as_vietnamese(self)
 		self.addCleanup(frappe.clear_cache, user=PANEL_INSTRUCTOR)
 		self.addCleanup(frappe.db.rollback)
 		self.addCleanup(frappe.set_user, "Administrator")

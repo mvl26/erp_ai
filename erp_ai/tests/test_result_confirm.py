@@ -23,6 +23,7 @@ from erp_ai.test_utils import (
 	keep_agent_settings,
 	make_log_entry,
 	post_bot_guidance,
+	read_as_vietnamese,
 	set_agent_settings,
 	set_result_confirm_ready,
 	stub_job_states,
@@ -337,6 +338,7 @@ class OrderCase(ResultCase):
 
 	def setUp(self):
 		super().setUp()
+		read_as_vietnamese(self)
 		# The ticket-creation run make_ticket queued never ends in a test: its open call would read as a run in
 		# progress, which refuses every click (TestApproveStepsNeedsItsOwnRun).
 		frappe.db.delete(LOG_DOCTYPE, {"ticket": self.ticket, "entry_type": LOG_ENTRY_RUN_EVENT})

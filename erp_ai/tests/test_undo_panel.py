@@ -108,8 +108,10 @@ class TestUndoPreview(UndoCase):
 
 		(item,) = self._preview()["undo"]
 
+		# CHG-024: the case reads as Vietnamese, and the field label is in the reader's language (R6)
 		self.assertEqual(
-			item, {"doctype": "Note", "name": note, "kind": "restore", "label": f"Trả lại Note {note}: Title"}
+			item,
+			{"doctype": "Note", "name": note, "kind": "restore", "label": f"Trả lại Note {note}: Tiêu đề"},
 		)
 
 

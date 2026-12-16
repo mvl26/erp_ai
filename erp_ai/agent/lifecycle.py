@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 import frappe
+from frappe import N_
 from frappe.utils import extract_email_id, get_datetime, now_datetime
 
 from erp_ai.agent import authority, policy, run_log
@@ -329,7 +330,7 @@ def result_confirmer(user: str, ticket_name: str) -> bool:
 
 
 # CHG-019: why a "Cho bot làm" click is refused before anything is written (order_refusal).
-ORDER_OFF = "Bot đang tắt hoặc không nhận phiếu này, nên chưa làm theo lệnh được."
+ORDER_OFF = N_("Bot đang tắt hoặc không nhận phiếu này, nên chưa làm theo lệnh được.")
 
 
 def order_giver(user: str, ticket_name: str) -> bool:

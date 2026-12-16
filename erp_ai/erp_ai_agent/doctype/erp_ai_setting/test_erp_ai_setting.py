@@ -26,7 +26,13 @@ from erp_ai.constants import (
 )
 from erp_ai.erp_ai_agent.doctype.erp_ai_setting import erp_ai_setting
 from erp_ai.erp_ai_agent.report.erp_ai_accuracy.erp_ai_accuracy import GateResult
-from erp_ai.test_utils import TempAppsRoot, keep_agent_settings, make_active_agent, set_agent_settings
+from erp_ai.test_utils import (
+	TempAppsRoot,
+	keep_agent_settings,
+	make_active_agent,
+	read_as_vietnamese,
+	set_agent_settings,
+)
 
 PRICES = {
 	"price_input_per_mtok": 1,
@@ -515,6 +521,7 @@ BAD_NAME_MSG = "Tên app '{0}' không hợp lệ"
 
 class TestChangeApps(FrappeTestCase):
 	def setUp(self):
+		read_as_vietnamese(self)
 		self.addCleanup(frappe.db.rollback)
 		frappe.db.delete(CREDENTIAL_DOCTYPE, {"parent": SETTING_DOCTYPE})
 		set_agent_settings(

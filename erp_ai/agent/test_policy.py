@@ -29,7 +29,13 @@ from erp_ai.constants import (
 	TRIGGER_SUPPORT_CHAT,
 	TRIGGER_TICKET_INSERT,
 )
-from erp_ai.test_utils import TempAppsRoot, keep_agent_settings, make_log_entry, set_agent_settings
+from erp_ai.test_utils import (
+	TempAppsRoot,
+	keep_agent_settings,
+	make_log_entry,
+	read_as_vietnamese,
+	set_agent_settings,
+)
 
 TEAM = "Nhân sự & Hành chính"
 
@@ -48,6 +54,7 @@ TEAMS = (TEAM, "IT")
 
 class TestPolicy(FrappeTestCase):
 	def setUp(self):
+		read_as_vietnamese(self)
 		# HD Team.after_insert makes an Assignment Rule that Frappe caches in Redis; the DB
 		# rollback leaves that entry stale. Registered first so it runs AFTER the rollback.
 		# (Never delete_doc HD Team: HDTeam.on_trash commits the transaction.)

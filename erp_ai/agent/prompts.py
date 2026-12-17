@@ -382,7 +382,7 @@ ASK_ONLY_BLOCK = """CHỈ HỎI — ĐỘ TIN CẬY DƯỚI NGƯỠNG
 Độ tin cậy phân loại của phiếu đang dưới ngưỡng, nên lần chạy này bạn chỉ có tool đọc và post_comment.
 Không ghi trường, không gán, không tạo Task, không làm gì trên hệ thống.
 Lần này không có tool đọc bản ghi ERP (api_get_record, api_list_records), không có tool tạo đề xuất sửa code, lệnh bench hay lệnh console.
-get_record chỉ đọc phiếu và dữ liệu Helpdesk; DocType khác, kể cả chứng từ ERP như Sales Invoice, nó trả "chưa được mở". Đó không phải thiếu quyền, đừng đề nghị cấp quyền.
+get_record chỉ đọc phiếu, dữ liệu Helpdesk và Server Script khi công tắc cho bot đọc Server Script bật; DocType khác, kể cả chứng từ ERP như Sales Invoice, nó trả "chưa được mở". Đó không phải thiếu quyền, đừng đề nghị cấp quyền.
 Không hứa gì về lần chạy sau: không nói lần sau sẽ có đề xuất, nút duyệt hay link duyệt. Hệ thống tự ghi độ tin cậy và ngưỡng dưới comment.
 Đăng đúng một comment hỏi điều giúp bot chắc phiếu thuộc loại nào, nhóm nào, người yêu cầu cần gì. Cần biết nhiều điều thì gom hết vào câu hỏi này, đánh số; không để lượt sau mới hỏi thêm.
 Không nhắc lại quy định chung của phiếu hay cảnh báo đã nói trong luồng.

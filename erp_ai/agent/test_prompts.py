@@ -338,6 +338,17 @@ class TestReasonSystem(FrappeTestCase):
 		self.assertFalse((named | proposing) & below.names(), below.names())
 		self.assertIn("get_record", below.names())
 
+	def test_ask_only_block_says_get_record_reads_server_script(self):
+		# 2026-12-17: get_record reads a Server Script below the threshold too while its switch is on (48fc49a), so the
+		# block may not count it among the DocTypes get_record refuses; it says so in the words of the tool itself.
+		readable = "Server Script khi công tắc cho bot đọc Server Script bật"
+		description = next(spec.schema["description"] for spec in read.TOOLS if spec.name == "get_record")
+		self.assertIn(readable, description)
+		line = next(row for row in prompts.ASK_ONLY_BLOCK.splitlines() if row.startswith("get_record "))
+		opened, refused = line.split("DocType khác")
+		self.assertIn(readable, opened)
+		self.assertNotIn("Server Script", refused)
+
 	def test_core_follows_flags(self):
 		for flags in ALL_FLAGS:
 			text = prompts.build_reason_system("DIGEST-XYZ", "ROUTING-ABC", **flags)[0]["text"]

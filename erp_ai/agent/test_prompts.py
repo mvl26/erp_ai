@@ -2,14 +2,17 @@ import datetime
 import inspect
 import itertools
 import json
+import re
 
 from frappe.tests.utils import FrappeTestCase
 
 from erp_ai.agent import prompts
+from erp_ai.agent.classification import CONFIDENCE_BANDS
 from erp_ai.agent.policy import PermissionSwitches
 from erp_ai.agent.tools import read, registry
 from erp_ai.constants import (
 	CATEGORIES,
+	CONFIDENCE_VALUES,
 	MAX_ASK_STREAK,
 	TRIGGER_CHANGE_ACTION,
 	TRIGGER_COMMENT_MENTION,
@@ -425,6 +428,31 @@ def _old_classify_request(subject, description, departments=()):
 		"system": [{"type": "text", "text": text, "cache_control": {"type": "ephemeral"}}],
 		"messages": [{"role": "user", "content": prompts.ticket_text(subject, description)}],
 	}
+
+
+class TestConfidenceScale(FrappeTestCase):
+	"""CHG-025: the model rates on a stated scale, the one the code reads the word from."""
+
+	def test_prompt_states_each_band_of_the_code_once_and_no_other(self):
+		rows = re.findall(r"^\| (\d+)-(\d+) \| .+ \|$", prompts.CLASSIFY_PROMPT, re.MULTILINE)
+		self.assertEqual(
+			[(int(low), int(high)) for low, high in rows],
+			[(band.low, band.high) for band in CONFIDENCE_BANDS],
+		)
+
+	def test_the_number_rates_the_category_only(self):
+		# The request never names the teams (the route picks the team from the category): a scale that also rated
+		# the team made the model give 65 to plain tickets it had given 95.
+		scale = prompts.CLASSIFY_PROMPT[prompts.CLASSIFY_PROMPT.index("Đặt do_tin_cay_pct") :]
+		self.assertIn("khả năng bạn chọn đúng đầu mục", scale)
+		self.assertIn("chưa rõ nhóm xử lý, không hạ điểm", scale)
+		self.assertEqual([line for line in scale.splitlines() if line.startswith("|") and "nhóm" in line], [])
+
+	def test_prompt_asks_for_the_number_only(self):
+		self.assertIn('"do_tin_cay_pct"', prompts.CLASSIFY_PROMPT)
+		self.assertNotIn('"do_tin_cay"', prompts.CLASSIFY_PROMPT)
+		for word in CONFIDENCE_VALUES:
+			self.assertNotIn(f'"{word}"', prompts.CLASSIFY_PROMPT)
 
 
 class TestTicketFields(FrappeTestCase):

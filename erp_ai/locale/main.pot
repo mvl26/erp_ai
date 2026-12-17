@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ERP AI agent VERSION\n"
 "Report-Msgid-Bugs-To: info@miyano.com.vn\n"
-"POT-Creation-Date: 2026-12-16 10:42+0707\n"
-"PO-Revision-Date: 2026-12-16 10:42+0707\n"
+"POT-Creation-Date: 2026-12-17 17:36+0707\n"
+"PO-Revision-Date: 2026-12-17 17:36+0707\n"
 "Last-Translator: info@miyano.com.vn\n"
 "Language-Team: info@miyano.com.vn\n"
 "MIME-Version: 1.0\n"
@@ -25,7 +25,8 @@ msgstr ""
 msgid "AI cập nhật lúc"
 msgstr ""
 
-#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:193
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:264
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:276
 msgid "Accuracy (%)"
 msgstr ""
 
@@ -80,6 +81,14 @@ msgstr ""
 
 #: erp_ai/public/js/agent_status_indicator.js:20
 msgid "Bot có thể không trả lời khi đang tắt, đang ở chế độ chỉ ghi nhận, phiếu không dùng AI hoặc thuộc nhóm loại trừ, đã hết lượt hôm nay, hoặc đang trả lời tin trước của phiếu này (khi đó hãy gửi lại sau). Nhận định và hướng xử lý của bot là tin trong ngăn này. Bot còn bước tự làm được thì dưới tin mới nhất có danh sách các bước và nút \"Cho bot làm\" cho người có vai trò ERP AI Instructor hoặc người được giao phiếu; bot làm xong thì có nút \"Xác nhận xong, đóng phiếu\". Khi bot làm chưa đúng, người có vai trò ERP AI Instructor hoặc người được giao phiếu bấm \"Gỡ\" để gỡ việc bot đã làm và cho bot đề xuất hướng khác."
+msgstr ""
+
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:271
+msgid "Bot nói"
+msgstr ""
+
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:275
+msgid "Bot nói, trung bình (%)"
 msgstr ""
 
 #: erp_ai/public/js/agent_status_indicator.js:43
@@ -271,7 +280,7 @@ msgstr ""
 msgid "C"
 msgstr ""
 
-#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:189
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:260
 msgid "Category"
 msgstr ""
 
@@ -364,6 +373,10 @@ msgstr ""
 msgid "Cho phép sửa code và lệnh bench"
 msgstr ""
 
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:279
+msgid "Chênh lệch (điểm %)"
+msgstr ""
+
 #. Option for the 'Mục đích' (Select) field in DocType 'ERP AI Credential'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_credential/erp_ai_credential.json
 msgid "Chính"
@@ -425,6 +438,11 @@ msgstr ""
 msgid "Chỉ nhân viên hỗ trợ mới dùng được bot này."
 msgstr ""
 
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:188
+#, python-brace-format
+msgid "Chỉ so loại phiếu, trên phiếu có nhãn của người. Phiếu không ai sửa thì không có nhãn, nên tỷ lệ đúng ở đây có thể thấp hơn thực tế. Chênh lệch âm: bot tự tin hơn mức nó đúng. Chưa đủ {0} phiếu có nhãn thì chưa nên hiệu chỉnh."
+msgstr ""
+
 #: erp_ai/erp_ai_agent/doctype/erp_ai_message/erp_ai_message.py:16
 msgid "Chỉ tin của bot có các bước chờ duyệt hoặc loại tin trả lời."
 msgstr ""
@@ -479,7 +497,8 @@ msgstr ""
 msgid "Commit đã tạo"
 msgstr ""
 
-#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:192
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:263
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:274
 msgid "Correct"
 msgstr ""
 
@@ -862,7 +881,7 @@ msgstr ""
 msgid "F"
 msgstr ""
 
-#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:194
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:265
 msgid "Failed Runs"
 msgstr ""
 
@@ -875,11 +894,11 @@ msgstr ""
 msgid "From Date"
 msgstr ""
 
-#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:200
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:289
 msgid "From Date and To Date are required"
 msgstr ""
 
-#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:203
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:292
 msgid "From Date must not be after To Date"
 msgstr ""
 
@@ -1658,7 +1677,8 @@ msgstr ""
 msgid "L3"
 msgstr ""
 
-#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:191
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:262
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:273
 msgid "Labeled"
 msgstr ""
 
@@ -2581,10 +2601,18 @@ msgstr ""
 msgid "Phiếu bỏ qua và ánh xạ đầu mục"
 msgstr ""
 
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:155
+msgid "Phiếu có nhãn"
+msgstr ""
+
 #. Description of the 'Tiền tố tiêu đề loại trừ' (Small Text) field in DocType
 #. 'ERP AI Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
 msgid "Phiếu có tiền tố tiêu đề ở đây bị bỏ qua như phiếu nhóm loại trừ, không gửi cho model. Mỗi dòng một tiền tố tiêu đề của bộ phận loại trừ, ví dụ [HR]."
+msgstr ""
+
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:160
+msgid "Phiếu không có độ tin cậy (không tính)"
 msgstr ""
 
 #. Label of the ticket (Link) field in DocType 'ERP AI Lesson'
@@ -2656,7 +2684,8 @@ msgstr ""
 msgid "Phần"
 msgstr ""
 
-#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:190
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:261
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:272
 msgid "Predictions"
 msgstr ""
 
@@ -3591,6 +3620,10 @@ msgstr ""
 msgid "Xem nội dung thay đổi"
 msgstr ""
 
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.js:19
+msgid "Xem theo"
+msgstr ""
+
 #: erp_ai/public/js/agent_status_indicator.js:117
 msgid "Xem ▾"
 msgstr ""
@@ -3655,6 +3688,10 @@ msgstr ""
 #. Option for the 'Nguồn kích hoạt' (Select) field in DocType 'ERP AI Log'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_log/erp_ai_log.json:102
 msgid "change_action"
+msgstr ""
+
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:152
+msgid "chưa đủ mẫu"
 msgstr ""
 
 #. Option for the 'Vai trò người gửi lúc gửi' (Select) field in DocType 'ERP AI
@@ -4030,6 +4067,7 @@ msgstr ""
 #. Label of the category (Select) field in DocType 'ERP AI Tag Assignee'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_catalog_rule/erp_ai_catalog_rule.json
 #: erp_ai/erp_ai_agent/doctype/erp_ai_tag_assignee/erp_ai_tag_assignee.json
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.js:22
 msgid "Đầu mục"
 msgstr ""
 
@@ -4088,7 +4126,7 @@ msgstr ""
 #. Description of the 'Ghi đè prompt phân loại' (Long Text) field in DocType
 #. 'ERP AI Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Để trống = dùng bản dựng sẵn. Nội dung thay bước phân loại; phải có các mục bắt buộc là 12 khóa JSON \"dau_muc\", \"do_tin_cay\", \"do_tin_cay_pct\", \"ly_do\", \"nhom\", \"uu_tien\", \"can_tach\", \"cac_yeu_cau\", \"do_phuc_tap\", \"do_quan_trong\", \"ly_do_diem\", \"bo_phan\" và ≤ 20000 ký tự. Các câu cấm và khối quyền mở rộng không bị ghi đè. Mỗi lần sửa được lưu vào Lịch sử ghi đè prompt."
+msgid "Để trống = dùng bản dựng sẵn. Nội dung thay bước phân loại; phải có các mục bắt buộc là 11 khóa JSON \"dau_muc\", \"do_tin_cay_pct\", \"ly_do\", \"nhom\", \"uu_tien\", \"can_tach\", \"cac_yeu_cau\", \"do_phuc_tap\", \"do_quan_trong\", \"ly_do_diem\", \"bo_phan\" và ≤ 20000 ký tự. Các câu cấm và khối quyền mở rộng không bị ghi đè. Mỗi lần sửa được lưu vào Lịch sử ghi đè prompt."
 msgstr ""
 
 #. Description of the 'Ghi đè prompt bảng hướng dẫn đầu mục' (Long Text) field
@@ -4167,6 +4205,10 @@ msgstr ""
 msgid "Độ quan trọng từ 1 đến 3 mà agent chấm cho phiếu. Không có điểm thì ghi 0. Dùng để đối chiếu với ưu tiên đã chọn. Hệ thống tự ghi khi agent chạy, không sửa được."
 msgstr ""
 
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.js:23
+msgid "Độ tin cậy"
+msgstr ""
+
 #: erp_ai/install.py:314
 msgid "Độ tin cậy % (AI)"
 msgstr ""
@@ -4183,7 +4225,7 @@ msgstr ""
 
 #. Description of the 'Độ tin cậy dự đoán' (Data) field in DocType 'ERP AI Log'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_log/erp_ai_log.json
-msgid "Độ tin cậy của dự đoán: Cao, Trung bình hoặc Thấp. Khi dự đoán được áp dụng, giá trị này được ghi vào trường ai_confidence của phiếu. Hệ thống tự ghi khi agent chạy, không sửa được."
+msgid "Độ tin cậy của dự đoán, suy từ số %: Cao từ 80, Trung bình từ 50, Thấp dưới 50. Khi dự đoán được áp dụng, giá trị này được ghi vào trường ai_confidence của phiếu. Hệ thống tự ghi khi agent chạy, không sửa được."
 msgstr ""
 
 #. Label of the predicted_confidence (Data) field in DocType 'ERP AI Log'
@@ -4223,6 +4265,10 @@ msgstr ""
 #. Week'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
 msgid "Đủ đầu mục, nhóm, ưu tiên (%)"
+msgstr ""
+
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:152
+msgid "đủ mẫu"
 msgstr ""
 
 #: erp_ai/ticket_panel.py:24

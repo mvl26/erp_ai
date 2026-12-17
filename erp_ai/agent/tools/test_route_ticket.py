@@ -92,7 +92,6 @@ class RouteTicketTestCase(FrappeTestCase):
 	def _classification(self, **fields) -> Classification:
 		values = {
 			"category": "A",
-			"confidence": "Cao",
 			"complexity": 2,
 			"importance": 3,
 			"score_reason": REASON_TEXT,
@@ -149,7 +148,7 @@ class TestApplyRoute(RouteTicketTestCase):
 				"ticket_type": self.ticket_type,
 				"agent_group": self.team,
 				"priority": "Medium",
-				"ai_confidence": "Cao",
+				"ai_confidence": "Trung bình",
 				"ai_complexity": 2,
 				"ai_importance": 3,
 				"ai_score_reason": REASON_TEXT,

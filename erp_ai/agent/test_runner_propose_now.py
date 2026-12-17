@@ -33,9 +33,7 @@ from erp_ai.test_utils import GitSandbox, make_model_result, pin_agent_roles, se
 RUN_FOR_TICKET = "erp_ai.agent.runner.run_for_ticket"
 JOB_ARGUMENTS = ("ticket_name", "trigger", "message_name")
 PROPOSE_TOOLS = ["propose_file_change", "propose_new_file", "propose_bench_command"]
-CLASSIFY_C_85 = make_model_result(
-	text=json.dumps({"dau_muc": "C", "do_tin_cay": "Cao", "do_tin_cay_pct": 85, "ly_do": "x"})
-)
+CLASSIFY_C_85 = make_model_result(text=json.dumps({"dau_muc": "C", "do_tin_cay_pct": 85, "ly_do": "x"}))
 
 
 def hint_count(message):

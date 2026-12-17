@@ -72,21 +72,17 @@ SCORE_REASON = f"{PREFIX}lý do chấm điểm"
 CLASSIFY_B2 = json.dumps(
 	{
 		"dau_muc": "B",
-		"do_tin_cay": "Cao",
 		"do_tin_cay_pct": 90,
 		"ly_do": "x",
 		"do_phuc_tap": 1,
 		"do_quan_trong": 2,
 	}
 )
-CLASSIFY_E_NO_DEPARTMENT = json.dumps(
-	{"dau_muc": "E", "do_tin_cay": "Cao", "do_tin_cay_pct": 90, "ly_do": "x"}
-)
+CLASSIFY_E_NO_DEPARTMENT = json.dumps({"dau_muc": "E", "do_tin_cay_pct": 90, "ly_do": "x"})
 SLA_DOCTYPE = "HD Service Level Agreement"
 CLASSIFY_SCORED = json.dumps(
 	{
 		"dau_muc": "A",
-		"do_tin_cay": "Cao",
 		"do_tin_cay_pct": 90,
 		"ly_do": "x",
 		"do_phuc_tap": 2,
@@ -101,7 +97,6 @@ CLASSIFY_TAGGED = json.dumps({**json.loads(CLASSIFY_SCORED), "nhan": [TAG_KHO]})
 CLASSIFY_C = json.dumps(
 	{
 		"dau_muc": "C",
-		"do_tin_cay": "Cao",
 		"do_tin_cay_pct": 90,
 		"ly_do": "x",
 		"do_phuc_tap": 2,
@@ -112,7 +107,6 @@ CLASSIFY_C = json.dumps(
 CLASSIFY_A2 = json.dumps(
 	{
 		"dau_muc": "A",
-		"do_tin_cay": "Cao",
 		"do_tin_cay_pct": 90,
 		"ly_do": "x",
 		"do_phuc_tap": 1,
@@ -1316,7 +1310,7 @@ class TestRoutingInjection(AssignTestBase):
 		)
 		self.gateway.results = [
 			make_model_result(text=CLASSIFY_A2),
-			tool_turn(tool_use("t_cls", "set_classification", category="A", confidence="Cao"), *stolen),
+			tool_turn(tool_use("t_cls", "set_classification", category="A"), *stolen),
 			make_model_result(stop_reason="end_turn"),
 		]
 		with patch.object(runner, "apply_route", side_effect=route_then_look):
@@ -1649,7 +1643,7 @@ class TestConfidencePct(RoutingTestBase):
 		before = frappe.db.get_value(
 			"HD Ticket", self.ticket.name, ["ai_confidence_pct", *CLASSIFICATION_FIELDS]
 		)
-		stub = {"dau_muc": "A", "do_tin_cay": "Cao", "do_tin_cay_pct": 69, "ly_do": "x"}
+		stub = {"dau_muc": "A", "do_tin_cay_pct": 69, "ly_do": "x"}
 		self.gateway.results = [
 			make_model_result(text=json.dumps(stub)),
 			make_model_result(stop_reason="end_turn"),
@@ -1669,9 +1663,7 @@ LABEL_IN = f"{PREFIX}In ấn"
 
 
 def _classify_with(*tags):
-	return json.dumps(
-		{"dau_muc": "A", "do_tin_cay": "Cao", "do_tin_cay_pct": 90, "ly_do": "x", "nhan": list(tags)}
-	)
+	return json.dumps({"dau_muc": "A", "do_tin_cay_pct": 90, "ly_do": "x", "nhan": list(tags)})
 
 
 CLASSIFY_LABELLED = _classify_with(LABEL_KHO)
@@ -1853,7 +1845,6 @@ def _classify_new(tag=NEW_TAG, description=NEW_TAG_DESCRIPTION, category="A"):
 	return json.dumps(
 		{
 			"dau_muc": category,
-			"do_tin_cay": "Cao",
 			"do_tin_cay_pct": 90,
 			"ly_do": "x",
 			"nhan": [tag],
@@ -1998,16 +1989,13 @@ class TestRoutingNewTag(RoutingTestBase):
 		self.assertEqual(self._single_entry().predicted_assignee, default)
 
 
-CLASSIFY_B_NO_SCORE = json.dumps({"dau_muc": "B", "do_tin_cay": "Cao", "do_tin_cay_pct": 90, "ly_do": "x"})
+CLASSIFY_B_NO_SCORE = json.dumps({"dau_muc": "B", "do_tin_cay_pct": 90, "ly_do": "x"})
 DEPARTMENT = f"{PREFIX}Kế toán"
-CLASSIFY_D = json.dumps(
-	{"dau_muc": "D", "do_tin_cay": "Cao", "do_tin_cay_pct": 90, "ly_do": "x", "bo_phan": DEPARTMENT}
-)
+CLASSIFY_D = json.dumps({"dau_muc": "D", "do_tin_cay_pct": 90, "ly_do": "x", "bo_phan": DEPARTMENT})
 SPLIT_REQUESTS = [f"{PREFIX}in lại phiếu xuất", f"{PREFIX}mở khóa kỳ kế toán"]
 CLASSIFY_SPLIT = json.dumps(
 	{
 		"dau_muc": "A",
-		"do_tin_cay": "Cao",
 		"do_tin_cay_pct": 90,
 		"ly_do": "x",
 		"can_tach": True,
@@ -2484,7 +2472,7 @@ class TestRouteOnce(AssignTestBase):
 
 	def _route_args(self, ticket, run):
 		"""Everything `_route` takes after the log row name: classification, decision, context, switch."""
-		classification = Classification(category="A", confidence="Cao", confidence_pct=90)
+		classification = Classification(category="A", confidence_pct=90)
 		decision = RouteDecision(
 			ticket_type=None,
 			agent_group=None,

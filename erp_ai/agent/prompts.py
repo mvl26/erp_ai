@@ -17,7 +17,8 @@ MAX_COMMENTS = 30
 
 _CACHE = {"type": "ephemeral"}
 
-# Guide 16.4, verbatim (including the guide's spelling of the urgent tag).
+# Guide 16.4 (including the guide's spelling of the urgent tag). CHG-025: do_tin_cay_pct is rated on the bands of
+# classification.CONFIDENCE_BANDS; the model no longer gives the word.
 CLASSIFY_PROMPT = """Bạn phân loại phiếu Helpdesk nội bộ của Công ty TNHH Miyano
 Việt Nam — doanh nghiệp phân phối vật tư y tế và làm phần mềm quản lý y tế, chạy
 ERPNext tại erp.miyano.com.vn.
@@ -77,7 +78,6 @@ Trả về DUY NHẤT một object JSON, không giải thích thêm:
 
 {
   "dau_muc": "A"|"B"|"C"|"D"|"E"|"F",
-  "do_tin_cay": "Cao"|"Trung bình"|"Thấp",
   "do_tin_cay_pct": <số nguyên 0-100>,
   "ly_do": "<một câu, tối đa 25 từ>",
   "nhom": "<tên nhóm theo bảng routing>",
@@ -90,10 +90,21 @@ Trả về DUY NHẤT một object JSON, không giải thích thêm:
   "bo_phan": "<chỉ với D/E: một tên trong DANH SÁCH BỘ PHẬN; không thì rỗng>"
 }
 
-Đặt do_tin_cay = "Thấp" khi nội dung quá ngắn hoặc mơ hồ để quyết. Thà nói không
-chắc còn hơn đoán — người sẽ sửa, và bản ghi "Thấp" cho chúng tôi biết chỗ cần
-viết rõ hơn. Đặt do_tin_cay_pct = số phần trăm bạn chắc chắn về đầu mục và
-nhóm."""
+Đặt do_tin_cay_pct = khả năng bạn chọn đúng đầu mục, theo thang sau. Số này được đối
+chiếu với lần người sửa phiếu: chấm 90 nghĩa là trong 10 phiếu như vậy có 9 phiếu đúng
+đầu mục.
+
+| do_tin_cay_pct | Khi nào |
+|---|---|
+| 90-100 | Phiếu nói rõ một việc, khớp dấu hiệu của đúng một đầu mục |
+| 80-89 | Khớp một đầu mục; còn thiếu chi tiết, nhưng chi tiết đó không làm đổi đầu mục |
+| 70-79 | Nghiêng rõ về một đầu mục, nhưng một đầu mục khác vẫn có thể đúng |
+| 50-69 | Hai đầu mục hợp lý gần như nhau |
+| 0-49 | Nội dung quá ngắn hoặc mơ hồ để quyết, đang đoán |
+
+Chỉ xét đầu mục: việc khó, còn thiếu thông tin để làm, hay chưa rõ nhóm xử lý, không hạ điểm.
+Thà nói không chắc còn hơn đoán — người sẽ sửa, và điểm thấp cho chúng tôi biết chỗ cần
+viết rõ hơn."""
 
 # Guide 16.5, split so that core_prompt composes rule 6 and GIỚI HẠN by flags (FEAT-007 U1.md:221-245).
 _CORE_HEAD = """Bạn là nhân viên IT của Công ty TNHH Miyano Việt Nam, làm việc trên

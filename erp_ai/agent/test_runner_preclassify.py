@@ -38,9 +38,7 @@ HUMAN_PRIORITY = "Low"
 
 
 def classify_below():
-	return make_model_result(
-		text=json.dumps({"dau_muc": "A", "do_tin_cay": "Thấp", "do_tin_cay_pct": BELOW_PCT, "ly_do": "x"})
-	)
+	return make_model_result(text=json.dumps({"dau_muc": "A", "do_tin_cay_pct": BELOW_PCT, "ly_do": "x"}))
 
 
 class PreclassifyTestBase(AssignTestBase):
@@ -427,7 +425,6 @@ class TestPreclassifyOnce(PreclassifyTestBase):
 		before = frappe.db.get_value("HD Ticket", self.ticket.name, CLASSIFICATION_FIELDS, as_dict=True)
 		answer = {
 			"dau_muc": "A",
-			"do_tin_cay": "Cao",
 			"do_tin_cay_pct": 90,
 			"ly_do": "x",
 			"bo_phan": self.team,

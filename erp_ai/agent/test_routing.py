@@ -24,7 +24,7 @@ EXPECTED = {
 
 def _decide(category, importance, subject="Thông thường", mapping=None, config=None):
 	return routing.decide_route(
-		Classification(category=category, confidence="Cao", importance=importance),
+		Classification(category=category, importance=importance),
 		subject,
 		DEFAULT_CATEGORY_MAPPING if mapping is None else mapping,
 		CONFIG if config is None else config,
@@ -92,7 +92,7 @@ class TestDecidePriority(FrappeTestCase):
 		}
 
 	def test_values_come_from_mapping_not_from_model(self):
-		result = Classification(category="B", confidence="Cao", team="Kế toán", priority="Low")
+		result = Classification(category="B", team="Kế toán", priority="Low")
 		decision = routing.decide_route(
 			result,
 			"Thêm trường",
@@ -156,7 +156,7 @@ DECOY_MAPPING = {
 
 def _decide_team(category, department=None, config=None, team_exists=None, is_excluded_team=None):
 	return routing.decide_route(
-		Classification(category=category, confidence="Cao", importance=1, department=department),
+		Classification(category=category, importance=1, department=department),
 		"Thông thường",
 		DECOY_MAPPING,
 		DEPT_CONFIG if config is None else config,
@@ -183,7 +183,7 @@ class TestDecideTeam(FrappeTestCase):
 			self.assertEqual(decision.agent_group, "IT")
 			self.assertEqual(_team_notes(decision), [])
 		empty = routing.decide_route(
-			Classification(category="B", confidence="Cao"),
+			Classification(category="B"),
 			"x",
 			{"B": {"agent_group": ""}},
 			{},
@@ -268,7 +268,7 @@ ASSIGN_CONFIG = {
 
 def _decide_assignee(category, subject="Thông thường", department=None, config=None, is_active_agent=None):
 	return routing.decide_route(
-		Classification(category=category, confidence="Cao", importance=1, department=department),
+		Classification(category=category, importance=1, department=department),
 		subject,
 		DEFAULT_CATEGORY_MAPPING,
 		ASSIGN_CONFIG if config is None else config,
@@ -678,7 +678,7 @@ A_MEDIUM_MAPPING = {**DEFAULT_CATEGORY_MAPPING, "A": {**DEFAULT_CATEGORY_MAPPING
 
 def _decide_due(category, due_at=None, configured=True, importance=1, subject="Thông thường", mapping=None):
 	return routing.decide_route(
-		Classification(category=category, confidence="Cao", importance=importance),
+		Classification(category=category, importance=importance),
 		subject,
 		DEFAULT_CATEGORY_MAPPING if mapping is None else mapping,
 		CONFIG,
@@ -787,7 +787,7 @@ class TestPriorityExceptions(FrappeTestCase):
 		for name, category, now, expected in cases:
 			with self.subTest(case=name):
 				decision = routing.decide_route(
-					Classification(category=category, confidence="Cao", importance=1),
+					Classification(category=category, importance=1),
 					"Thông thường",
 					DEFAULT_CATEGORY_MAPPING,
 					CONFIG,
@@ -845,7 +845,7 @@ class _AgentCheck:
 
 def _decide_watcher(category, is_active_agent, **watcher_kwargs):
 	return routing.decide_route(
-		Classification(category=category, confidence="Cao", importance=1),
+		Classification(category=category, importance=1),
 		"Thông thường",
 		DEFAULT_CATEGORY_MAPPING,
 		CONFIG,
@@ -1016,7 +1016,7 @@ TAG_RULES = (
 
 def _decide_by_tags(category, tags, rules=TAG_RULES, is_active_agent=None, department=None):
 	return routing.decide_route(
-		Classification(category=category, confidence="Cao", importance=1, department=department),
+		Classification(category=category, importance=1, department=department),
 		"Thông thường",
 		DEFAULT_CATEGORY_MAPPING,
 		ASSIGN_CONFIG,
@@ -1120,7 +1120,7 @@ def _decide_default(
 	subject="Thông thường",
 ):
 	return routing.decide_route(
-		Classification(category=category, confidence="Cao", importance=1, department=department),
+		Classification(category=category, importance=1, department=department),
 		subject,
 		DEFAULT_CATEGORY_MAPPING,
 		EMPTY_ASSIGN_CONFIG if config is None else config,

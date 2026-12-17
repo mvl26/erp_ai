@@ -207,7 +207,7 @@ class TestRunnerStatus(RunnerTestBase):
 		set_agent_settings(category_mapping=json.dumps({"A": {"priority": "High"}}))
 		self._gateway(
 			tool_turn(
-				tool_use("t1", "set_classification", category="A", confidence="Cao"),
+				tool_use("t1", "set_classification", category="A"),
 				tool_use("t2", "post_comment", kind="de_xuat", content=ANSWER),
 			),
 			make_model_result(text="xong"),

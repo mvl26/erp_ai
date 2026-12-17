@@ -8,6 +8,7 @@ from frappe import _
 from frappe.utils import add_days, get_datetime, getdate, now_datetime
 
 from erp_ai.agent import policy
+from erp_ai.agent.classification import CONFIDENCE_BANDS, confidence_band
 from erp_ai.constants import AGENT_USER, CATEGORIES, CLASSIFICATION_FIELDS, LOG_DOCTYPE
 
 TOTAL_LABEL = "Tổng"
@@ -18,6 +19,10 @@ COUNT_KEYS = ("predictions", "labeled", "correct")
 GATE_WINDOW_DAYS = 14
 GATE_MIN_SAMPLE = 30
 GATE_MIN_ACCURACY = 0.85
+VIEW_CONFIDENCE = "confidence"
+# What the confidence is about (CLASSIFY_PROMPT): the category, which the ticket shows as its type. The team and the
+# priority come from the route, not from the model's answer.
+CONFIDENCE_FIELDS = ("ticket_type",)
 
 
 @dataclass(frozen=True)
@@ -76,15 +81,21 @@ def execute(filters=None):
 	The summary (AC-17, AC-18, D-8) always has the latency numbers of `_latency_counts` and the
 	`l0_l1_gate` verdict at the current time with `correct/labeled`.
 
+	The filter `view` = "confidence" gives the same predictions per band of the stated confidence instead
+	(`_by_confidence`, CHG-025).
+
 	Raises:
 		frappe.PermissionError: the user may not run reports on ERP AI Log.
 		frappe.ValidationError: a date is missing or `from_date` is after `to_date`.
 	"""
 	frappe.has_permission(LOG_DOCTYPE, "report", throw=True)
-	from_date, to_date = _validate_dates(filters or {})
+	filters = filters or {}
+	from_date, to_date = _validate_dates(filters)
 	start = datetime.combine(from_date, datetime.min.time())
 	# The end is the start of the day after `to_date`, so the whole last day counts.
 	end = datetime.combine(getdate(add_days(to_date, 1)), datetime.min.time())
+	if filters.get("view") == VIEW_CONFIDENCE:
+		return _by_confidence(_first_predictions(_fetch_classify_rows(end), start))
 	now = now_datetime()
 	# One read serves the gate (rows up to `now`), the range (rows before `end`) and the latency of the
 	# tickets created in the range (every row read, so a result after the range end still counts).
@@ -116,6 +127,67 @@ def execute(filters=None):
 	for row in data:
 		row["accuracy_pct"] = _accuracy_pct(row)
 	return _columns(), data, None, None, summary
+
+
+def _by_confidence(predictions: list):
+	"""CHG-025: what the bot stated against how often it was right, per band of the confidence scale and in total.
+
+	`stated_pct` is the mean stated confidence and `accuracy_pct` the share that was right, both over the labeled
+	tickets only, so `gap` (right minus stated; negative = the bot is too sure) compares the same tickets. Right
+	means the type alone (`CONFIDENCE_FIELDS`), not the team or the priority. A prediction without a known
+	confidence is in no row, only counted in the summary.
+	"""
+	stated = {band: [] for band in CONFIDENCE_BANDS}
+	for row in predictions:
+		if band := confidence_band(row.predicted_confidence_pct):
+			stated[band].append((row.predicted_confidence_pct, *label_outcome(row, CONFIDENCE_FIELDS)))
+	known = [entry for entries in stated.values() for entry in entries]
+	data = []
+	if predictions:
+		data = [
+			_confidence_row(f"{band.low}-{band.high}% ({band.word})", entries)
+			for band, entries in stated.items()
+		]
+		data.append(_confidence_row(TOTAL_LABEL, known))
+	labeled = sum(is_labeled for _pct, is_labeled, _correct in known)
+	enough = _("đủ mẫu") if labeled >= GATE_MIN_SAMPLE else _("chưa đủ mẫu")
+	summary = [
+		{
+			"label": _("Phiếu có nhãn"),
+			"value": f"{labeled}/{GATE_MIN_SAMPLE} ({enough})",
+			"datatype": "Data",
+		},
+		{
+			"label": _("Phiếu không có độ tin cậy (không tính)"),
+			"value": len(predictions) - len(known),
+			"datatype": "Int",
+		},
+	]
+	return _confidence_columns(), data, _confidence_note(), None, summary
+
+
+def _confidence_row(label: str, entries: list[tuple[int, bool, bool]]) -> dict:
+	"""One row over `entries` of (stated pct, labeled, correct)."""
+	judged = [(pct, correct) for pct, labeled, correct in entries if labeled]
+	row = {
+		"band": label,
+		"predictions": len(entries),
+		"labeled": len(judged),
+		"correct": sum(correct for _pct, correct in judged),
+		"stated_pct": None,
+		"gap": None,
+	}
+	row["accuracy_pct"] = _accuracy_pct(row)
+	if judged:
+		row["stated_pct"] = round(sum(pct for pct, _correct in judged) / len(judged), 2)
+		row["gap"] = round(row["accuracy_pct"] - row["stated_pct"], 2)
+	return row
+
+
+def _confidence_note() -> str:
+	return _(
+		"Chỉ so loại phiếu, trên phiếu có nhãn của người. Phiếu không ai sửa thì không có nhãn, nên tỷ lệ đúng ở đây có thể thấp hơn thực tế. Chênh lệch âm: bot tự tin hơn mức nó đúng. Chưa đủ {0} phiếu có nhãn thì chưa nên hiệu chỉnh."
+	).format(GATE_MIN_SAMPLE)
 
 
 def _latency_counts(rows: list, start: datetime, end: datetime) -> list[int]:
@@ -165,10 +237,10 @@ def _summary(latency_counts: list[int], gate: GateResult) -> list[dict]:
 	return items
 
 
-def label_outcome(prediction) -> tuple[bool, bool]:
+def label_outcome(prediction, fields=CLASSIFICATION_FIELDS) -> tuple[bool, bool]:
 	"""(labeled, correct) of one ticket's first successful `classify` row (AC-19, D-9).
 
-	The label of each field in `CLASSIFICATION_FIELDS` is `created_labels[field]` when set, else
+	The label of each field in `fields` is `created_labels[field]` when set, else
 	`human_corrected_to[field]` when set, else there is none. Only fields with a label and a non-empty
 	`predicted_<field>` are compared (a D/E ticket whose group the bot left empty is not wrong for it).
 	No field to compare → not labeled; otherwise correct when every compared field is equal.
@@ -176,7 +248,7 @@ def label_outcome(prediction) -> tuple[bool, bool]:
 	created = _parse_labels(prediction.created_labels)
 	corrected = _parse_labels(prediction.human_corrected_to)
 	compared = []
-	for field in CLASSIFICATION_FIELDS:
+	for field in fields:
 		predicted = prediction.get(f"predicted_{field}")
 		label = created.get(field) or corrected.get(field)
 		if predicted and label:
@@ -192,6 +264,29 @@ def _columns() -> list[dict]:
 		{"fieldname": "correct", "label": _("Correct"), "fieldtype": "Int", "width": 110},
 		{"fieldname": "accuracy_pct", "label": _("Accuracy (%)"), "fieldtype": "Percent", "width": 120},
 		{"fieldname": "failed_runs", "label": _("Failed Runs"), "fieldtype": "Int", "width": 110},
+	]
+
+
+def _confidence_columns() -> list[dict]:
+	return [
+		{"fieldname": "band", "label": _("Bot nói"), "fieldtype": "Data", "width": 190},
+		{"fieldname": "predictions", "label": _("Predictions"), "fieldtype": "Int", "width": 110},
+		{"fieldname": "labeled", "label": _("Labeled"), "fieldtype": "Int", "width": 110},
+		{"fieldname": "correct", "label": _("Correct"), "fieldtype": "Int", "width": 110},
+		{
+			"fieldname": "stated_pct",
+			"label": _("Bot nói, trung bình (%)"),
+			"fieldtype": "Percent",
+			"width": 180,
+		},
+		{"fieldname": "accuracy_pct", "label": _("Accuracy (%)"), "fieldtype": "Percent", "width": 140},
+		{
+			"fieldname": "gap",
+			"label": _("Chênh lệch (điểm %)"),
+			"fieldtype": "Float",
+			"precision": 2,
+			"width": 160,
+		},
 	]
 
 
@@ -212,6 +307,7 @@ def _fetch_classify_rows(end: datetime) -> list:
 		.select(
 			log.ticket,
 			log.predicted_category,
+			log.predicted_confidence_pct,
 			log.creation,
 			log.created_labels,
 			log.human_corrected_to,

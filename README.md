@@ -37,7 +37,7 @@ Mở `/app/erp-ai-setting` (chỉ System Manager). Mỗi field trên các form `
 1. Thêm khóa API ở bảng khóa; bấm "Kiểm tra khóa" để thử từng khóa.
 2. Đặt `monthly_budget_usd` (mặc định 10), bốn đơn giá token (mặc định 0; phải > 0 mới bật được) và model (không có giá trị nào viết cứng trong mã). Model phân loại nên là `claude-haiku-*`: chỉ với model này bước phân loại tắt thinking; model khác không được tắt thinking và có thể bị cắt ở trần token.
 3. Rà các giá trị mặc định: `excluded_teams` (mặc định "Nhân sự & Hành chính" và "Tài chính Kế toán", mỗi nhóm một dòng: phiếu các nhóm này và phiếu có cờ "không dùng AI" không bao giờ được gửi lên API), `trigger_keyword` (mặc định `@ai`), `category_mapping` (đầu mục A–F sang loại phiếu, nhóm và ưu tiên mặc định của đầu mục; ưu tiên cuối cùng của phiếu còn phụ thuộc hai điểm và bảng `importance_priority` trong `routing_rules`, không chỉ ánh xạ này), `routing_rules` (mục "Định tuyến theo điểm"), `alert_recipients` (mặc định `info@miyano.com.vn`).
-4. Giữ `L0` đủ lâu để đo độ chính xác (báo cáo `ERP AI Accuracy`), rồi mới tích `enabled` và chuyển `L1`.
+4. Giữ `L0` đủ lâu để đo độ chính xác (báo cáo `ERP AI Accuracy`), rồi mới tích `enabled` và chuyển `L1`. Chọn "Xem theo: Độ tin cậy" trong báo cáo này để so % bot tự chấm với % thật sự đúng trước khi đổi `confidence_threshold`.
 5. Công tắc `auto_assign_enabled` ("Tự gán người") để tắt cho tới khi xong các việc chuẩn bị trong `docs/HuongDan_QuanTri_DinhTuyen.md`.
 6. Hai công tắc `code_change_enabled` và `unrestricted_enabled` để tắt, trừ khi đã đọc mục "Sửa code, lệnh bench và ghi bản ghi trực tiếp".
 

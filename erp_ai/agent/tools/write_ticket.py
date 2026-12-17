@@ -27,7 +27,6 @@ from erp_ai.constants import (
 	CLASSIFICATION_FIELDS,
 	CLASSIFIED_BY_AI,
 	CLASSIFIED_BY_HUMAN,
-	CONFIDENCE_VALUES,
 	LEVELS,
 	LOGGER_NAME,
 	MAX_ASK_STREAK,
@@ -237,7 +236,6 @@ def keep_human_fields(decision: RouteDecision, labels: dict) -> RouteDecision:
 def _mapped_values(doc, args: dict, ctx: ToolContext) -> tuple[dict, list]:
 	classification = Classification(
 		category=args["category"],
-		confidence=args["confidence"],
 		complexity=doc.ai_complexity or 0,
 		importance=doc.ai_importance or 0,
 	)
@@ -266,6 +264,8 @@ def _mapped_values(doc, args: dict, ctx: ToolContext) -> tuple[dict, list]:
 
 
 def set_classification(args: dict, ctx: ToolContext) -> dict:
+	"""Write the category's fields and the corrected complexity. The confidence, number and word, stays the
+	classification step's: apply_route is its only writer (AC-22 W-2, CHG-025)."""
 	doc = frappe.get_doc(TICKET_DOCTYPE, ctx.ticket_name)
 	if not doc.has_permission("write"):
 		return _fail("thiếu quyền ghi phiếu")
@@ -277,11 +277,9 @@ def set_classification(args: dict, ctx: ToolContext) -> dict:
 	values, skipped = _mapped_values(doc, args, ctx)
 	if not values and not scores:
 		return {"ok": True, "before": {}, "after": {}, "skipped": skipped}
-	if values:
-		values["ai_confidence"] = args["confidence"]
-		# The tool takes no classification reason: one left by an earlier classification would describe the wrong one.
-		if doc.get(CLASSIFICATION_REASON_FIELD):
-			values[CLASSIFICATION_REASON_FIELD] = ""
+	# The tool takes no classification reason: one left by an earlier classification would describe the wrong one.
+	if values and doc.get(CLASSIFICATION_REASON_FIELD):
+		values[CLASSIFICATION_REASON_FIELD] = ""
 	values.update(scores)
 	for field in (*values, "ai_classified_by", "ai_updated_at"):
 		if not doc.has_permlevel_access_to(field, permission_type="write"):
@@ -947,7 +945,7 @@ TOOLS: list[ToolSpec] = [
 		schema={
 			"name": "set_classification",
 			"description": (
-				"Ghi phân loại của phiếu hiện tại theo đầu mục A-F và độ tin cậy. "
+				"Ghi phân loại của phiếu hiện tại theo đầu mục A-F. "
 				"Loại, nhóm và mức ưu tiên lấy từ ánh xạ đầu mục, không nhận tên trường. "
 				"complexity (1-3) và complexity_reason: độ phức tạp thật sau khi đã đọc code và dữ liệu, kèm lý do; "
 				"bỏ trống thì giữ điểm cũ."
@@ -956,11 +954,10 @@ TOOLS: list[ToolSpec] = [
 				"type": "object",
 				"properties": {
 					"category": {"type": "string", "enum": list(CATEGORIES)},
-					"confidence": {"type": "string", "enum": list(CONFIDENCE_VALUES)},
 					"complexity": {"type": "integer", "enum": list(COMPLEXITY_VALUES)},
 					"complexity_reason": {"type": "string", "maxLength": COMPLEXITY_REASON_MAX},
 				},
-				"required": ["category", "confidence"],
+				"required": ["category"],
 			},
 		},
 		handler=set_classification,

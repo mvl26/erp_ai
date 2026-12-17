@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ERP AI agent VERSION\n"
 "Report-Msgid-Bugs-To: info@miyano.com.vn\n"
-"POT-Creation-Date: 2026-12-16 10:10+0707\n"
+"POT-Creation-Date: 2026-12-17 17:36+0707\n"
 "PO-Revision-Date: 2026-12-16 10:10+0707\n"
 "Last-Translator: info@miyano.com.vn\n"
 "Language: en\n"
@@ -23,11 +23,12 @@ msgstr ""
 msgid "A"
 msgstr "A"
 
-#: erp_ai/install.py:321
+#: erp_ai/install.py:347
 msgid "AI cập nhật lúc"
 msgstr "AI updated at"
 
-#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:193
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:264
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:276
 msgid "Accuracy (%)"
 msgstr "Accuracy (%)"
 
@@ -84,7 +85,15 @@ msgstr "The bot has no result to review on this ticket yet."
 msgid "Bot có thể không trả lời khi đang tắt, đang ở chế độ chỉ ghi nhận, phiếu không dùng AI hoặc thuộc nhóm loại trừ, đã hết lượt hôm nay, hoặc đang trả lời tin trước của phiếu này (khi đó hãy gửi lại sau). Nhận định và hướng xử lý của bot là tin trong ngăn này. Bot còn bước tự làm được thì dưới tin mới nhất có danh sách các bước và nút \"Cho bot làm\" cho người có vai trò ERP AI Instructor hoặc người được giao phiếu; bot làm xong thì có nút \"Xác nhận xong, đóng phiếu\". Khi bot làm chưa đúng, người có vai trò ERP AI Instructor hoặc người được giao phiếu bấm \"Gỡ\" để gỡ việc bot đã làm và cho bot đề xuất hướng khác."
 msgstr "The bot may not reply when it is off, in record-only mode, when the ticket does not use AI or belongs to an excluded team, has used up today's runs, or when the bot is replying to an earlier message on this ticket (then send again later). The bot's assessment and handling plan are the messages in this pane. When the bot still has steps it can do itself, under the newest message there is a list of the steps and a \"Let the bot do it\" button for people with the ERP AI Instructor role or the ticket's assignee; when the bot is done there is a \"Confirm done, close ticket\" button. When the bot did not get it right, a person with the ERP AI Instructor role or the ticket's assignee clicks \"Undo\" to undo the bot's work and let the bot propose another approach."
 
-#: erp_ai/public/js/agent_status_indicator.js:41
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:271
+msgid "Bot nói"
+msgstr "Bot stated"
+
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:275
+msgid "Bot nói, trung bình (%)"
+msgstr "Bot stated, average (%)"
+
+#: erp_ai/public/js/agent_status_indicator.js:43
 msgid "Bot sẽ gỡ:"
 msgstr "The bot will undo:"
 
@@ -119,7 +128,7 @@ msgstr "The bot is off or does not take this ticket, so it cannot follow the ord
 msgid "Bot đang tắt việc học"
 msgstr "The bot's learning is turned off"
 
-#: erp_ai/agent/bot_status.py:73
+#: erp_ai/agent/bot_status.py:74
 msgid "Bot đang xử lý tin trước nên có thể chưa đọc tin này; nếu bot không trả lời, hãy gửi lại sau khi bot xong."
 msgstr "The bot is handling an earlier message, so it may not have read this one; if the bot does not reply, send it again after the bot is done."
 
@@ -127,11 +136,11 @@ msgstr "The bot is handling an earlier message, so it may not have read this one
 msgid "Bot đã có tin mới hơn hoặc tin này không còn chờ duyệt."
 msgstr "The bot has a newer message, or this message is no longer pending approval."
 
-#: erp_ai/public/js/agent_status_indicator.js:117
+#: erp_ai/public/js/agent_status_indicator.js:121
 msgid "Bot đã trả lời"
 msgstr "The bot replied"
 
-#: erp_ai/public/js/agent_status_indicator.js:34
+#: erp_ai/public/js/agent_status_indicator.js:36
 msgid "Bot đã tạo hoặc sửa (bấm để mở):"
 msgstr "The bot created or edited (click to open):"
 
@@ -225,7 +234,7 @@ msgstr "You do not have permission to {0} lessons"
 msgid "Bản ghi ERP AI Change Proposal mà dòng change này ghi một bước. Dùng để xem toàn bộ lịch sử của một đề xuất. Các loại bản ghi khác để trống. Hệ thống tự ghi ở mỗi bước của đề xuất, không sửa được."
 msgstr "The ERP AI Change Proposal record whose step this change row records. Use it to see the whole history of a proposal. Empty for other entry types. Written by the system at each step of the proposal; cannot be edited."
 
-#: erp_ai/public/js/agent_status_indicator.js:43
+#: erp_ai/public/js/agent_status_indicator.js:45
 msgid "Bản ghi bị xóa vẫn còn trong Deleted Document."
 msgstr "Deleted records remain in Deleted Document."
 
@@ -259,7 +268,7 @@ msgstr "When on, the bot may write a Python script that runs like bench console 
 msgid "Bật thì báo cáo 08:00 gửi cả thứ Bảy và Chủ nhật; tắt thì chỉ gửi từ thứ Hai đến thứ Sáu. Ô này mặc định bật."
 msgstr "When on, the 08:00 report is also sent on Saturday and Sunday; when off, it is sent only Monday to Friday. This box is on by default."
 
-#: erp_ai/public/js/agent_status_indicator.js:119
+#: erp_ai/public/js/agent_status_indicator.js:123
 msgid "Bật tiếng"
 msgstr "Unmute"
 
@@ -273,7 +282,7 @@ msgstr "Rejected"
 msgid "C"
 msgstr "C"
 
-#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:189
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:260
 msgid "Category"
 msgstr "Category"
 
@@ -299,7 +308,7 @@ msgstr "Lets the bot write ERP records directly, outside the whitelist. When on,
 msgid "Cho bot giải quyết phiếu khi mọi Task của phiếu đã xong. Bật thì bot chuyển phiếu sang trạng thái đã giải quyết và báo người tạo; phiếu Chỉ đạo BGĐ không bị đổi trạng thái. Ô này mặc định tắt; chỉ bật sau khi đã đặt trường Nguồn phát sinh."
 msgstr "Lets the bot resolve a ticket when all of its Tasks are done. When on, the bot moves the ticket to resolved and tells the creator; board directive tickets do not have their status changed. This box is off by default; turn it on only after the Origin field is set."
 
-#: erp_ai/public/js/agent_status_indicator.js:24
+#: erp_ai/public/js/agent_status_indicator.js:26
 msgid "Cho bot làm"
 msgstr "Let the bot do it"
 
@@ -366,6 +375,10 @@ msgstr "Allow running bench console (with approval)"
 msgid "Cho phép sửa code và lệnh bench"
 msgstr "Allow code changes and bench commands"
 
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:279
+msgid "Chênh lệch (điểm %)"
+msgstr "Gap (% points)"
+
 #. Option for the 'Mục đích' (Select) field in DocType 'ERP AI Credential'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_credential/erp_ai_credential.json
 msgid "Chính"
@@ -385,12 +398,12 @@ msgstr "No messages yet."
 msgid "Chưa xác nhận"
 msgstr "Not confirmed"
 
-#: erp_ai/public/js/agent_status_indicator.js:31
+#: erp_ai/public/js/agent_status_indicator.js:33
 msgid "Chưa đạt"
 msgstr "Not done yet"
 
 #: erp_ai/erp_ai_agent/doctype/erp_ai_change_proposal/erp_ai_change_proposal.py:146
-#: erp_ai/public/js/agent_status_indicator.js:59
+#: erp_ai/public/js/agent_status_indicator.js:62
 msgid "Chạy bench console đang tắt."
 msgstr "Running bench console is turned off."
 
@@ -427,6 +440,11 @@ msgstr "Only the ticket creator or a person with the ERP AI Instructor role may 
 msgid "Chỉ nhân viên hỗ trợ mới dùng được bot này."
 msgstr "Only support staff can use this bot."
 
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:188
+#, python-brace-format
+msgid "Chỉ so loại phiếu, trên phiếu có nhãn của người. Phiếu không ai sửa thì không có nhãn, nên tỷ lệ đúng ở đây có thể thấp hơn thực tế. Chênh lệch âm: bot tự tin hơn mức nó đúng. Chưa đủ {0} phiếu có nhãn thì chưa nên hiệu chỉnh."
+msgstr "Only the ticket type is compared, on tickets a person labeled. A ticket nobody corrected has no label, so the share that was right may be lower here than in reality. Negative gap: the bot is surer than it is right. With fewer than {0} labeled tickets, do not calibrate yet."
+
 #: erp_ai/erp_ai_agent/doctype/erp_ai_message/erp_ai_message.py:16
 msgid "Chỉ tin của bot có các bước chờ duyệt hoặc loại tin trả lời."
 msgstr "Only bot messages have steps pending approval or a reply type."
@@ -444,7 +462,7 @@ msgstr "Only a note on what the key is used for (Primary, Backup, Per customer);
 msgid "Chờ duyệt"
 msgstr "Pending approval"
 
-#: erp_ai/install.py:361
+#: erp_ai/install.py:387
 msgid "Chờ duyệt (AI)"
 msgstr "Pending approval (AI)"
 
@@ -481,7 +499,8 @@ msgstr "Git commit to be made"
 msgid "Commit đã tạo"
 msgstr "Commit made"
 
-#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:192
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:263
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:274
 msgid "Correct"
 msgstr "Correct"
 
@@ -499,7 +518,7 @@ msgstr "Period end"
 msgid "Cuối tuần"
 msgstr "End of week"
 
-#: erp_ai/public/js/agent_status_indicator.js:92
+#: erp_ai/public/js/agent_status_indicator.js:95
 msgid "Cuộc trò chuyện mới"
 msgstr "New conversation"
 
@@ -508,7 +527,7 @@ msgstr "New conversation"
 msgid "Các bước chờ duyệt"
 msgstr "Steps pending approval"
 
-#: erp_ai/public/js/agent_status_indicator.js:23
+#: erp_ai/public/js/agent_status_indicator.js:25
 msgid "Các bước chờ duyệt:"
 msgstr "Steps pending approval:"
 
@@ -554,7 +573,7 @@ msgstr "Requests in a combined ticket"
 msgid "Cách bot chọn người, nhóm và ưu tiên cho phiếu (JSON): người mặc định theo đầu mục, bộ phận sang nhóm và trưởng bộ phận, độ quan trọng sang mức ưu tiên tối thiểu, SLA mong đợi (phút). Cấu hình sai bị chặn khi lưu."
 msgstr "How the bot picks the person, team and priority for a ticket (JSON): default person per category, department to team and department head, importance to minimum priority, expected SLA (minutes). An invalid configuration is blocked on save."
 
-#: erp_ai/public/js/agent_status_indicator.js:93
+#: erp_ai/public/js/agent_status_indicator.js:96
 msgid "Câu hỏi"
 msgstr "Question"
 
@@ -588,11 +607,11 @@ msgstr "Forbidden: the bot does not do it. Needs approval: the bot proposes, and
 msgid "Cần duyệt"
 msgstr "Needs approval"
 
-#: erp_ai/public/js/agent_status_indicator.js:57
+#: erp_ai/public/js/agent_status_indicator.js:60
 msgid "Cần người có vai trò ERP AI Instructor duyệt."
 msgstr "Needs approval by a person with the ERP AI Instructor role."
 
-#: erp_ai/install.py:367
+#: erp_ai/install.py:393
 msgid "Cần người xử lý (AI)"
 msgstr "Needs a person (AI)"
 
@@ -676,7 +695,7 @@ msgstr "Target DocType"
 #. Option for the 'Bước' (Select) field in DocType 'ERP AI Lesson Event'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_change_proposal/erp_ai_change_proposal.js:25
 #: erp_ai/erp_ai_agent/doctype/erp_ai_lesson_event/erp_ai_lesson_event.json
-#: erp_ai/public/js/agent_status_indicator.js:64
+#: erp_ai/public/js/agent_status_indicator.js:67
 msgid "Duyệt"
 msgstr "Approve"
 
@@ -708,7 +727,7 @@ msgstr "Approve this proposal? The file will be written and a commit made."
 msgid "Duyệt đề xuất này? Lệnh bench sẽ chạy."
 msgstr "Approve this proposal? The bench command will run."
 
-#: erp_ai/public/js/agent_status_indicator.js:111
+#: erp_ai/public/js/agent_status_indicator.js:115
 msgid "Dành cho bạn"
 msgstr "For you"
 
@@ -748,7 +767,7 @@ msgstr "Classification prediction"
 msgid "E"
 msgstr "E"
 
-#: erp_ai/install.py:270
+#: erp_ai/install.py:296
 msgid "ERP AI"
 msgstr "ERP AI"
 
@@ -864,7 +883,7 @@ msgstr "ERP AI User Template"
 msgid "F"
 msgstr "F"
 
-#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:194
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:265
 msgid "Failed Runs"
 msgstr "Failed Runs"
 
@@ -877,15 +896,15 @@ msgstr "New file"
 msgid "From Date"
 msgstr "From Date"
 
-#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:200
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:289
 msgid "From Date and To Date are required"
 msgstr "From Date and To Date are required"
 
-#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:203
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:292
 msgid "From Date must not be after To Date"
 msgstr "From Date must not be after To Date"
 
-#: erp_ai/test_change_decision.py:76
+#: erp_ai/test_change_decision.py:82
 #, python-brace-format
 msgid "Function {0} is not whitelisted."
 msgstr "Function {0} is not whitelisted."
@@ -945,7 +964,7 @@ msgstr "Reasoning instructions prompt override"
 msgid "Ghi đè prompt phân loại"
 msgstr "Classification prompt override"
 
-#: erp_ai/public/js/agent_status_indicator.js:116
+#: erp_ai/public/js/agent_status_indicator.js:120
 msgid "Giao cho bạn"
 msgstr "Assigned to you"
 
@@ -1005,7 +1024,7 @@ msgstr "Resolve ticket when Tasks are done"
 msgid "Giới hạn mỗi lần chạy"
 msgstr "Limits per run"
 
-#: erp_ai/public/js/agent_status_indicator.js:42
+#: erp_ai/public/js/agent_status_indicator.js:44
 msgid "Giữ lại:"
 msgstr "Kept:"
 
@@ -1019,15 +1038,15 @@ msgstr "Group By must be one of: {0}"
 msgid "Gán người theo tag"
 msgstr "Assign by tag"
 
-#: erp_ai/public/js/agent_status_indicator.js:38
+#: erp_ai/public/js/agent_status_indicator.js:40
 msgid "Gỡ"
 msgstr "Undo"
 
-#: erp_ai/public/js/agent_status_indicator.js:39
+#: erp_ai/public/js/agent_status_indicator.js:41
 msgid "Gỡ và làm lại"
 msgstr "Undo and redo"
 
-#: erp_ai/public/js/agent_status_indicator.js:48
+#: erp_ai/public/js/agent_status_indicator.js:51
 msgid "Gửi"
 msgstr "Send"
 
@@ -1066,7 +1085,7 @@ msgstr "Revert this change? The file goes back to how it was before applying (a 
 msgid "Hoàn tác được"
 msgstr "Revertible"
 
-#: erp_ai/public/js/agent_status_indicator.js:60
+#: erp_ai/public/js/agent_status_indicator.js:63
 msgid "Hoàn tác ở form"
 msgstr "Revert on the form"
 
@@ -1102,11 +1121,11 @@ msgstr "Action and target DocType"
 msgid "Hãy nhập câu hỏi."
 msgstr "Please enter a question."
 
-#: erp_ai/public/js/agent_status_indicator.js:50
+#: erp_ai/public/js/agent_status_indicator.js:53
 msgid "Hãy nhập nội dung trước khi gửi."
 msgstr "Enter some text before sending."
 
-#: erp_ai/install.py:275
+#: erp_ai/install.py:301
 msgid "Hướng giải quyết (AI)"
 msgstr "Resolution hint (AI)"
 
@@ -1344,7 +1363,7 @@ msgstr "Set by the system: the change proposal that produced the lesson (if any)
 msgid "Học và dùng bài học"
 msgstr "Learn and use lessons"
 
-#: erp_ai/public/js/agent_status_indicator.js:86
+#: erp_ai/public/js/agent_status_indicator.js:89
 msgid "Hỏi Miyano bot"
 msgstr "Ask Miyano bot"
 
@@ -1496,15 +1515,15 @@ msgstr "Folder apps/{0} does not exist"
 msgid "Không có đề xuất {0}"
 msgstr "Proposal {0} does not exist"
 
-#: erp_ai/public/js/agent_status_indicator.js:67
+#: erp_ai/public/js/agent_status_indicator.js:70
 msgid "Không duyệt hoặc từ chối được đề xuất; hãy xem trạng thái hiện tại trên thẻ."
 msgstr "Could not approve or reject the proposal; check its current status on the card."
 
-#: erp_ai/install.py:327
+#: erp_ai/install.py:353
 msgid "Không dùng AI cho phiếu này"
 msgstr "No AI for this ticket"
 
-#: erp_ai/public/js/agent_status_indicator.js:35
+#: erp_ai/public/js/agent_status_indicator.js:37
 msgid "Không ghi được kết quả duyệt; hãy thử lại."
 msgstr "Could not save the review result; please try again."
 
@@ -1513,19 +1532,19 @@ msgstr "Could not save the review result; please try again."
 msgid "Không gỡ được việc nào: {reasons}"
 msgstr "Nothing could be undone: {reasons}"
 
-#: erp_ai/public/js/agent_status_indicator.js:44
+#: erp_ai/public/js/agent_status_indicator.js:46
 msgid "Không gỡ được; hãy thử lại."
 msgstr "Could not undo; please try again."
 
-#: erp_ai/public/js/agent_status_indicator.js:27
+#: erp_ai/public/js/agent_status_indicator.js:29
 msgid "Không gửi được lệnh cho bot; hãy thử lại."
 msgstr "Could not send the order to the bot; please try again."
 
-#: erp_ai/public/js/agent_status_indicator.js:52
+#: erp_ai/public/js/agent_status_indicator.js:55
 msgid "Không gửi được tin. Chữ bạn gõ vẫn còn, hãy thử lại."
 msgstr "Could not send the message. Your text is still there; please try again."
 
-#: erp_ai/public/js/agent_status_indicator.js:45
+#: erp_ai/public/js/agent_status_indicator.js:48
 msgid "Không tải được dữ liệu của khu vực. Hãy đóng rồi mở lại."
 msgstr "Could not load the data for this area. Close it and open it again."
 
@@ -1545,7 +1564,7 @@ msgstr "The ticket list of a review period cannot be changed"
 msgid "Kiểm tra khóa"
 msgstr "Check keys"
 
-#: erp_ai/public/js/agent_status_indicator.js:85
+#: erp_ai/public/js/agent_status_indicator.js:88
 msgid "Kéo để di chuyển, bấm để mở"
 msgstr "Drag to move, click to open"
 
@@ -1583,7 +1602,7 @@ msgstr "Key check results"
 msgid "Kết quả từng lệnh"
 msgstr "Result per command"
 
-#: erp_ai/public/js/agent_status_indicator.js:54
+#: erp_ai/public/js/agent_status_indicator.js:57
 msgid "Kết quả:"
 msgstr "Result:"
 
@@ -1640,7 +1659,8 @@ msgstr "L2"
 msgid "L3"
 msgstr "L3"
 
-#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:191
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:262
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:273
 msgid "Labeled"
 msgstr "Labeled"
 
@@ -1756,7 +1776,7 @@ msgstr "The agent's reason for the two scores above. If there are no scores, \"n
 msgid "Lý do chấm điểm"
 msgstr "Scoring reason"
 
-#: erp_ai/install.py:308
+#: erp_ai/install.py:334
 msgid "Lý do chấm điểm (AI)"
 msgstr "Scoring reason (AI)"
 
@@ -1776,11 +1796,11 @@ msgstr "Stop reason, e.g. tool_use, end_turn, max_turns, time_budget, gateway_er
 msgid "Lý do lỗi"
 msgstr "Failure reason"
 
-#: erp_ai/public/js/agent_status_indicator.js:63
+#: erp_ai/public/js/agent_status_indicator.js:66
 msgid "Lý do lỗi: "
 msgstr "Error reason: "
 
-#: erp_ai/install.py:343
+#: erp_ai/install.py:369
 msgid "Lý do phân loại (AI)"
 msgstr "Classification reason (AI)"
 
@@ -1852,15 +1872,15 @@ msgstr "Start failed"
 msgid "Lỗi lúc {clock}"
 msgstr "Error at {clock}"
 
-#: erp_ai/public/js/agent_status_indicator.js:83
+#: erp_ai/public/js/agent_status_indicator.js:86
 msgid "Miyano bot"
 msgstr "Miyano bot"
 
-#: erp_ai/public/js/agent_status_indicator.js:89
+#: erp_ai/public/js/agent_status_indicator.js:92
 msgid "Miyano bot chưa trả lời được. Hãy thử lại."
 msgstr "Miyano bot could not answer. Please try again."
 
-#: erp_ai/public/js/agent_status_indicator.js:88
+#: erp_ai/public/js/agent_status_indicator.js:91
 msgid "Miyano bot đang suy nghĩ…"
 msgstr "Miyano bot is thinking…"
 
@@ -2058,7 +2078,7 @@ msgstr "Each row: tag, description, person in charge, category (empty means ever
 msgid "Mở gần hết quyền khi khẩn cấp. Bật thì từ L1, khi có người ra lệnh và chưa vượt ngân sách tháng, bot được tạo, sửa, xóa, submit, hủy bản ghi, gán mọi vai trò kể cả System Manager và gọi hàm whitelist, không qua duyệt. Gọi hàm là tự do: việc không tự đổi công tắc, không đọc phiếu nhóm loại trừ qua gọi hàm chỉ là cố gắng. Vẫn đóng: cấu hình, khóa API, Log, đề xuất; mật khẩu. Chỉ bật khi cần gấp."
 msgstr "Opens almost all permissions in an emergency. When on, from L1, when a person gives an order and the monthly budget is not exceeded, the bot may create, edit, delete, submit and cancel records, assign any role including System Manager and call whitelisted functions, without approval. Function calls are unrestricted: not changing switches itself and not reading excluded-team tickets through function calls are best effort only. Still closed: configuration, API keys, Log, proposals; passwords. Turn on only when urgently needed."
 
-#: erp_ai/public/js/agent_status_indicator.js:56
+#: erp_ai/public/js/agent_status_indicator.js:59
 msgid "Mở đề xuất để Duyệt hoặc Từ chối"
 msgstr "Open the proposal to Approve or Reject"
 
@@ -2232,7 +2252,7 @@ msgstr "The person (usually IT) added as a watcher of category D tickets, once p
 msgid "Người chỉ đạo agent: người viết bình luận mới nhất có vai trò ERP AI Instructor hoặc được người khác giao việc; nếu không có thì là chủ phiếu khi chủ phiếu đủ điều kiện đó. Có thể có cả khi nguồn là ticket_insert, và có thể khác người viết từ khóa kích hoạt. Chỉ dòng reason mới ghi. Hệ thống tự ghi khi agent chạy, không sửa được."
 msgstr "The person directing the agent: the writer of the latest comment who has the ERP AI Instructor role or was assigned the work by someone else; if there is none, the ticket owner when the owner meets that condition. May be set even when the trigger is ticket_insert, and may differ from the person who wrote the trigger keyword. Only reason rows record it. Written by the system when the agent runs; cannot be edited."
 
-#: erp_ai/public/js/agent_status_indicator.js:26
+#: erp_ai/public/js/agent_status_indicator.js:28
 msgid "Người có vai trò ERP AI Instructor hoặc người được giao phiếu bấm Cho bot làm."
 msgstr "A person with the ERP AI Instructor role or the ticket's assignee clicks Let the bot do it."
 
@@ -2246,7 +2266,7 @@ msgstr "Approver"
 msgid "Người duyệt hoặc từ chối"
 msgstr "Approved or rejected by"
 
-#: erp_ai/public/js/agent_status_indicator.js:61
+#: erp_ai/public/js/agent_status_indicator.js:64
 msgid "Người duyệt: "
 msgstr "Approver: "
 
@@ -2354,7 +2374,7 @@ msgstr "The person who performed the change row's step: who approved, rejected o
 msgid "Người tạo"
 msgstr "Created by"
 
-#: erp_ai/public/js/agent_status_indicator.js:33
+#: erp_ai/public/js/agent_status_indicator.js:35
 msgid "Người tạo phiếu hoặc người có vai trò ERP AI Instructor xác nhận đóng phiếu."
 msgstr "The ticket creator or a person with the ERP AI Instructor role confirms closing the ticket."
 
@@ -2431,7 +2451,7 @@ msgstr "Labels at ticket creation"
 msgid "Nhãn người gõ lúc tạo phiếu, ghi trước khi agent ghi gì vào phiếu: JSON gồm ticket_type, agent_group, priority, chỉ có khóa có giá trị. Chỉ dòng classify mới ghi. Báo cáo độ chính xác so dự đoán với nhãn này trước, không có thì mới dùng nhãn người sửa sau. Hệ thống tự ghi khi agent chạy, không sửa được."
 msgstr "Labels the person typed when creating the ticket, recorded before the agent writes anything to the ticket: JSON with ticket_type, agent_group, priority, only the keys that have a value. Only classify rows record it. The accuracy report compares the prediction with these labels first, and only when they are missing uses the labels a person corrected later. Written by the system when the agent runs; cannot be edited."
 
-#: erp_ai/install.py:333
+#: erp_ai/install.py:359
 msgid "Nhãn người tạo điền (AI)"
 msgstr "Labels filled in by creator (AI)"
 
@@ -2454,19 +2474,19 @@ msgstr "Predicted team"
 msgid "Nhóm xử lý mà agent dự đoán, theo đầu mục đã chọn. Đối chiếu với nhóm người sửa để đo độ chính xác. Hệ thống tự ghi khi agent chạy, không sửa được."
 msgstr "Team the agent predicted, based on the chosen category. Compared with the team a person corrected to measure accuracy. Written by the system when the agent runs; cannot be edited."
 
-#: erp_ai/install.py:349
+#: erp_ai/install.py:375
 msgid "Nhận định (AI)"
 msgstr "Assessment (AI)"
 
-#: erp_ai/public/js/agent_status_indicator.js:47
+#: erp_ai/public/js/agent_status_indicator.js:50
 msgid "Nhập câu hỏi cho bot. Enter để gửi, Shift+Enter để xuống dòng."
 msgstr "Type a question for the bot. Enter to send, Shift+Enter for a new line."
 
-#: erp_ai/public/js/agent_status_indicator.js:90
+#: erp_ai/public/js/agent_status_indicator.js:93
 msgid "Nhập câu hỏi, Enter để gửi"
 msgstr "Type a question, Enter to send"
 
-#: erp_ai/test_change_decision.py:202
+#: erp_ai/test_change_decision.py:209
 msgid "Not permitted"
 msgstr "Not permitted"
 
@@ -2552,7 +2572,7 @@ msgstr "Tickets & routing"
 msgid "Phiếu HD Ticket mà lần chạy này xử lý, hiện bằng mã phiếu. Dùng để lọc các bản ghi theo phiếu. Hệ thống tự ghi khi agent chạy, không sửa được."
 msgstr "The HD Ticket this run handled, shown by ticket ID. Used to filter entries by ticket. Written by the system when the agent runs; cannot be edited."
 
-#: erp_ai/install.py:419
+#: erp_ai/install.py:445
 msgid "Phiếu Helpdesk"
 msgstr "Helpdesk ticket"
 
@@ -2562,18 +2582,26 @@ msgstr "Helpdesk ticket"
 msgid "Phiếu bỏ qua và ánh xạ đầu mục"
 msgstr "Skipped tickets and category mapping"
 
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:155
+msgid "Phiếu có nhãn"
+msgstr "Labeled tickets"
+
 #. Description of the 'Tiền tố tiêu đề loại trừ' (Small Text) field in DocType
 #. 'ERP AI Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
 msgid "Phiếu có tiền tố tiêu đề ở đây bị bỏ qua như phiếu nhóm loại trừ, không gửi cho model. Mỗi dòng một tiền tố tiêu đề của bộ phận loại trừ, ví dụ [HR]."
 msgstr "Tickets with a title prefix listed here are skipped like excluded-team tickets and are not sent to the model. One title prefix of an excluded department per line, e.g. [HR]."
 
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:160
+msgid "Phiếu không có độ tin cậy (không tính)"
+msgstr "Tickets without a confidence (not counted)"
+
 #. Label of the ticket (Link) field in DocType 'ERP AI Lesson'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_lesson/erp_ai_lesson.json
 msgid "Phiếu nguồn"
 msgstr "Source ticket"
 
-#: erp_ai/install.py:443
+#: erp_ai/install.py:469
 msgid "Phiếu nguồn (AI)"
 msgstr "Source ticket (AI)"
 
@@ -2604,7 +2632,7 @@ msgstr "Selected tickets"
 msgid "Phân hệ ERP"
 msgstr "ERP module"
 
-#: erp_ai/install.py:314
+#: erp_ai/install.py:340
 msgid "Phân loại bởi"
 msgstr "Classified by"
 
@@ -2637,7 +2665,8 @@ msgstr "First response: median (min)"
 msgid "Phần"
 msgstr "Part"
 
-#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:190
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:261
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:272
 msgid "Predictions"
 msgstr "Predictions"
 
@@ -2658,7 +2687,7 @@ msgstr "Routing rules and default assignee"
 msgid "Quyền mở rộng (mặc định tắt)"
 msgstr "Extended permissions (off by default)"
 
-#: erp_ai/public/js/agent_status_indicator.js:62
+#: erp_ai/public/js/agent_status_indicator.js:65
 msgid "Restart: "
 msgstr "Restart: "
 
@@ -2707,7 +2736,7 @@ msgstr "Save"
 msgid "Script console chỉ duyệt được bằng nút Duyệt trong khung Trao đổi với bot."
 msgstr "A console script can only be approved with the Approve button in the Chat with the bot panel."
 
-#: erp_ai/public/js/agent_status_indicator.js:53
+#: erp_ai/public/js/agent_status_indicator.js:56
 msgid "Script sẽ chạy (quyền Administrator):"
 msgstr "Script to run (Administrator rights):"
 
@@ -3019,7 +3048,7 @@ msgstr "Per customer"
 msgid "Thiếu mã phiếu."
 msgstr "Missing ticket ID."
 
-#: erp_ai/public/js/agent_status_indicator.js:114
+#: erp_ai/public/js/agent_status_indicator.js:118
 msgid "Thu gọn ▴"
 msgstr "Collapse ▴"
 
@@ -3055,7 +3084,7 @@ msgstr "Add holiday"
 msgid "Thêm người vào nhóm Helpdesk"
 msgstr "Add person to Helpdesk team"
 
-#: erp_ai/public/js/agent_status_indicator.js:40
+#: erp_ai/public/js/agent_status_indicator.js:42
 msgid "Thôi"
 msgstr "Cancel"
 
@@ -3168,7 +3197,7 @@ msgstr "Ticket"
 msgid "Timeout mỗi lời gọi API (giây)"
 msgstr "Timeout per API call (seconds)"
 
-#: erp_ai/public/js/agent_status_indicator.js:51
+#: erp_ai/public/js/agent_status_indicator.js:54
 msgid "Tin dài quá 2000 ký tự."
 msgstr "The message is longer than 2000 characters."
 
@@ -3254,7 +3283,7 @@ msgstr "Chat with the bot"
 msgid "Trích yếu HDSD"
 msgstr "User guide digest"
 
-#: erp_ai/public/js/agent_status_indicator.js:84
+#: erp_ai/public/js/agent_status_indicator.js:87
 msgid "Trò chuyện với Miyano bot"
 msgstr "Chat with Miyano bot"
 
@@ -3471,7 +3500,7 @@ msgstr "Create"
 msgid "Tạo Custom Field"
 msgstr "Create Custom Field"
 
-#: erp_ai/public/js/agent_status_indicator.js:91
+#: erp_ai/public/js/agent_status_indicator.js:94
 msgid "Tạo phiếu từ cuộc trò chuyện này"
 msgstr "Create a ticket from this conversation"
 
@@ -3490,7 +3519,7 @@ msgstr "Disabled"
 msgid "Tắt thì khóa này không được thử khi gọi model, dù trạng thái là gì. Dùng để tạm ngưng một khóa mà không xóa khóa đó. Người đặt."
 msgstr "When off, this key is not tried when calling the model, whatever its status. Use it to suspend a key without deleting it. Set by a person."
 
-#: erp_ai/public/js/agent_status_indicator.js:118
+#: erp_ai/public/js/agent_status_indicator.js:122
 msgid "Tắt tiếng"
 msgstr "Mute"
 
@@ -3513,7 +3542,7 @@ msgstr "Maximum total characters of lessons included in one model call, from 130
 #. Option for the 'Bước' (Select) field in DocType 'ERP AI Lesson Event'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_change_proposal/erp_ai_change_proposal.js:32
 #: erp_ai/erp_ai_agent/doctype/erp_ai_lesson_event/erp_ai_lesson_event.json
-#: erp_ai/public/js/agent_status_indicator.js:65
+#: erp_ai/public/js/agent_status_indicator.js:68
 msgid "Từ chối"
 msgstr "Reject"
 
@@ -3568,19 +3597,23 @@ msgstr "The bot's work has changed; click Undo to review it again."
 msgid "Việc nào thuộc tag này, ví dụ: chấm công, bảng công, đi muộn, nghỉ phép. Bot đọc 200 ký tự đầu của mô tả để chọn đúng một tag cho phiếu mới; tag có nhiều dòng thì dùng mô tả ở dòng đầu tiên. Không tag nào hợp thì bot tự đặt tag mới và thêm dòng cuối bảng với mô tả do bot viết. Viết về loại việc, không nêu tên người."
 msgstr "What work belongs to this tag, e.g. timekeeping, timesheets, late arrival, leave. The bot reads the first 200 characters of the description to pick exactly one tag for a new ticket; for a tag with several rows, the description of the first row is used. If no tag fits, the bot names a new tag itself and adds a row at the end of the table with a description it writes. Write about the type of work; do not name people."
 
-#: erp_ai/public/js/agent_status_indicator.js:55
+#: erp_ai/public/js/agent_status_indicator.js:58
 msgid "Xem nội dung thay đổi"
 msgstr "View the changes"
 
-#: erp_ai/public/js/agent_status_indicator.js:113
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.js:19
+msgid "Xem theo"
+msgstr "View by"
+
+#: erp_ai/public/js/agent_status_indicator.js:117
 msgid "Xem ▾"
 msgstr "Show ▾"
 
-#: erp_ai/public/js/agent_status_indicator.js:87
+#: erp_ai/public/js/agent_status_indicator.js:90
 msgid "Xin chào! Hãy hỏi tôi cách dùng helpdesk hoặc ERP."
 msgstr "Hello! Ask me how to use the helpdesk or the ERP."
 
-#: erp_ai/public/js/agent_status_indicator.js:30
+#: erp_ai/public/js/agent_status_indicator.js:32
 msgid "Xác nhận xong, đóng phiếu"
 msgstr "Confirm done, close ticket"
 
@@ -3596,7 +3629,7 @@ msgstr "Delete"
 msgid "Xử lý đầu mục B: trung bình (giờ)"
 msgstr "Category B resolution: average (hours)"
 
-#: erp_ai/test_change_decision.py:75
+#: erp_ai/test_change_decision.py:81
 msgid "You are not permitted to access this resource. Login to access"
 msgstr "You are not permitted to access this resource. Login to access"
 
@@ -3610,11 +3643,11 @@ msgstr "apply"
 msgid "approve"
 msgstr "approve"
 
-#: erp_ai/agent/bot_status.py:77
+#: erp_ai/agent/bot_status.py:79
 msgid "bot đang tắt"
 msgstr "the bot is off"
 
-#: erp_ai/agent/bot_status.py:84
+#: erp_ai/agent/bot_status.py:86
 msgid "bot đang ở chế độ chỉ ghi nhận nên chỉ phân loại lúc phiếu mới tạo"
 msgstr "the bot is in record-only mode, so it only classifies when a ticket is created"
 
@@ -3637,6 +3670,10 @@ msgstr "change"
 #: erp_ai/erp_ai_agent/doctype/erp_ai_log/erp_ai_log.json:102
 msgid "change_action"
 msgstr "change_action"
+
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:152
+msgid "chưa đủ mẫu"
+msgstr "sample too small"
 
 #. Option for the 'Vai trò người gửi lúc gửi' (Select) field in DocType 'ERP AI
 #. Message'
@@ -3687,31 +3724,31 @@ msgstr "hoi"
 msgid "kb_draft"
 msgstr "kb_draft"
 
-#: erp_ai/public/js/agent_status_indicator.js:112
+#: erp_ai/public/js/agent_status_indicator.js:116
 msgid "mới"
 msgstr "new"
 
-#: erp_ai/agent/bot_status.py:83
+#: erp_ai/agent/bot_status.py:85
 msgid "phiếu bị loại trừ theo kết quả phân loại"
 msgstr "the ticket is excluded by the classification result"
 
-#: erp_ai/agent/bot_status.py:78
+#: erp_ai/agent/bot_status.py:80
 msgid "phiếu do tài khoản bot tạo"
 msgstr "the ticket was created by the bot account"
 
-#: erp_ai/agent/bot_status.py:81
+#: erp_ai/agent/bot_status.py:83
 msgid "phiếu thuộc nhóm bị loại trừ"
 msgstr "the ticket belongs to an excluded team"
 
-#: erp_ai/agent/bot_status.py:79
+#: erp_ai/agent/bot_status.py:81
 msgid "phiếu đã có đủ phân loại khi tạo"
 msgstr "the ticket already had a full classification when created"
 
-#: erp_ai/agent/bot_status.py:85
+#: erp_ai/agent/bot_status.py:87
 msgid "phiếu đã hết lượt của bot hôm nay"
 msgstr "the ticket has used up the bot's runs for today"
 
-#: erp_ai/agent/bot_status.py:80
+#: erp_ai/agent/bot_status.py:82
 msgid "phiếu được đánh dấu không dùng AI"
 msgstr "the ticket is marked no AI"
 
@@ -3785,7 +3822,7 @@ msgstr "test"
 msgid "ticket_insert"
 msgstr "ticket_insert"
 
-#: erp_ai/agent/bot_status.py:82
+#: erp_ai/agent/bot_status.py:84
 msgid "tiêu đề phiếu có tiền tố bị loại trừ"
 msgstr "the ticket title has an excluded prefix"
 
@@ -3804,7 +3841,7 @@ msgstr "Category mapping"
 msgid "Đang dùng"
 msgstr "In use"
 
-#: erp_ai/public/js/agent_status_indicator.js:49
+#: erp_ai/public/js/agent_status_indicator.js:52
 msgid "Đang gửi…"
 msgstr "Sending…"
 
@@ -3842,7 +3879,7 @@ msgstr "Spent this month (USD)"
 msgid "Đã chi tháng này (USD)"
 msgstr "Spent this month (USD)"
 
-#: erp_ai/public/js/agent_status_indicator.js:94
+#: erp_ai/public/js/agent_status_indicator.js:98
 msgid "Đã chép cuộc trò chuyện. Hãy dán (Ctrl+V) vào mô tả phiếu."
 msgstr "The conversation has been copied. Paste it (Ctrl+V) into the ticket description."
 
@@ -3870,7 +3907,7 @@ msgstr "Sent"
 msgid "Đã hoàn tác"
 msgstr "Reverted"
 
-#: erp_ai/install.py:355
+#: erp_ai/install.py:381
 msgid "Đã làm (AI)"
 msgstr "Done (AI)"
 
@@ -4011,6 +4048,7 @@ msgstr "Period start"
 #. Label of the category (Select) field in DocType 'ERP AI Tag Assignee'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_catalog_rule/erp_ai_catalog_rule.json
 #: erp_ai/erp_ai_agent/doctype/erp_ai_tag_assignee/erp_ai_tag_assignee.json
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.js:22
 msgid "Đầu mục"
 msgstr "Category"
 
@@ -4069,8 +4107,8 @@ msgstr "Source change proposal"
 #. Description of the 'Ghi đè prompt phân loại' (Long Text) field in DocType
 #. 'ERP AI Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Để trống = dùng bản dựng sẵn. Nội dung thay bước phân loại; phải có các mục bắt buộc là 12 khóa JSON \"dau_muc\", \"do_tin_cay\", \"do_tin_cay_pct\", \"ly_do\", \"nhom\", \"uu_tien\", \"can_tach\", \"cac_yeu_cau\", \"do_phuc_tap\", \"do_quan_trong\", \"ly_do_diem\", \"bo_phan\" và ≤ 20000 ký tự. Các câu cấm và khối quyền mở rộng không bị ghi đè. Mỗi lần sửa được lưu vào Lịch sử ghi đè prompt."
-msgstr "Empty = use the built-in version. The content replaces the classification step; it must contain the required items, which are the 12 JSON keys \"dau_muc\", \"do_tin_cay\", \"do_tin_cay_pct\", \"ly_do\", \"nhom\", \"uu_tien\", \"can_tach\", \"cac_yeu_cau\", \"do_phuc_tap\", \"do_quan_trong\", \"ly_do_diem\", \"bo_phan\", and be ≤ 20000 characters. The prohibition sentences and the extended permissions block are not overridden. Each edit is saved in the Prompt override history."
+msgid "Để trống = dùng bản dựng sẵn. Nội dung thay bước phân loại; phải có các mục bắt buộc là 11 khóa JSON \"dau_muc\", \"do_tin_cay_pct\", \"ly_do\", \"nhom\", \"uu_tien\", \"can_tach\", \"cac_yeu_cau\", \"do_phuc_tap\", \"do_quan_trong\", \"ly_do_diem\", \"bo_phan\" và ≤ 20000 ký tự. Các câu cấm và khối quyền mở rộng không bị ghi đè. Mỗi lần sửa được lưu vào Lịch sử ghi đè prompt."
+msgstr "Empty = use the built-in version. The content replaces the classification step; it must contain the required items, which are the 11 JSON keys \"dau_muc\", \"do_tin_cay_pct\", \"ly_do\", \"nhom\", \"uu_tien\", \"can_tach\", \"cac_yeu_cau\", \"do_phuc_tap\", \"do_quan_trong\", \"ly_do_diem\", \"bo_phan\", and be ≤ 20000 characters. The prohibition sentences and the extended permissions block are not overridden. Each edit is saved in the Prompt override history."
 
 #. Description of the 'Ghi đè prompt bảng hướng dẫn đầu mục' (Long Text) field
 #. in DocType 'ERP AI Setting'
@@ -4089,7 +4127,7 @@ msgstr "Empty = use the built-in version. The content replaces the reasoning ins
 msgid "Để trống thì áp cho mọi đầu mục, kể cả D/E (thắng trưởng bộ phận). Bảng đọc từ trên xuống, dòng nằm trên thắng: muốn dòng của một đầu mục thắng dòng để trống cùng tag thì đặt nó lên trên. Một tag và một đầu mục chỉ có một dòng."
 msgstr "Empty applies to every category, including D/E (takes precedence over the department head). The table is read from top to bottom and the upper row wins: to make a row for one category win over an empty-category row with the same tag, put it above. One tag and one category have only one row."
 
-#: erp_ai/public/js/agent_status_indicator.js:115
+#: erp_ai/public/js/agent_status_indicator.js:119
 msgid "Đọc hết"
 msgstr "Mark all as read"
 
@@ -4119,7 +4157,7 @@ msgstr "Rename"
 msgid "Độ dài mới"
 msgstr "New length"
 
-#: erp_ai/install.py:294
+#: erp_ai/install.py:320
 msgid "Độ phức tạp (AI)"
 msgstr "Complexity (AI)"
 
@@ -4133,7 +4171,7 @@ msgstr "Predicted complexity"
 msgid "Độ phức tạp từ 1 đến 3 mà agent chấm cho phiếu. Không có điểm thì ghi 0. Ở L0 đây là chỗ duy nhất giữ điểm, vì phiếu không bị sửa. Hệ thống tự ghi khi agent chạy, không sửa được."
 msgstr "Complexity from 1 to 3 that the agent scored for the ticket. 0 if there is no score. At L0 this is the only place the score is kept, because the ticket is not changed. Written by the system when the agent runs; cannot be edited."
 
-#: erp_ai/install.py:301
+#: erp_ai/install.py:327
 msgid "Độ quan trọng (AI)"
 msgstr "Importance (AI)"
 
@@ -4148,11 +4186,15 @@ msgstr "Predicted importance"
 msgid "Độ quan trọng từ 1 đến 3 mà agent chấm cho phiếu. Không có điểm thì ghi 0. Dùng để đối chiếu với ưu tiên đã chọn. Hệ thống tự ghi khi agent chạy, không sửa được."
 msgstr "Importance from 1 to 3 that the agent scored for the ticket. 0 if there is no score. Used to compare with the chosen priority. Written by the system when the agent runs; cannot be edited."
 
-#: erp_ai/install.py:288
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.js:23
+msgid "Độ tin cậy"
+msgstr "Confidence"
+
+#: erp_ai/install.py:314
 msgid "Độ tin cậy % (AI)"
 msgstr "Confidence % (AI)"
 
-#: erp_ai/install.py:281
+#: erp_ai/install.py:307
 msgid "Độ tin cậy (AI)"
 msgstr "Confidence (AI)"
 
@@ -4164,8 +4206,8 @@ msgstr "Confidence 0–100 of the classification step. -1 = unknown (row created
 
 #. Description of the 'Độ tin cậy dự đoán' (Data) field in DocType 'ERP AI Log'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_log/erp_ai_log.json
-msgid "Độ tin cậy của dự đoán: Cao, Trung bình hoặc Thấp. Khi dự đoán được áp dụng, giá trị này được ghi vào trường ai_confidence của phiếu. Hệ thống tự ghi khi agent chạy, không sửa được."
-msgstr "Confidence of the prediction: High, Medium or Low. When the prediction is applied, this value is written to the ticket's ai_confidence field. Written by the system when the agent runs; cannot be edited."
+msgid "Độ tin cậy của dự đoán, suy từ số %: Cao từ 80, Trung bình từ 50, Thấp dưới 50. Khi dự đoán được áp dụng, giá trị này được ghi vào trường ai_confidence của phiếu. Hệ thống tự ghi khi agent chạy, không sửa được."
+msgstr "Confidence of the prediction, read from the %: High from 80, Medium from 50, Low below 50. When the prediction is applied, this value is written to the ticket's ai_confidence field. Written by the system when the agent runs; cannot be edited."
 
 #. Label of the predicted_confidence (Data) field in DocType 'ERP AI Log'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_log/erp_ai_log.json
@@ -4205,6 +4247,10 @@ msgstr "Maximum delay before replying, in seconds, from 0 to 30, not less than t
 #: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
 msgid "Đủ đầu mục, nhóm, ưu tiên (%)"
 msgstr "Category, team, priority all set (%)"
+
+#: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:152
+msgid "đủ mẫu"
+msgstr "sample large enough"
 
 #: erp_ai/ticket_panel.py:24
 msgid "Ưu tiên"

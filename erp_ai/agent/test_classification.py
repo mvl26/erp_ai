@@ -15,7 +15,6 @@ from erp_ai.test_utils import keep_agent_settings, make_routing_rules
 
 VALID = {
 	"dau_muc": "A",
-	"do_tin_cay": "Cao",
 	"do_tin_cay_pct": 85,
 	"ly_do": "Đơn bán đã hủy nhưng trạng thái sai",
 	"nhom": "IT",
@@ -36,7 +35,6 @@ class TestParseClassification(FrappeTestCase):
 			result,
 			classification.Classification(
 				category="A",
-				confidence="Cao",
 				reason="Đơn bán đã hủy nhưng trạng thái sai",
 				team="IT",
 				priority="High",
@@ -105,10 +103,7 @@ class TestParseClassification(FrappeTestCase):
 			_text(dau_muc="a"),
 			_text(dau_muc=None),
 			_text(dau_muc=["A"]),
-			_text(do_tin_cay="Rất cao"),
-			_text(do_tin_cay=None),
 			json.dumps({k: v for k, v in VALID.items() if k != "dau_muc"}),
-			json.dumps({k: v for k, v in VALID.items() if k != "do_tin_cay"}),
 			"```json\n" + _text() + "\n```\n```json\n" + _text() + "\n```",
 			"Kết quả: " + _text(),
 		]
@@ -128,14 +123,13 @@ class TestParseClassification(FrappeTestCase):
 			self.assertIsNotNone(result)
 			self.assertIsNone(result.priority)
 
-	def test_every_category_and_confidence_value_is_accepted(self):
+	def test_every_category_is_accepted(self):
 		for category in CATEGORIES:
-			for confidence in CONFIDENCE_VALUES:
-				result = classification.parse_classification(_text(dau_muc=category, do_tin_cay=confidence))
-				self.assertEqual((result.category, result.confidence), (category, confidence))
+			result = classification.parse_classification(_text(dau_muc=category))
+			self.assertEqual(result.category, category)
 
 	def test_optional_fields_default_safely(self):
-		minimal = json.dumps({"dau_muc": "F", "do_tin_cay": "Thấp", "do_tin_cay_pct": 20})
+		minimal = json.dumps({"dau_muc": "F", "do_tin_cay_pct": 20})
 		result = classification.parse_classification(minimal)
 		self.assertEqual(result.category, "F")
 		self.assertEqual(result.reason, "")
@@ -199,7 +193,7 @@ class TestParseLabels(FrappeTestCase):
 		self.assertEqual(classification.LABELS_MAX, 1)
 
 	def test_direct_build_has_no_labels(self):
-		self.assertEqual(classification.Classification(category="A", confidence="Cao").labels, ())
+		self.assertEqual(classification.Classification(category="A").labels, ())
 
 	# CHG-018 (spec 2026-11-17-bot-new-tag-design.md, design 3): the description of a new tag, one line, no HTML, cut
 	def test_new_tag_description(self):
@@ -215,11 +209,46 @@ class TestParseLabels(FrappeTestCase):
 				parsed = classification.parse_classification(_text(nhan=["kế toán"], mo_ta_nhan=raw))
 				self.assertEqual(parsed.label_description, "")
 		self.assertEqual(classification.parse_classification(_text()).label_description, "")
-		self.assertEqual(classification.Classification(category="A", confidence="Cao").label_description, "")
+		self.assertEqual(classification.Classification(category="A").label_description, "")
+
+
+class TestConfidenceWord(FrappeTestCase):
+	"""CHG-025: the word is read from the number, so the two cannot disagree."""
+
+	def test_word_of_each_band_edge(self):
+		expected = {
+			"Cao": (100, 90, 89, 80),
+			"Trung bình": (79, 70, 69, 50),
+			"Thấp": (49, 1, 0),
+		}
+		for word, values in expected.items():
+			for pct in values:
+				with self.subTest(pct=pct):
+					result = classification.parse_classification(_text(do_tin_cay_pct=pct))
+					self.assertEqual(result.confidence, word)
+
+	def test_a_word_the_model_still_sends_is_ignored(self):
+		# An older prompt override still asks for `do_tin_cay`; "Thấp" beside 95 used to be kept as it came.
+		for word in ("Thấp", "Rất cao", None):
+			with self.subTest(word=word):
+				result = classification.parse_classification(_text(do_tin_cay=word, do_tin_cay_pct=95))
+				self.assertEqual((result.confidence, result.confidence_pct), ("Cao", 95))
+
+	def test_bands_cover_0_to_100_once_from_high_to_low(self):
+		bands = classification.CONFIDENCE_BANDS
+		covered = [pct for band in reversed(bands) for pct in range(band.low, band.high + 1)]
+		self.assertEqual(covered, list(range(101)))
+		self.assertEqual(tuple(dict.fromkeys(band.word for band in bands)), CONFIDENCE_VALUES)
+
+	def test_an_unknown_number_has_no_band_and_no_word(self):
+		for pct in (None, -1, 101, True, 80.5, "80"):
+			with self.subTest(pct=pct):
+				self.assertIsNone(classification.confidence_band(pct))
+		self.assertEqual(classification.Classification(category="A").confidence, "")
 
 
 class TestConfidencePct(FrappeTestCase):
-	# AC-22 (D-14), U1.md:249-253: do_tin_cay_pct is a whole number 0..100; the label do_tin_cay stays.
+	# AC-22 (D-14), U1.md:249-253: do_tin_cay_pct is a whole number 0..100.
 	def test_parse_accepts_0_to_100(self):
 		self.assertEqual((classification.CONFIDENCE_PCT_MIN, classification.CONFIDENCE_PCT_MAX), (0, 100))
 		for value in (0, 1, 50, 99, 100):
@@ -228,7 +257,6 @@ class TestConfidencePct(FrappeTestCase):
 				self.assertIsNotNone(result)
 				self.assertEqual(result.confidence_pct, value)
 				self.assertIs(type(result.confidence_pct), int)
-				self.assertEqual(result.confidence, "Cao")
 
 	def test_parse_rejects_missing_bool_negative_over_100_float(self):
 		bad_inputs = {
@@ -248,7 +276,7 @@ class TestConfidencePct(FrappeTestCase):
 
 	def test_direct_build_is_unknown_and_below_any_threshold(self):
 		# design-w1-fixes-14.md Point 1: a direct build carries no pct, so it is unknown (None), never 0.
-		result = classification.Classification(category="A", confidence="Cao")
+		result = classification.Classification(category="A")
 		self.assertIsNone(result.confidence_pct)
 		self.assertTrue(
 			policy.is_below_confidence(

@@ -282,7 +282,7 @@
    "fieldname": "predicted_confidence",
    "fieldtype": "Data",
    "label": "Độ tin cậy dự đoán",
-   "description": "Độ tin cậy của dự đoán: Cao, Trung bình hoặc Thấp. Khi dự đoán được áp dụng, giá trị này được ghi vào trường ai_confidence của phiếu. Hệ thống tự ghi khi agent chạy, không sửa được.",
+   "description": "Độ tin cậy của dự đoán, suy từ số %: Cao từ 80, Trung bình từ 50, Thấp dưới 50. Khi dự đoán được áp dụng, giá trị này được ghi vào trường ai_confidence của phiếu. Hệ thống tự ghi khi agent chạy, không sửa được.",
    "read_only": 1
   },
   {
@@ -411,7 +411,7 @@
   }
  ],
  "links": [],
- "modified": "2026-11-17 16:00:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "ERP AI agent",
  "name": "ERP AI Log",

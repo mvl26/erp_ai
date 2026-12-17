@@ -20,13 +20,14 @@ from erp_ai.erp_ai_agent.report.erp_ai_accuracy.erp_ai_accuracy import (
 	execute,
 	l0_l1_gate,
 )
-from erp_ai.test_utils import keep_agent_settings, make_log_entry, set_agent_settings
+from erp_ai.test_utils import keep_agent_settings, make_log_entry, read_as_vietnamese, set_agent_settings
 
 PREFIX = "ERPAI-TEST-"
 REPORT = "ERP AI Accuracy"
 PLAIN_USER = "erp-ai-accuracy-plain@example.com"
 PREDICTED = {"ticket_type": "T1", "agent_group": "G1", "priority": "Low"}
 COLUMN_FIELDS = ["category", "predictions", "labeled", "correct", "accuracy_pct", "failed_runs"]
+CONFIDENCE_COLUMN_FIELDS = ["band", "predictions", "labeled", "correct", "stated_pct", "accuracy_pct", "gap"]
 DAY = timedelta(days=1)
 TICKET_NUMBERS = itertools.count(1)
 
@@ -677,6 +678,113 @@ class TestLatencySummary(AccuracyTestCase):
 		) as fetch:
 			self._summary()
 		self.assertEqual(fetch.call_count, 1)
+
+
+class TestByConfidence(AccuracyTestCase):
+	"""CHG-025: what the bot stated against how often it was right, per band of the scale."""
+
+	BANDS = ("90-100% (Cao)", "80-89% (Cao)", "70-79% (Trung bình)", "50-69% (Trung bình)", "0-49% (Thấp)")
+
+	def setUp(self):
+		super().setUp()
+		read_as_vietnamese(self)
+
+	def _stated(self, pct, labels=None, days_ago=1, ticket=None):
+		"""One prediction of PREDICTED stated at `pct`; `labels` are the values a person gave."""
+		name = self._log("A", days_ago)
+		values = {"predicted_confidence_pct": pct}
+		if labels is not None:
+			values["created_labels"] = json.dumps(labels)
+		if ticket:
+			values["ticket"] = ticket
+		frappe.db.set_value(LOG_DOCTYPE, name, values, update_modified=False)
+		return frappe.db.get_value(LOG_DOCTYPE, name, "ticket")
+
+	def _report(self, **filters):
+		return execute({**self._filters(), "view": "confidence", **filters})
+
+	def _bands(self, **filters):
+		return {row["band"]: row for row in self._report(**filters)[1]}
+
+	def _summary(self):
+		return {item["label"]: item["value"] for item in self._report()[4]}
+
+	def test_stated_against_actual_per_band(self):
+		self._stated(95, PREDICTED)
+		self._stated(92, {**PREDICTED, "ticket_type": "T2"})
+		self._stated(91)  # nobody gave a label: counted, not judged, and not in the stated average
+		self._stated(85, PREDICTED)
+		self._stated(55, {**PREDICTED, "ticket_type": "T2"})
+		rows = self._bands()
+		expected = {
+			self.BANDS[0]: (3, 2, 1, 93.5, 50.0, -43.5),
+			self.BANDS[1]: (1, 1, 1, 85.0, 100.0, 15.0),
+			self.BANDS[2]: (0, 0, 0, None, None, None),
+			self.BANDS[3]: (1, 1, 0, 55.0, 0.0, -55.0),
+			self.BANDS[4]: (0, 0, 0, None, None, None),
+			"Tổng": (5, 4, 2, 81.75, 50.0, -31.75),
+		}
+		self.assertEqual(list(rows), list(expected))
+		for band, values in expected.items():
+			with self.subTest(band=band):
+				self.assertEqual(tuple(rows[band][field] for field in CONFIDENCE_COLUMN_FIELDS[1:]), values)
+
+	def test_band_edges(self):
+		for pct in (100, 90, 89, 80, 79, 70, 69, 50, 49, 0):
+			self._stated(pct)
+		self.assertEqual([row["predictions"] for row in self._bands().values()], [2, 2, 2, 2, 2, 10])
+
+	def test_only_the_type_is_what_the_number_is_about(self):
+		# The number rates the category: a changed priority or team alone is not a wrong one ...
+		self._stated(85, {**PREDICTED, "priority": "Urgent", "agent_group": "G2"})
+		# ... and a label of those fields alone says nothing about it.
+		self._stated(85, {"priority": "Low", "agent_group": "G1"})
+		row = self._bands()[self.BANDS[1]]
+		self.assertEqual((row["predictions"], row["labeled"], row["correct"]), (2, 1, 1))
+		# The view by category still compares the three fields.
+		self.assertEqual((self._rows()["A"]["labeled"], self._rows()["A"]["correct"]), (2, 1))
+
+	def test_a_prediction_without_a_number_is_counted_apart(self):
+		self._stated(-1, PREDICTED)
+		self._stated(85, PREDICTED)
+		self.assertEqual(self._bands()["Tổng"]["predictions"], 1)
+		self.assertEqual(self._summary()["Phiếu không có độ tin cậy (không tính)"], 1)
+
+	def test_only_the_first_prediction_of_a_ticket_in_the_range(self):
+		ticket = self._stated(55, PREDICTED, days_ago=3)
+		self._stated(95, PREDICTED, days_ago=1, ticket=ticket)
+		self._stated(85, PREDICTED, days_ago=90)
+		rows = self._bands()
+		self.assertEqual((rows["Tổng"]["predictions"], rows[self.BANDS[3]]["predictions"]), (1, 1))
+
+	def test_summary_says_when_the_sample_is_big_enough(self):
+		for _ in range(GATE_MIN_SAMPLE - 1):
+			self._stated(85, PREDICTED)
+		self.assertEqual(self._summary()["Phiếu có nhãn"], "29/30 (chưa đủ mẫu)")
+		self._stated(85, PREDICTED)
+		self.assertEqual(self._summary()["Phiếu có nhãn"], "30/30 (đủ mẫu)")
+
+	def test_columns_and_the_note_on_reading_them(self):
+		self._stated(85)
+		columns, _data, message, *_ = self._report()
+		self.assertEqual([column["fieldname"] for column in columns], CONFIDENCE_COLUMN_FIELDS)
+		self.assertIn("thấp hơn thực tế", message)
+
+	def test_no_prediction_gives_no_rows(self):
+		self.assertEqual(self._report()[1], [])
+
+	def test_the_view_by_category_is_the_default(self):
+		self._stated(85)
+		default = execute(self._filters())
+		self.assertEqual([column["fieldname"] for column in default[0]], COLUMN_FIELDS)
+		self.assertEqual(execute({**self._filters(), "view": "category"})[1], default[1])
+
+	def test_dates_and_permission_are_checked_as_in_the_other_view(self):
+		with self.assertRaises(frappe.ValidationError):
+			execute({"view": "confidence"})
+		frappe.set_user("Guest")
+		with self.assertRaises(frappe.PermissionError):
+			self._report()
 
 
 class TestAccess(AccuracyTestCase):

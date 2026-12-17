@@ -19,9 +19,7 @@ from erp_ai.agent.test_agent_runner import (
 from erp_ai.constants import CHANGE_KIND_COMMAND, CHANGE_STATUS_PENDING, PROPOSAL_DOCTYPE
 from erp_ai.test_utils import make_model_result, set_agent_settings
 
-CLASSIFY_C_85 = make_model_result(
-	text=json.dumps({"dau_muc": "C", "do_tin_cay": "Cao", "do_tin_cay_pct": 85, "ly_do": "x"})
-)
+CLASSIFY_C_85 = make_model_result(text=json.dumps({"dau_muc": "C", "do_tin_cay_pct": 85, "ly_do": "x"}))
 CHANGE_TOOLS = ["propose_file_change", "propose_new_file", "propose_bench_command"]
 SCRIPT = 'import frappe\nfor name in frappe.get_all("ToDo", pluck="name", limit=3):\n\tprint(name)\n'
 

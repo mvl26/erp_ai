@@ -37,7 +37,7 @@ TEAM = "T25 Nhóm"
 TICKET_TYPE = "T25 Loại"
 MISSING_TYPE = "T25 Loại không tồn tại"
 SCHEMA_TYPES = {"string", "integer", "boolean", "array"}
-FIELDS = ("ticket_type", "agent_group", "priority", "ai_confidence", "ai_classified_by", "ai_updated_at")
+FIELDS = ("ticket_type", "agent_group", "priority", "ai_classified_by", "ai_updated_at")
 
 
 def _make_user(email, *roles):
@@ -95,10 +95,9 @@ class TestWriteTicket(FrappeTestCase):
 	def _row(self):
 		return frappe.db.get_value("HD Ticket", self.ticket, [*FIELDS, "status"], as_dict=True)
 
-	def _run(self, user, mapping=None, category="A", confidence="Cao"):
+	def _run(self, user, mapping=None, category="A"):
 		frappe.set_user(user)
-		args = {"category": category, "confidence": confidence}
-		return write_ticket.set_classification(args, self._ctx(mapping))
+		return write_ticket.set_classification({"category": category}, self._ctx(mapping))
 
 	def test_agent_writes_mapped_fields_and_ai_marks(self):
 		before = self._row()
@@ -107,7 +106,7 @@ class TestWriteTicket(FrappeTestCase):
 		self.assertTrue(result["ok"], result)
 		row = self._row()
 		self.assertEqual((row.ticket_type, row.agent_group, row.priority), (TICKET_TYPE, TEAM, "High"))
-		self.assertEqual((row.ai_confidence, row.ai_classified_by), ("Cao", CLASSIFIED_BY_AI))
+		self.assertEqual(row.ai_classified_by, CLASSIFIED_BY_AI)
 		self.assertIsNotNone(row.ai_updated_at)
 		self.assertGreaterEqual(row.ai_updated_at, started)
 		self.assertEqual(row.status, before.status)
@@ -115,7 +114,7 @@ class TestWriteTicket(FrappeTestCase):
 		self.assertEqual(result["before"]["ticket_type"], before.ticket_type)
 		self.assertEqual(
 			result["after"],
-			{"ticket_type": TICKET_TYPE, "agent_group": TEAM, "priority": "High", "ai_confidence": "Cao"},
+			{"ticket_type": TICKET_TYPE, "agent_group": TEAM, "priority": "High"},
 		)
 
 	def test_write_without_permission_returns_ok_false_unchanged(self):
@@ -221,12 +220,9 @@ class TestWriteTicket(FrappeTestCase):
 		self.assertEqual(spec.group, "ticket_write")
 		self.assertIs(spec.handler, write_ticket.set_classification)
 		input_schema = spec.schema["input_schema"]
-		self.assertEqual(
-			set(input_schema["properties"]), {"category", "confidence", "complexity", "complexity_reason"}
-		)
-		self.assertEqual(set(input_schema["required"]), {"category", "confidence"})
+		self.assertEqual(set(input_schema["properties"]), {"category", "complexity", "complexity_reason"})
+		self.assertEqual(set(input_schema["required"]), {"category"})
 		self.assertEqual(input_schema["properties"]["category"]["enum"], list("ABCDEF"))
-		self.assertEqual(input_schema["properties"]["confidence"]["enum"], ["Cao", "Trung bình", "Thấp"])
 		self.assertTrue({p["type"] for p in input_schema["properties"].values()} <= SCHEMA_TYPES)
 
 	def test_execute_tool_rejects_field_names_and_runs_handler(self):
@@ -234,12 +230,12 @@ class TestWriteTicket(FrappeTestCase):
 		with patch.object(registry, "_all_specs", lambda: write_ticket.TOOLS):
 			bad = execute_tool(
 				"set_classification",
-				{"category": "A", "confidence": "Cao", "fieldname": "status", "doctype": "User"},
+				{"category": "A", "fieldname": "status", "doctype": "User"},
 				self._ctx(),
 			)
 			self.assertFalse(bad["ok"])
 			self.assertFalse(self._row().ai_classified_by)
-			ok = execute_tool("set_classification", {"category": "A", "confidence": "Cao"}, self._ctx())
+			ok = execute_tool("set_classification", {"category": "A"}, self._ctx())
 		self.assertTrue(ok["ok"], ok)
 
 
@@ -886,9 +882,7 @@ class TestSetClassification(FrappeTestCase):
 		)
 		self.assertEqual(expected.priority, "Urgent")
 		frappe.set_user(AGENT)
-		result = write_ticket.set_classification(
-			{"category": "A", "confidence": "Cao"}, self._ctx(mapping, config)
-		)
+		result = write_ticket.set_classification({"category": "A"}, self._ctx(mapping, config))
 		self.assertTrue(result["ok"], result)
 		self.assertEqual(self._row().priority, expected.priority)
 		self.assertEqual(result["after"]["priority"], expected.priority)
@@ -897,7 +891,7 @@ class TestSetClassification(FrappeTestCase):
 		mapping = {"D": {"ticket_type": TICKET_TYPE, "agent_group": TEAM, "priority": "High"}}
 		before = self._row()
 		frappe.set_user(AGENT)
-		result = write_ticket.set_classification({"category": "D", "confidence": "Cao"}, self._ctx(mapping))
+		result = write_ticket.set_classification({"category": "D"}, self._ctx(mapping))
 		self.assertTrue(result["ok"], result)
 		row = self._row()
 		self.assertEqual(row.agent_group, before.agent_group)
@@ -908,7 +902,7 @@ class TestSetClassification(FrappeTestCase):
 	def test_category_a_without_team_in_mapping_keeps_mapping_reason(self):
 		mapping = {"A": {"ticket_type": TICKET_TYPE, "agent_group": None, "priority": "High"}}
 		frappe.set_user(AGENT)
-		result = write_ticket.set_classification({"category": "A", "confidence": "Cao"}, self._ctx(mapping))
+		result = write_ticket.set_classification({"category": "A"}, self._ctx(mapping))
 		self.assertTrue(result["ok"], result)
 		self.assertEqual(result["skipped"], [{"field": "agent_group", "reason": "ánh xạ không có giá trị"}])
 
@@ -917,7 +911,7 @@ class TestSetClassification(FrappeTestCase):
 		mapping = {"A": {"ticket_type": TICKET_TYPE, "agent_group": TEAM, "priority": "High"}}
 		frappe.db.set_value("HD Ticket", self.ticket, "ai_classification_reason", "lý do của lần trước")
 		frappe.set_user(AGENT)
-		result = write_ticket.set_classification({"category": "A", "confidence": "Cao"}, self._ctx(mapping))
+		result = write_ticket.set_classification({"category": "A"}, self._ctx(mapping))
 		self.assertTrue(result["ok"], result)
 		self.assertEqual(result["after"]["ai_classification_reason"], "")
 		self.assertFalse(frappe.db.get_value("HD Ticket", self.ticket, "ai_classification_reason"))
@@ -925,7 +919,7 @@ class TestSetClassification(FrappeTestCase):
 	def test_classification_without_stored_reason_writes_none(self):
 		mapping = {"A": {"ticket_type": TICKET_TYPE, "agent_group": TEAM, "priority": "High"}}
 		frappe.set_user(AGENT)
-		result = write_ticket.set_classification({"category": "A", "confidence": "Cao"}, self._ctx(mapping))
+		result = write_ticket.set_classification({"category": "A"}, self._ctx(mapping))
 		self.assertTrue(result["ok"], result)
 		self.assertNotIn("ai_classification_reason", result["after"])
 
@@ -945,7 +939,7 @@ class TestSetClassification(FrappeTestCase):
 		frappe.set_user(AGENT)
 
 		result = write_ticket.set_classification(
-			{"category": "B", "confidence": "Cao", "complexity": 3, "complexity_reason": reason},
+			{"category": "B", "complexity": 3, "complexity_reason": reason},
 			self._ctx(mapping),
 		)
 
@@ -971,7 +965,7 @@ class TestSetClassification(FrappeTestCase):
 		frappe.set_user(AGENT)
 
 		result = write_ticket.set_classification(
-			{"category": "A", "confidence": "Cao", "complexity": 2, "complexity_reason": "một Server Script"},
+			{"category": "A", "complexity": 2, "complexity_reason": "một Server Script"},
 			self._ctx(mapping),
 		)
 
@@ -986,7 +980,7 @@ class TestSetClassification(FrappeTestCase):
 		frappe.set_user(AGENT)
 
 		for reason in (None, "", "   "):
-			args = {"category": "A", "confidence": "Cao", "complexity": 3}
+			args = {"category": "A", "complexity": 3}
 			if reason is not None:
 				args["complexity_reason"] = reason
 			with self.subTest(reason=reason):
@@ -1002,7 +996,7 @@ class TestSetClassification(FrappeTestCase):
 		frappe.db.set_value("HD Ticket", self.ticket, {"ai_complexity": 3, "ai_score_reason": "giữ nguyên"})
 		frappe.set_user(AGENT)
 
-		result = write_ticket.set_classification({"category": "A", "confidence": "Cao"}, self._ctx(mapping))
+		result = write_ticket.set_classification({"category": "A"}, self._ctx(mapping))
 
 		self.assertTrue(result["ok"], result)
 		self.assertNotIn("ai_complexity", result["after"])
@@ -1053,7 +1047,7 @@ class ClassificationWriteCase(FrappeTestCase):
 		)
 		frappe.set_user(AGENT_USER)
 		try:
-			return write_ticket.set_classification({"category": "A", "confidence": "Cao", **extra}, ctx)
+			return write_ticket.set_classification({"category": "A", **extra}, ctx)
 		finally:
 			frappe.set_user("Administrator")
 
@@ -1124,7 +1118,8 @@ class TestHumanFields(ClassificationWriteCase):
 
 
 class TestConfidenceSource(ClassificationWriteCase):
-	"""AC-22 (W-2): apply_route is the only writer of ai_confidence_pct; set_classification neither takes nor writes it."""
+	"""AC-22 (W-2), CHG-025: apply_route is the only writer of ai_confidence_pct and of its word ai_confidence;
+	set_classification neither takes nor writes them."""
 
 	def test_set_classification_never_writes_confidence_pct(self):
 		ticket = self._ticket()
@@ -1138,16 +1133,27 @@ class TestConfidenceSource(ClassificationWriteCase):
 		self.assertNotIn("ai_confidence_pct", result["after"])
 		self.assertEqual(self._row(ticket).ai_confidence_pct, 85)
 
+	def test_set_classification_leaves_the_word_beside_its_number(self):
+		# CHG-025, seen on ticket 43423: the classify step stored "Trung bình" with 55, then this tool wrote "Cao"
+		# and left the 55.
+		ticket = self._ticket()
+		stored = {"ai_confidence": "Trung bình", "ai_confidence_pct": 55}
+		frappe.db.set_value("HD Ticket", ticket, stored, update_modified=False)
+
+		result = self._run(ticket, confidence="Cao")
+
+		self.assertTrue(result["ok"], result)
+		self.assertNotIn("ai_confidence", result["after"])
+		row = self._row(ticket)
+		self.assertEqual((row.ai_confidence, row.ai_confidence_pct), ("Trung bình", 55))
+
 	def test_set_classification_schema_has_no_confidence_pct(self):
 		(spec,) = [spec for spec in write_ticket.TOOLS if spec.name == "set_classification"]
 		input_schema = spec.schema["input_schema"]
 		# ADR-019 Amendment 1: the reasoning step may correct the complexity, with its reason
-		self.assertEqual(
-			set(input_schema["properties"]), {"category", "confidence", "complexity", "complexity_reason"}
-		)
+		self.assertEqual(set(input_schema["properties"]), {"category", "complexity", "complexity_reason"})
 		self.assertEqual(input_schema["properties"]["complexity"], {"type": "integer", "enum": [1, 2, 3]})
-		self.assertNotIn("confidence_pct", input_schema["required"])
-		self.assertNotIn("confidence_pct", json.dumps(spec.schema))
+		self.assertNotIn("confidence", json.dumps(spec.schema))
 
 
 T99_PREFIX = "ERPAI-TEST-T99"
@@ -2130,7 +2136,7 @@ class TestGuidanceWriter(TicketCommentCase):
 			frappe.get_doc({"doctype": "HD Team", "team_name": TEAM, "users": [{"user": AGENT}]}).insert()
 		frappe.set_user(AGENT_USER)
 		mapping = {"A": {"ticket_type": TICKET_TYPE, "agent_group": TEAM, "priority": "High"}}
-		args = {"category": "A", "confidence": "Cao"}
+		args = {"category": "A"}
 		guidance_run, other_run, nothing_run = self._run(), f"{T100_PREFIX}-không gom", self._run()
 
 		written = write_ticket.set_classification(args, self._ctx(guidance_run, category_mapping=mapping))

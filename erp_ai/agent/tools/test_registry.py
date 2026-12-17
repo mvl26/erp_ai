@@ -298,9 +298,9 @@ class TestRegistry(FrappeTestCase):
 		# no route parameter: the complexity and its reason are scores of the ticket, not a route (ADR-019 Amendment 1)
 		self.assertEqual(
 			classification.schema["input_schema"]["properties"].keys(),
-			{"category", "confidence", "complexity", "complexity_reason"},
+			{"category", "complexity", "complexity_reason"},
 		)
-		self.assertEqual(classification.schema["input_schema"]["required"], ["category", "confidence"])
+		self.assertEqual(classification.schema["input_schema"]["required"], ["category"])
 
 	def test_complexity_moves_no_route(self):
 		# AC-9 with ADR-019 Amendment 1: the model may correct the complexity because the person, the priority, the
@@ -734,7 +734,7 @@ class TestRealToolsRunWithoutCommit(FrappeTestCase):
 			"search_source": {"pattern": "ToolSpec", "app": "erp_ai"},
 			"read_source": {"path": "erp_ai/erp_ai/agent/tools/registry.py", "limit": 5},
 			"git_source": {"app": "erp_ai", "subcommand": "log", "args": ["--oneline", "-n", "1"]},
-			"set_classification": {"category": "A", "confidence": "Cao"},
+			"set_classification": {"category": "A"},
 			"set_resolution_hint": {"text": "ERPAI-TEST-T27 gợi ý"},
 			# AC-22 (T100): a plain comment is kind=de_xuat, with a confidence line and non-empty grounds.
 			"post_comment": {

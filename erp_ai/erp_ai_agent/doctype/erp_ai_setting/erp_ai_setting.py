@@ -115,7 +115,6 @@ PROMPT_OVERRIDE_MAX_CHARS = 20000
 PROMPT_REQUIRED_MARKERS = {
 	"classify": (
 		'"dau_muc"',
-		'"do_tin_cay"',
 		'"do_tin_cay_pct"',
 		'"ly_do"',
 		'"nhom"',

@@ -111,7 +111,7 @@ PREFIX = "ERPAI-TEST-"
 # The job behind frappe's enqueue_create_notification: the bot reply notices (agent/reply_notice.py).
 NOTIFICATION_LOGS_JOB = "frappe.desk.doctype.notification_log.notification_log.make_notification_logs"
 CLASSIFY_A_PCT = 90
-CLASSIFY_A = json.dumps({"dau_muc": "A", "do_tin_cay": "Cao", "do_tin_cay_pct": CLASSIFY_A_PCT, "ly_do": "x"})
+CLASSIFY_A = json.dumps({"dau_muc": "A", "do_tin_cay_pct": CLASSIFY_A_PCT, "ly_do": "x"})
 TICKET_FIELDS = [
 	"ticket_type",
 	"agent_group",
@@ -1164,7 +1164,6 @@ class TestRunnerReasoning(RunnerTestBase):
 	def test_insert_run_carries_the_complexity_it_scored(self):
 		scored = {
 			"dau_muc": "A",
-			"do_tin_cay": "Cao",
 			"do_tin_cay_pct": CLASSIFY_A_PCT,
 			"ly_do": "x",
 			"do_phuc_tap": 2,
@@ -1389,7 +1388,7 @@ class TestRunnerReasoning(RunnerTestBase):
 		mapping = {"A": {"ticket_type": L1_TYPE, "agent_group": f"{PREFIX}không-có", "priority": "High"}}
 		set_agent_settings(category_mapping=json.dumps(mapping))
 		self.gateway.results = [
-			tool_turn(tool_use("toolu_cls", "set_classification", category="A", confidence="Cao")),
+			tool_turn(tool_use("toolu_cls", "set_classification", category="A")),
 			make_model_result(stop_reason="end_turn"),
 		]
 		self._run("comment_mention")
@@ -3608,7 +3607,7 @@ class TestRunnerGrant(RunnerTestBase):
 		self.gateway.results = [
 			*again,
 			tool_turn(
-				tool_use("t_cls", "set_classification", category="A", confidence="Cao"),
+				tool_use("t_cls", "set_classification", category="A"),
 				# AC-22 (T100): a question is kind=hoi; below the threshold it needs non-empty grounds.
 				tool_use(
 					"t_ask",
@@ -3646,10 +3645,10 @@ class TestRunnerGrant(RunnerTestBase):
 		"""
 		# the stub's category A is inside CATEGORIES: its cap is set here, never read from the shared site
 		set_agent_settings(level_cap_a="L1")
-		stub = {"dau_muc": "A", "do_tin_cay": "Cao", "do_tin_cay_pct": confidence_pct, "ly_do": "x"}
+		stub = {"dau_muc": "A", "do_tin_cay_pct": confidence_pct, "ly_do": "x"}
 		self.gateway.results = [
 			make_model_result(text=json.dumps(stub)),
-			tool_turn(tool_use("t_cls", "set_classification", category="A", confidence="Cao")),
+			tool_turn(tool_use("t_cls", "set_classification", category="A")),
 			make_model_result(),
 		]
 		with patch.object(runner, "apply_route", wraps=runner.apply_route) as route:
@@ -3672,7 +3671,7 @@ class TestRunnerGrant(RunnerTestBase):
 		# nothing classified: the context built before classification (category, pct unknown) reaches `_reason`
 		self.gateway.results = [
 			make_model_result(text="không phải JSON"),
-			tool_turn(tool_use("t_cls", "set_classification", category="A", confidence="Cao")),
+			tool_turn(tool_use("t_cls", "set_classification", category="A")),
 			make_model_result(),
 		]
 		self._run("ticket_insert")
@@ -3938,9 +3937,7 @@ class TestClassifyLatency(RunnerTestBase):
 
 
 # BUG-004: a classify answer the model cut at its token cap, before `do_tin_cay_pct` and the closing brace.
-CUT_ANSWER = (
-	'{"dau_muc": "A", "do_tin_cay": "Cao", "ly_do": "Dọn dữ liệu Item theo sáu quy tắc: gộp mã trùng, chuẩn'
-)
+CUT_ANSWER = '{"dau_muc": "A", "ly_do": "Dọn dữ liệu Item theo sáu quy tắc: gộp mã trùng, chuẩn'
 FAKE_KEY = "sk-ant-api03-FAKEKEY0123456789"
 
 
@@ -4577,9 +4574,7 @@ class TestRunNotices(RunnerTestBase):
 
 
 def classify_at(pct):
-	return make_model_result(
-		text=json.dumps({"dau_muc": "A", "do_tin_cay": "Cao", "do_tin_cay_pct": pct, "ly_do": "x"})
-	)
+	return make_model_result(text=json.dumps({"dau_muc": "A", "do_tin_cay_pct": pct, "ly_do": "x"}))
 
 
 ASK_EVIDENCE = f"**Căn cứ:** {PREFIX}phiếu chưa nói màn hình nào"
@@ -4781,9 +4776,7 @@ class TestConfidenceSource(RunnerTestBase):
 		self.assertEqual(frappe.db.get_value("HD Ticket", self.ticket.name, "ai_confidence_pct"), 85)
 
 		self.gateway.results = [
-			tool_turn(
-				tool_use("t_cls", "set_classification", category="A", confidence="Cao", confidence_pct=40)
-			),
+			tool_turn(tool_use("t_cls", "set_classification", category="A", confidence_pct=40)),
 			make_model_result(),
 		]
 		self._run("comment_mention")
@@ -5692,9 +5685,7 @@ class TestDoneInGuidance(GuidanceTestBase):
 
 
 def classify_c():
-	return make_model_result(
-		text=json.dumps({"dau_muc": "C", "do_tin_cay": "Cao", "do_tin_cay_pct": 90, "ly_do": "x"})
-	)
+	return make_model_result(text=json.dumps({"dau_muc": "C", "do_tin_cay_pct": 90, "ly_do": "x"}))
 
 
 EXCLUDED_DEPARTMENT = f"{PREFIX}Nhân sự"
@@ -5705,9 +5696,7 @@ KEYWORD = "@ai"
 def classify_department(department, pct=90):
 	"""A category E reply naming `department` (E routes by the department table, AC-5)."""
 	return make_model_result(
-		text=json.dumps(
-			{"dau_muc": "E", "do_tin_cay": "Cao", "do_tin_cay_pct": pct, "ly_do": "x", "bo_phan": department}
-		)
+		text=json.dumps({"dau_muc": "E", "do_tin_cay_pct": pct, "ly_do": "x", "bo_phan": department})
 	)
 
 

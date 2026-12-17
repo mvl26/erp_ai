@@ -2,6 +2,7 @@ import json
 import re
 import unicodedata
 from dataclasses import dataclass, field
+from typing import NamedTuple
 
 import frappe
 from frappe.utils import strip_html
@@ -15,6 +16,25 @@ SCORE_REASON_MAX_WORDS = 25
 # AC-22 (D-14), U1.md:249-253: do_tin_cay_pct is a whole number in this range; anything else is a parse error.
 CONFIDENCE_PCT_MIN = 0
 CONFIDENCE_PCT_MAX = 100
+
+
+class ConfidenceBand(NamedTuple):
+	low: int
+	high: int
+	word: str
+
+
+_HIGH, _MEDIUM, _LOW = CONFIDENCE_VALUES
+# CHG-025: the scale of do_tin_cay_pct, high to low. CLASSIFY_PROMPT states the same bands to the model, the word is
+# read from them here, and the report ERP AI Accuracy groups by them. 70 (the default threshold) and 50 (the one in
+# use) are band edges, so a threshold always cuts between two bands.
+CONFIDENCE_BANDS = (
+	ConfidenceBand(90, 100, _HIGH),
+	ConfidenceBand(80, 89, _HIGH),
+	ConfidenceBand(70, 79, _MEDIUM),
+	ConfidenceBand(50, 69, _MEDIUM),
+	ConfidenceBand(0, 49, _LOW),
+)
 # The guide spells the tag "[GẬP]"; "[GẤP]" is the standard spelling. Accept both.
 URGENT_TAGS = ("[GẤP]", "[GẬP]")
 # AC-28 (design.md:409): the split question lists at most 10 requests, each cut to 200 characters.
@@ -55,7 +75,6 @@ _FENCE = re.compile(r"^```(?:json)?[ \t]*\n?(.*?)\n?```$", re.DOTALL)
 @dataclass(frozen=True)
 class Classification:
 	category: str
-	confidence: str
 	reason: str = ""
 	team: str | None = None
 	priority: str | None = None
@@ -71,6 +90,19 @@ class Classification:
 	# CHG-018: the model's description of its label, for a tag outside the table; the runner keeps it only when the
 	# label becomes a new tag of the table
 	label_description: str = ""
+
+	@property
+	def confidence(self) -> str:
+		"""The word of `confidence_pct`, "" when it is unknown: one source, so the two never disagree (CHG-025)."""
+		band = confidence_band(self.confidence_pct)
+		return band.word if band else ""
+
+
+def confidence_band(pct) -> ConfidenceBand | None:
+	"""The band of a whole number 0..100; None for anything else (-1 and None are "unknown")."""
+	if type(pct) is not int:
+		return None
+	return next((band for band in CONFIDENCE_BANDS if band.low <= pct <= band.high), None)
 
 
 def _load_json_object(text):
@@ -138,10 +170,7 @@ def parse_classification(text: str) -> Classification | None:
 	if data is None:
 		return None
 	category = data.get("dau_muc")
-	confidence = data.get("do_tin_cay")
 	if not isinstance(category, str) or category not in CATEGORIES:
-		return None
-	if not isinstance(confidence, str) or confidence not in CONFIDENCE_VALUES:
 		return None
 	confidence_pct = data.get("do_tin_cay_pct")
 	if type(confidence_pct) is not int or not CONFIDENCE_PCT_MIN <= confidence_pct <= CONFIDENCE_PCT_MAX:
@@ -154,7 +183,6 @@ def parse_classification(text: str) -> Classification | None:
 	department = data.get("bo_phan")
 	return Classification(
 		category=category,
-		confidence=confidence,
 		reason=reason if isinstance(reason, str) else "",
 		team=team if isinstance(team, str) else None,
 		priority=priority if isinstance(priority, str) and priority in PRIORITIES else None,

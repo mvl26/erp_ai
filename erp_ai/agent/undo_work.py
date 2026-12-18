@@ -9,6 +9,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import pairwise
 
 import frappe
 from frappe import _
@@ -46,6 +47,7 @@ KIND_DELETE = "delete"
 KIND_RESTORE = "restore"
 REASON_SUBMITTED = "đã submit"
 REASON_PERSON_EDIT = "người đã sửa sau bot"
+REASON_EDIT_UNKNOWN = "không rõ người có sửa giữa hai lần bot ghi"
 REASON_BY_HAND = "gỡ tay"
 REASON_NO_OLD_VALUE = "thiếu giá trị cũ"
 REASON_UNKNOWN = "không rõ bản ghi"
@@ -306,25 +308,41 @@ def _item(doctype: str, name: str, writes: list) -> dict | None:
 	if doctype in BY_HAND_DOCTYPES:
 		return _kept(doctype, name, REASON_BY_HAND)
 	if created:
-		return _delete_item(doc, doctype, name, writes[-1].at)
+		return _delete_item(doc, doctype, name, writes)
 	return _restore_item(doc, doctype, name, writes)
 
 
-def _delete_item(doc, doctype: str, name: str, named_at: datetime) -> dict:
-	"""A record the bot created: deleted, unless it is submitted or someone else changed it or added to it: a person
-	wrote it last, anyone wrote it after `named_at` (the creation of this ticket's newest log row naming it: a run on
-	another ticket changed it), a Version of it is not the agent's (a person changed it between two bot writes), or a
-	comment, file or assignment on it is not the agent's (R14: delete_doc would delete it too)."""
+def _delete_item(doc, doctype: str, name: str, writes: list) -> dict:
+	"""A record the bot created: deleted, unless it is submitted or someone else changed it or added to it: what is
+	stored now, or what one of the bot's later updates found, was written by another (`_written_by_another`; BUG-011),
+	a Version of it is not the agent's, or a comment, file or assignment on it is not the agent's (R14: delete_doc
+	would delete it too). Kept too when an update's log row does not say what it found (written before BUG-011) and
+	the DocType keeps no Version to read instead."""
 	if doc.docstatus != 0:
 		return _kept(doctype, name, REASON_SUBMITTED)
+	found = [
+		(write.before or {}, previous.at) for previous, write in pairwise(writes) if write.tool == UPDATE_TOOL
+	]
+	known = [(before, since) for before, since in found if set(site_api.SNAPSHOT_LAST_WRITE) <= before.keys()]
 	if (
-		doc.modified_by != AGENT_USER
-		or get_datetime(doc.modified) > named_at
+		_written_by_another(doc.modified_by, doc.modified, writes[-1].at)
+		or any(
+			_written_by_another(before["modified_by"], before["modified"], since) for before, since in known
+		)
 		or _changed_by_another(doctype, name)
 		or _added_by_another(doctype, name)
 	):
 		return _kept(doctype, name, REASON_PERSON_EDIT)
+	if len(known) < len(found) and not doc.meta.track_changes:
+		return _kept(doctype, name, REASON_EDIT_UNKNOWN)
 	return {"doctype": doctype, "name": name, "kind": KIND_DELETE, "label": f"Xóa {doctype} {name}"}
+
+
+def _written_by_another(modified_by: str, modified, since: datetime) -> bool:
+	"""A record last written by `modified_by` at `modified` was changed by someone else since the bot's write logged
+	at `since` (the creation of its row on this ticket): a person wrote it last, or anyone wrote it later (a run on
+	another ticket, which may hide a person's edit before it)."""
+	return modified_by != AGENT_USER or get_datetime(modified) > since
 
 
 def _changed_by_another(doctype: str, name: str) -> bool:
@@ -397,12 +415,13 @@ def _restore_values(writes: list) -> tuple[dict, dict] | str:
 
 
 def _changed_fields(entry: dict, before_snapshot: dict, after_snapshot: dict) -> list | None:
-	"""The fields one update changed: its snapshot's, and each one its entry shows with another value after (a value
-	the tool forced); None when the runner cut the entry's values."""
+	"""The fields one update changed: its snapshot's (less the record's name and last writer), and each one its entry
+	shows with another value after (a value the tool forced); None when the runner cut the entry's values."""
 	shown_before, shown_after = entry.get("value_before"), entry.get("value_after")
 	if not isinstance(shown_before, dict) or not isinstance(shown_after, dict):
 		return None
-	changed = [field for field in {**before_snapshot, **after_snapshot} if field != "name"]
+	not_fields = ("name", *site_api.SNAPSHOT_LAST_WRITE)
+	changed = [field for field in {**before_snapshot, **after_snapshot} if field not in not_fields]
 	changed.extend(
 		field
 		for field, value in shown_after.items()

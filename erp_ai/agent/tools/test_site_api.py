@@ -16,7 +16,7 @@ from erp_ai.agent.policy import PermissionSwitches
 from erp_ai.agent.tools import registry, site_api
 from erp_ai.agent.tools.registry import ToolContext, execute_tool, get_tool_schemas
 from erp_ai.constants import ROLE_AGENT, ROLE_INSTRUCTOR, TICKET_CONTENT_DOCTYPES
-from erp_ai.test_utils import keep_agent_settings, make_log_entry, set_agent_settings
+from erp_ai.test_utils import keep_agent_settings, make_log_entry, set_agent_settings, stored_last_write
 
 AGENT = "siteapi.agent@example.com"
 PLAIN_AGENT = "siteapi.plain@example.com"
@@ -577,15 +577,27 @@ class TestSiteApi(FrappeTestCase):
 		self.assertEqual(frappe.db.get_value("Webhook", WEBHOOK_NAME, "enabled"), 0)
 		self.assertIsNone(created["_snapshot"]["before"])
 		self.assertEqual(set(created["_snapshot"]["after"]), {"name", *values})
+		last_write = stored_last_write("Webhook", WEBHOOK_NAME)
 		updated = self.update("Webhook", WEBHOOK_NAME, {"request_method": "PUT"})
 		self.assertTrue(updated["ok"], updated)
 		self.assertEqual(
 			updated["_snapshot"],
 			{
-				"before": {"name": WEBHOOK_NAME, "request_method": "POST"},
+				"before": {"name": WEBHOOK_NAME, "request_method": "POST", **last_write},
 				"after": {"name": WEBHOOK_NAME, "request_method": "PUT"},
 			},
 		)
+
+	def test_update_snapshot_names_who_wrote_the_record_before(self):
+		# BUG-011: `modified_by` of the stored record is the agent's after this write, so only the snapshot keeps it
+		name = self.create("Note", {"title": NOTE_TITLE, "public": 1})["name"]
+		written = {"modified": "2026-12-01 08:00:00.123456", "modified_by": BOSS}
+		frappe.db.set_value("Note", name, written, update_modified=False)
+
+		snapshot = self.update("Note", name, {"content": "SITEAPI-TEST"})["_snapshot"]
+
+		self.assertEqual({field: snapshot["before"][field] for field in written}, written)
+		self.assertEqual(set(snapshot["after"]), {"name", "content"})
 
 	def test_update_snapshot_holds_the_doctype_tables_and_the_saved_values(self):
 		from frappe.desk.doctype.note.note import Note
@@ -593,6 +605,8 @@ class TestSiteApi(FrappeTestCase):
 		created = self.create("Note", {"title": NOTE_TITLE, "public": 1, "seen_by": [{"user": BOSS}]})
 		self.assertTrue(created["ok"], created)
 		content = frappe.db.get_value("Note", created["name"], "content")
+
+		last_write = stored_last_write("Note", created["name"])
 
 		def rewrite(note):
 			note.content = "SITEAPI-TEST đã chuẩn hóa"
@@ -606,7 +620,7 @@ class TestSiteApi(FrappeTestCase):
 		self.assertEqual(
 			result["_snapshot"],
 			{
-				"before": {"name": created["name"], "content": content, "seen_by": seen_by},
+				"before": {"name": created["name"], "content": content, "seen_by": seen_by, **last_write},
 				"after": {
 					"name": created["name"],
 					"content": "SITEAPI-TEST đã chuẩn hóa",
@@ -1213,6 +1227,7 @@ class TestSiteApiUnrestricted(FrappeTestCase):
 			},
 		)
 
+		last_write = stored_last_write("Note", name)
 		updated = self.run_tool(
 			"api_update_record",
 			{
@@ -1224,7 +1239,7 @@ class TestSiteApiUnrestricted(FrappeTestCase):
 		self.assertEqual(
 			updated["_snapshot"],
 			{
-				"before": {"name": name, "expire_notification_on": None, "seen_by": []},
+				"before": {"name": name, "expire_notification_on": None, "seen_by": [], **last_write},
 				"after": {
 					"name": name,
 					"expire_notification_on": "2026-12-01",

@@ -273,6 +273,13 @@ def fake_anthropic_client(**kwargs) -> FakeAnthropicClient:
 	return FakeAnthropicClient(**kwargs)
 
 
+def stored_last_write(doctype: str, name: str) -> dict:
+	"""Who wrote the stored record last and when, as the snapshot before an `api_update_record` keeps it (BUG-011);
+	read it before the update."""
+	row = frappe.db.get_value(doctype, name, ["modified", "modified_by"], as_dict=True)
+	return {"modified": str(row.modified), "modified_by": row.modified_by}
+
+
 def make_log_entry(**fields) -> str:
 	"""Write an ERP AI Log row through `run_log.write_entry` (current session user must be allowed) and return its name."""
 	values = {"run_id": "ERPAI-TEST-run", "entry_type": "skip", "trigger": "ticket_insert", "turn": 0}

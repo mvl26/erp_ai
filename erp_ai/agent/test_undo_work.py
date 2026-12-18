@@ -10,6 +10,7 @@ from helpdesk.test_utils import make_ticket
 
 from erp_ai.agent import redact, run_log, runner, undo_work
 from erp_ai.agent.tools import site_api
+from erp_ai.agent.tools.registry import ToolContext, execute_tool
 from erp_ai.agent.undo_work import TOOL_UNDO, plan
 from erp_ai.constants import (
 	AGENT_USER,
@@ -31,6 +32,7 @@ METHOD = "api_call_method"
 CREATE_TASK = "create_task"
 CUT_MARKER = "[đã cắt]"
 PERSON = "undo.person@example.com"
+UNTRACKED = "Contact"  # a DocType that keeps no Version, which the agent account may write
 
 
 def _entry(tool, doctype, name, ok=True, before=None, after=None):
@@ -93,6 +95,41 @@ def _make_user(email) -> None:
 		frappe.get_doc(
 			{"doctype": "User", "email": email, "first_name": email.split("@")[0], "send_welcome_email": 0}
 		).insert(ignore_permissions=True)
+
+
+def _bot_run(ticket, *calls) -> str:
+	"""One run of the bot on `ticket`: its record tools really called as the agent account, and their one `reason`
+	row, as the runner keeps it. Returns the name of the last record written."""
+	context = ToolContext(
+		ticket_name=ticket,
+		effective_level="L3",
+		instructor=PERSON,
+		run_id="ERPAI-TEST-run",
+		category_mapping={},
+		agent_user=AGENT_USER,
+		change_enabled=True,
+		record_tools=True,
+	)
+	actions, before, after = [], {}, {}
+	for tool, arguments in calls:
+		outcome = _as_agent(lambda tool=tool, arguments=arguments: execute_tool(tool, arguments, context))
+		if not outcome.get("ok"):
+			raise AssertionError(outcome)
+		actions.append(runner._action(tool, context, outcome, True, arguments))
+		runner._record_snapshot(tool, outcome, len(actions), before, after)
+	_reason_row(ticket, actions, before=before, after=after)
+	return actions[-1]["name"]
+
+
+def _create_contact():
+	return CREATE, {
+		"doctype": UNTRACKED,
+		"values": {"first_name": f"ERPAI-TEST {frappe.generate_hash(length=8)}"},
+	}
+
+
+def _update_contact(name, **values):
+	return UPDATE, {"doctype": UNTRACKED, "name": name, "values": values}
 
 
 def _person_edit(doctype, name, **values) -> None:
@@ -354,6 +391,73 @@ class TestPlan(FrappeTestCase):
 
 		self.assertEqual(result["undo"], [])
 		self.assertEqual(result["keep"], [_kept("Task", task, "người đã sửa sau bot")])
+
+	def test_person_edit_between_two_bot_writes_is_kept_without_a_version(self):
+		# BUG-011: the DocType keeps no Version and the agent wrote last, so only what the bot's second write found
+		# there shows the person's edit, of a field the bot never touched
+		self.assertFalse(frappe.get_meta(UNTRACKED).track_changes)
+		contact = _bot_run(self.ticket, _create_contact())
+		_person_edit(UNTRACKED, contact, designation="Người gõ")
+		_bot_run(self.ticket, _update_contact(contact, department="Bot ghi"))
+		self.assertEqual(frappe.db.get_value(UNTRACKED, contact, "modified_by"), AGENT_USER)
+
+		result = plan(self.ticket)
+
+		self.assertEqual(result["undo"], [])
+		self.assertEqual(result["keep"], [_kept(UNTRACKED, contact, "người đã sửa sau bot")])
+
+	def test_person_edit_the_bot_then_changed_from_another_ticket_is_kept(self):
+		# BUG-011: the other ticket's run hides the person as the last writer, but its write is newer than this
+		# ticket's row
+		contact = _bot_run(self.ticket, _create_contact())
+		_person_edit(UNTRACKED, contact, designation="Người gõ")
+		other = make_ticket(subject="ERPAI-TEST undo other").name
+		_bot_run(other, _update_contact(contact, department="Phiếu khác"))
+		_bot_run(self.ticket, _update_contact(contact, department="Bot ghi"))
+
+		result = plan(self.ticket)
+
+		self.assertEqual(result["undo"], [])
+		self.assertEqual(result["keep"], [_kept(UNTRACKED, contact, "người đã sửa sau bot")])
+
+	def test_record_only_the_bot_wrote_is_deleted_without_a_version(self):
+		# the same DocType, nobody else in between: in two runs, and twice in one run
+		two_runs = _bot_run(self.ticket, _create_contact())
+		_bot_run(self.ticket, _update_contact(two_runs, department="Bot ghi"))
+		_bot_run(
+			self.ticket,
+			_update_contact(two_runs, department="Bot ghi 2"),
+			_update_contact(two_runs, department="Bot ghi 3"),
+		)
+
+		result = plan(self.ticket)
+
+		self.assertEqual(result["undo"], [_delete(UNTRACKED, two_runs)])
+		self.assertEqual(result["keep"], [])
+
+	def test_old_row_that_cannot_show_an_edit_in_between_is_kept(self):
+		# BUG-011: a row written before the snapshot named the last writer, and no Version to read instead
+		contact = _bot_record(UNTRACKED, first_name="ERPAI-TEST bot", department="B")
+		_bot_write(self.ticket, CREATE, UNTRACKED, contact, after={"department": "A"})
+		_bot_write(
+			self.ticket, UPDATE, UNTRACKED, contact, before={"department": "A"}, after={"department": "B"}
+		)
+
+		result = plan(self.ticket)
+
+		self.assertEqual(result["undo"], [])
+		self.assertEqual(
+			result["keep"], [_kept(UNTRACKED, contact, "không rõ người có sửa giữa hai lần bot ghi")]
+		)
+
+	def test_the_last_writer_in_a_snapshot_is_not_a_changed_field(self):
+		contact = _bot_record(UNTRACKED, first_name="ERPAI-TEST bot", department="A")
+		_bot_run(self.ticket, _update_contact(contact, department="B"))
+
+		self.assertEqual(
+			plan(self.ticket)["undo"],
+			[_restore(UNTRACKED, contact, "Department", {"department": "A"}, {"department": "B"})],
+		)
 
 	def _bot_task(self) -> str:
 		task = _bot_record("Task", subject="ERPAI-TEST bot task", description="x", ai_ticket=self.ticket)

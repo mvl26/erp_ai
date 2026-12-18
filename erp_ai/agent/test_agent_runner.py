@@ -104,6 +104,7 @@ from erp_ai.test_utils import (
 	record_status_signals,
 	set_agent_settings,
 	set_tag_assignees,
+	stored_last_write,
 	stub_job_states,
 )
 
@@ -2351,6 +2352,7 @@ class TestRunnerRecordSnapshots(RunnerTestBase):
 		old_first, old_second = f"{PREFIX}snapshot one", f"{PREFIX}snapshot two"
 		new_first, new_second = f"{PREFIX}snapshot one new", f"{PREFIX}snapshot two new"
 		first, second = self._note(old_first), self._note(old_second)
+		first_write, second_write = stored_last_write("Note", first), stored_last_write("Note", second)
 		entry = self._run_turn(
 			tool_use("toolu_1", "api_update_record", doctype="Note", name=first, values={"title": new_first}),
 			tool_use(
@@ -2362,8 +2364,8 @@ class TestRunnerRecordSnapshots(RunnerTestBase):
 		self.assertEqual(
 			json.loads(entry.value_before),
 			{
-				"api_update_record#1": {"name": first, "title": old_first},
-				"api_update_record#2": {"name": second, "title": old_second},
+				"api_update_record#1": {"name": first, "title": old_first, **first_write},
+				"api_update_record#2": {"name": second, "title": old_second, **second_write},
 			},
 		)
 		self.assertEqual(
@@ -2376,6 +2378,7 @@ class TestRunnerRecordSnapshots(RunnerTestBase):
 
 		# A refused first call still takes position 1; only the second call's pair is kept, under #2.
 		newest = f"{PREFIX}snapshot two newest"
+		second_write = stored_last_write("Note", second)
 		entry = self._run_turn(
 			tool_use(
 				"toolu_1", "api_update_record", doctype="Note", name=f"{PREFIX}missing", values={"title": "x"}
@@ -2384,7 +2387,8 @@ class TestRunnerRecordSnapshots(RunnerTestBase):
 		)
 		self.assertEqual([action["ok"] for action in json.loads(entry.actions)], [False, True])
 		self.assertEqual(
-			json.loads(entry.value_before), {"api_update_record#2": {"name": second, "title": new_second}}
+			json.loads(entry.value_before),
+			{"api_update_record#2": {"name": second, "title": new_second, **second_write}},
 		)
 		self.assertEqual(
 			json.loads(entry.value_after), {"api_update_record#2": {"name": second, "title": newest}}
@@ -2393,6 +2397,7 @@ class TestRunnerRecordSnapshots(RunnerTestBase):
 	def test_position_counts_every_action_not_only_the_same_tool(self):
 		old_title, new_title = f"{PREFIX}snapshot after comment", f"{PREFIX}snapshot after comment new"
 		note = self._note(old_title)
+		last_write = stored_last_write("Note", note)
 		execute_tool = runner.execute_tool
 
 		def execute(name, arguments, context):
@@ -2411,7 +2416,8 @@ class TestRunnerRecordSnapshots(RunnerTestBase):
 			[("post_comment", True), ("api_update_record", True)],
 		)
 		self.assertEqual(
-			json.loads(entry.value_before), {"api_update_record#2": {"name": note, "title": old_title}}
+			json.loads(entry.value_before),
+			{"api_update_record#2": {"name": note, "title": old_title, **last_write}},
 		)
 		self.assertEqual(
 			json.loads(entry.value_after), {"api_update_record#2": {"name": note, "title": new_title}}
@@ -2460,6 +2466,7 @@ class TestRunnerRecordSnapshots(RunnerTestBase):
 				"roles": [{"role": removed}, {"role": kept}],
 			}
 		).insert()
+		last_write = stored_last_write("User", DIFF_USER)
 
 		entry = self._run_turn(
 			tool_use(
@@ -2485,6 +2492,7 @@ class TestRunnerRecordSnapshots(RunnerTestBase):
 				"api_update_record#1": {
 					"name": DIFF_USER,
 					"roles": [{"role": removed, "docstatus": 0}, {"role": kept, "docstatus": 0}],
+					**last_write,
 				}
 			},
 		)
@@ -2522,6 +2530,7 @@ class TestRunnerRecordSnapshots(RunnerTestBase):
 			.insert()
 			.name
 		)
+		last_write = stored_last_write("Holiday List", holiday_list)
 
 		entry = self._run_turn(
 			tool_use(
@@ -2542,7 +2551,14 @@ class TestRunnerRecordSnapshots(RunnerTestBase):
 		before = json.loads(entry.value_before)
 		after = json.loads(entry.value_after)
 		self.assertEqual(
-			before, {"api_update_record#1": {"name": holiday_list, "holidays": stored(first, missing, kept)}}
+			before,
+			{
+				"api_update_record#1": {
+					"name": holiday_list,
+					"holidays": stored(first, missing, kept),
+					**last_write,
+				}
+			},
 		)
 		self.assertEqual(
 			after, {"api_update_record#1": {"name": holiday_list, "holidays": stored(first, kept, new)}}
@@ -2563,6 +2579,7 @@ class TestRunnerRecordSnapshots(RunnerTestBase):
 		note = frappe.get_doc(
 			{"doctype": "Note", "title": f"{PREFIX}snapshot long", "public": 1, "content": old_content}
 		).insert()
+		last_write = stored_last_write("Note", note.name)
 
 		entry = self._run_turn(
 			tool_use(
@@ -2583,7 +2600,10 @@ class TestRunnerRecordSnapshots(RunnerTestBase):
 		self.assertEqual(after["content"].encode("utf-8"), new_content.encode("utf-8"))
 		self.assertEqual(
 			(before, after),
-			({"name": note.name, "content": old_content}, {"name": note.name, "content": new_content}),
+			(
+				{"name": note.name, "content": old_content, **last_write},
+				{"name": note.name, "content": new_content},
+			),
 		)
 
 

@@ -138,6 +138,10 @@ EMPTY_VALUES = (None, "", [])
 # Full before/after of a write, for the audit log only: a User snapshot always holds just its name and roles.
 SNAPSHOT_TABLES = {USER_DOCTYPE: ("roles",)}
 SNAPSHOT_ROW_DROPPED = (SYSTEM_FIELDS - {"docstatus"}) | {"name", "parentfield"}
+# BUG-011: an update's snapshot before also names who wrote the record last and when, for `undo_work`: the update makes
+# the agent the last writer, and a DocType without Version keeps no other trace of a person's edit before it. Both are
+# SYSTEM_FIELDS, so never a field the model writes.
+SNAPSHOT_LAST_WRITE = ("modified", "modified_by")
 
 
 def _fail(reason: str, doctype=None) -> dict:
@@ -535,6 +539,7 @@ def update_record(args: dict, ctx: ToolContext) -> dict:
 		written = {**values, **_forced_values(doctype, ctx)}
 		value_before = _shown(doc, written)
 		before = snapshot(doc, _snapshot_fields(doctype, values))
+		before.update({field: _snapshot_value(doc.get(field)) for field in SNAPSHOT_LAST_WRITE})
 		doc.update(written)
 		doc.save()
 		after = snapshot(doc, _snapshot_fields(doctype, values))

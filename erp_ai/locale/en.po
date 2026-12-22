@@ -4261,3 +4261,135 @@ msgstr "Priority"
 msgid "Ưu tiên dự đoán"
 msgstr "Predicted priority"
 
+msgid "Chưa phân loại"
+msgstr "Not classified"
+
+msgid "Chấm lúc"
+msgstr "Graded at"
+
+msgid "Chấm lại"
+msgstr "Grade again"
+
+msgid "Chỉ chấm được bằng nút trong ngăn trao đổi với bot"
+msgstr "Grades are given only with the buttons in the bot chat panel"
+
+msgid "Chỉ chấm được khi phiếu đã xong và có hướng xử lý của bot."
+msgstr "You can grade only when the ticket is done and has the bot's resolution hint."
+
+msgid "Chỉ người được giao phiếu hoặc người có vai trò ERP AI Instructor được chấm hướng xử lý."
+msgstr "Only the person assigned to the ticket or someone with the ERP AI Instructor role can grade the resolution hint."
+
+msgid "Cách xử lý đúng"
+msgstr "Correct resolution"
+
+#, python-brace-format
+msgid "Cách xử lý đúng dài quá {0} ký tự."
+msgstr "The correct resolution is longer than {0} characters."
+
+msgid "Cách xử lý đúng là gì? (bắt buộc, tối đa 500 ký tự)"
+msgstr "What is the correct resolution? (required, up to 500 characters)"
+
+msgid "Có bài học"
+msgstr "With lessons"
+
+msgid "Có nhãn / đã chấm"
+msgstr "Labeled / graded"
+
+msgid "Có và không có bài học"
+msgstr "With and without lessons"
+
+msgid "Hãy ghi cách xử lý đúng khi chấm Một phần hoặc Sai."
+msgstr "Enter the correct resolution when you grade Partly correct or Wrong."
+
+msgid "Hướng xử lý của bot"
+msgstr "Bot's resolution hint"
+
+msgid "Hướng xử lý của bot trên phiếu này đúng không?"
+msgstr "Was the bot's resolution hint on this ticket correct?"
+
+msgid "Hướng xử lý của bot đã được chấm:"
+msgstr "The bot's resolution hint was graded:"
+
+msgid "Hướng xử lý được chấm"
+msgstr "Graded resolution hint"
+
+msgid "Hệ thống tự ghi theo nút người xử lý bấm trong ngăn trao đổi với bot, không sửa được ở đây: hướng xử lý của bot là Đúng, Một phần hay Sai."
+msgstr "Written by the system from the button the handler clicks in the bot chat panel, cannot be edited here: whether the bot's resolution hint is Correct, Partly correct or Wrong."
+
+msgid "Hệ thống tự ghi: cách xử lý đúng do người chấm nêu, tối đa 500 ký tự, đã che khóa và mật khẩu, không sửa được. Bắt buộc khi chấm Một phần hoặc Sai."
+msgstr "Written by the system: the correct resolution given by the grader, up to 500 characters, keys and passwords masked, cannot be edited. Required when grading Partly correct or Wrong."
+
+msgid "Hệ thống tự ghi: hướng xử lý của bot lúc được chấm, đã che khóa và mật khẩu, không sửa được. Bot đổi hướng xử lý sau đó thì phiếu cần chấm lại."
+msgstr "Written by the system: the bot's resolution hint when it was graded, keys and passwords masked, cannot be edited. If the bot changes the hint later, the ticket needs a new grade."
+
+msgid "Hệ thống tự ghi: phiếu được chấm, không sửa được. Mỗi phiếu một dòng; xóa phiếu thì dòng này bị xóa theo."
+msgstr "Written by the system: the graded ticket, cannot be edited. One row per ticket; deleting the ticket deletes this row."
+
+msgid "Hệ thống tự ghi: thời điểm chấm gần nhất, không sửa được."
+msgstr "Written by the system: when it was last graded, cannot be edited."
+
+msgid "Hệ thống tự ghi: tài khoản của người chấm gần nhất, không sửa được."
+msgstr "Written by the system: the account of the last grader, cannot be edited."
+
+msgid "Không có bài học"
+msgstr "Without lessons"
+
+msgid "Không lưu được kết quả chấm; hãy thử lại."
+msgstr "Could not save the grade; please try again."
+
+msgid "Kết quả chấm"
+msgstr "Grade"
+
+msgid "Kết quả chấm không hợp lệ."
+msgstr "Invalid grade."
+
+msgid "Lưu kết quả chấm"
+msgstr "Save grade"
+
+msgid "Một phần"
+msgstr "Partly correct"
+
+msgid "Người chấm"
+msgstr "Graded by"
+
+msgid "Người được giao phiếu hoặc người có vai trò ERP AI Instructor chấm."
+msgstr "The person assigned to the ticket or someone with the ERP AI Instructor role grades it."
+
+msgid "Phiếu chưa chấm"
+msgstr "Tickets not graded"
+
+#, python-brace-format
+msgid "Phiếu có và không có bài học là các phiếu khác nhau, nên chênh lệch chỉ là dấu hiệu, không chứng minh bài học làm bot đúng hơn. Chỉ hiện chênh lệch khi mỗi nhóm có ít nhất {0} phiếu có nhãn hoặc đã chấm."
+msgstr "Tickets with and without lessons are different tickets, so the gap is only a hint; it does not prove that lessons make the bot more accurate. The gap is shown only when each group has at least {0} labeled or graded tickets."
+
+msgid "Phiếu đã chấm"
+msgstr "Tickets graded"
+
+msgid "Phân loại"
+msgstr "Classification"
+
+msgid "Số phiếu"
+msgstr "Tickets"
+
+msgid "Tài khoản agent không được chấm hướng xử lý."
+msgstr "The agent account cannot grade the resolution hint."
+
+msgid "Tính phiếu tạo trong khoảng ngày, đã xong và có hướng xử lý của bot. Đúng (%) chỉ tính trên phiếu đã chấm; Một phần không tính là đúng."
+msgstr "Counts tickets created in the date range that are done and have the bot's resolution hint. Correct (%) is over graded tickets only; Partly correct does not count as correct."
+
+#, python-brace-format
+msgid "{0} điểm %"
+msgstr "{0} % points"
+
+#, python-brace-format
+msgid "{0}: có trừ không có bài học"
+msgstr "{0}: with minus without lessons"
+
+msgid "Đo"
+msgstr "Measure"
+
+msgid "Đúng (%)"
+msgstr "Correct (%)"
+
+msgid "ERP AI Resolution Grade"
+msgstr "ERP AI Resolution Grade"

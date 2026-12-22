@@ -4261,3 +4261,135 @@ msgstr ""
 msgid "Ưu tiên dự đoán"
 msgstr ""
 
+msgid "Chưa phân loại"
+msgstr ""
+
+msgid "Chấm lúc"
+msgstr ""
+
+msgid "Chấm lại"
+msgstr ""
+
+msgid "Chỉ chấm được bằng nút trong ngăn trao đổi với bot"
+msgstr ""
+
+msgid "Chỉ chấm được khi phiếu đã xong và có hướng xử lý của bot."
+msgstr ""
+
+msgid "Chỉ người được giao phiếu hoặc người có vai trò ERP AI Instructor được chấm hướng xử lý."
+msgstr ""
+
+msgid "Cách xử lý đúng"
+msgstr ""
+
+#, python-brace-format
+msgid "Cách xử lý đúng dài quá {0} ký tự."
+msgstr ""
+
+msgid "Cách xử lý đúng là gì? (bắt buộc, tối đa 500 ký tự)"
+msgstr ""
+
+msgid "Có bài học"
+msgstr ""
+
+msgid "Có nhãn / đã chấm"
+msgstr ""
+
+msgid "Có và không có bài học"
+msgstr ""
+
+msgid "Hãy ghi cách xử lý đúng khi chấm Một phần hoặc Sai."
+msgstr ""
+
+msgid "Hướng xử lý của bot"
+msgstr ""
+
+msgid "Hướng xử lý của bot trên phiếu này đúng không?"
+msgstr ""
+
+msgid "Hướng xử lý của bot đã được chấm:"
+msgstr ""
+
+msgid "Hướng xử lý được chấm"
+msgstr ""
+
+msgid "Hệ thống tự ghi theo nút người xử lý bấm trong ngăn trao đổi với bot, không sửa được ở đây: hướng xử lý của bot là Đúng, Một phần hay Sai."
+msgstr ""
+
+msgid "Hệ thống tự ghi: cách xử lý đúng do người chấm nêu, tối đa 500 ký tự, đã che khóa và mật khẩu, không sửa được. Bắt buộc khi chấm Một phần hoặc Sai."
+msgstr ""
+
+msgid "Hệ thống tự ghi: hướng xử lý của bot lúc được chấm, đã che khóa và mật khẩu, không sửa được. Bot đổi hướng xử lý sau đó thì phiếu cần chấm lại."
+msgstr ""
+
+msgid "Hệ thống tự ghi: phiếu được chấm, không sửa được. Mỗi phiếu một dòng; xóa phiếu thì dòng này bị xóa theo."
+msgstr ""
+
+msgid "Hệ thống tự ghi: thời điểm chấm gần nhất, không sửa được."
+msgstr ""
+
+msgid "Hệ thống tự ghi: tài khoản của người chấm gần nhất, không sửa được."
+msgstr ""
+
+msgid "Không có bài học"
+msgstr ""
+
+msgid "Không lưu được kết quả chấm; hãy thử lại."
+msgstr ""
+
+msgid "Kết quả chấm"
+msgstr ""
+
+msgid "Kết quả chấm không hợp lệ."
+msgstr ""
+
+msgid "Lưu kết quả chấm"
+msgstr ""
+
+msgid "Một phần"
+msgstr ""
+
+msgid "Người chấm"
+msgstr ""
+
+msgid "Người được giao phiếu hoặc người có vai trò ERP AI Instructor chấm."
+msgstr ""
+
+msgid "Phiếu chưa chấm"
+msgstr ""
+
+#, python-brace-format
+msgid "Phiếu có và không có bài học là các phiếu khác nhau, nên chênh lệch chỉ là dấu hiệu, không chứng minh bài học làm bot đúng hơn. Chỉ hiện chênh lệch khi mỗi nhóm có ít nhất {0} phiếu có nhãn hoặc đã chấm."
+msgstr ""
+
+msgid "Phiếu đã chấm"
+msgstr ""
+
+msgid "Phân loại"
+msgstr ""
+
+msgid "Số phiếu"
+msgstr ""
+
+msgid "Tài khoản agent không được chấm hướng xử lý."
+msgstr ""
+
+msgid "Tính phiếu tạo trong khoảng ngày, đã xong và có hướng xử lý của bot. Đúng (%) chỉ tính trên phiếu đã chấm; Một phần không tính là đúng."
+msgstr ""
+
+#, python-brace-format
+msgid "{0} điểm %"
+msgstr ""
+
+#, python-brace-format
+msgid "{0}: có trừ không có bài học"
+msgstr ""
+
+msgid "Đo"
+msgstr ""
+
+msgid "Đúng (%)"
+msgstr ""
+
+msgid "ERP AI Resolution Grade"
+msgstr "ERP AI chấm hướng xử lý"

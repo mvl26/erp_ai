@@ -13,7 +13,7 @@ from frappe.core.utils import html_to_plain_text
 from frappe.utils import cstr, format_datetime
 from helpdesk.utils import is_agent
 
-from erp_ai.agent import bot_status, change_link, lifecycle, messages
+from erp_ai.agent import bot_status, change_link, lifecycle, messages, resolution_grades
 from erp_ai.agent import undo_work as bot_undo
 from erp_ai.agent.prompts import RESULT_APPROVED_TEXT, RESULT_REJECTED_TEXT
 from erp_ai.constants import AGENT_USER, LOGGER_NAME, PANEL_MAX_MESSAGE_CHARS
@@ -63,6 +63,8 @@ UNDO_BUSY = N_("Bot đang làm trên phiếu này; bấm Gỡ lại khi bot xong
 UNDO_ALL_FAILED = N_("Không gỡ được việc nào: {reasons}")
 # The button messages "Gỡ" sits under: the bot's result to confirm, or the result open Tasks or proposals hold back.
 UNDO_ACTIONS = (messages.ACTION_CONFIRM, messages.ACTION_BLOCKED)
+# FEAT-008 batch 2: the refusal of a grade click, shown by the panel as it is.
+GRADE_DENIED = N_("Chỉ người được giao phiếu hoặc người có vai trò ERP AI Instructor được chấm hướng xử lý.")
 # What the panel is shown of an item: the values a restore puts back stay on the server.
 UNDO_ITEM_KEYS = ("doctype", "name", "kind", "label", "reason")
 
@@ -75,7 +77,7 @@ def _log_denied(method, ticket, reason):
 def _require_panel_access(ticket: str | None, *, method: str) -> None:
 	"""Shared gate of the panel methods: an active agent who can read the ticket.
 
-	`method` labels the caller ("get", "send", "decide", "result", "order" or "undo"): it names the log line, and
+	`method` labels the caller ("get", "send", "decide", "result", "order", "undo" or "grade"): it names the log line, and
 	every method but "get" also refuses the agent account. A missing ticket is a ticket nobody can read.
 	"""
 	if not is_agent():
@@ -96,6 +98,8 @@ def _require_panel_access(ticket: str | None, *, method: str) -> None:
 			frappe.throw(_("Tài khoản agent không được gửi tin từ khu vực này."), frappe.PermissionError)
 		if method == "order":
 			frappe.throw(_("Tài khoản agent không được cho bot làm."), frappe.PermissionError)
+		if method == "grade":
+			frappe.throw(_("Tài khoản agent không được chấm hướng xử lý."), frappe.PermissionError)
 		if method == "undo":
 			frappe.throw(_("Tài khoản agent không được gỡ việc của bot."), frappe.PermissionError)
 		frappe.throw(_("Tài khoản agent không được duyệt hoặc từ chối đề xuất."), frappe.PermissionError)
@@ -129,7 +133,8 @@ def _ai_fields(ticket: str) -> list[dict]:
 def get_panel_data(ticket: str) -> dict:
 	"""Everything the panel shows for `ticket`, read after the panel gate; writes nothing (ADR-010 QĐ 5).
 
-	Output: exactly {"ticket", "ai_fields", "messages", "proposals", "bot_status", "viewer"} (ADR-044 Amendment 1);
+	Output: exactly {"ticket", "ai_fields", "messages", "proposals", "bot_status", "viewer", "grading"} (ADR-044
+	Amendment 1); `grading` is `resolution_grades.panel_view`, None while there is no hint of a done ticket to grade;
 	`bot_status` is `bot_status.panel_status` for the ticket and its messages: the status line and the system
 	lines anchored under the messages (CHG-009 design 3.1), never a message itself. CHG-019: `viewer` is
 	{"can_order", "can_confirm"}, whether the caller may click "Cho bot làm" and the close buttons; the server
@@ -156,6 +161,7 @@ def get_panel_data(ticket: str) -> dict:
 			"can_order": lifecycle.order_giver(frappe.session.user, ticket),
 			"can_confirm": lifecycle.result_confirmer(frappe.session.user, ticket),
 		},
+		"grading": resolution_grades.panel_view(ticket, frappe.session.user),
 	}
 
 
@@ -287,6 +293,28 @@ def decide_result(ticket: str, action: str) -> dict:
 	name = messages.add_result_line(ticket, RESULT_APPROVED_TEXT)
 	frappe.logger(LOGGER_NAME).info(f"erp_ai panel result ticket={ticket} action=approve message={name}")
 	return {"message": name, "status": lifecycle.STATUS_RESOLVED}
+
+
+@frappe.whitelist(methods=["POST"])
+def grade_resolution(ticket=None, grade=None, note="") -> dict:
+	"""FEAT-008 batch 2: the caller's grade of the bot's "Hướng xử lý" on a done ticket; a new grade replaces the old.
+
+	Input: ticket name; `grade`, one of `GRADES`; `note`, the right way, required unless `Đúng`. No type annotations,
+	so a wrong type is answered by the checks below and not by Frappe.
+	Output: {"grade"}.
+	Errors, each writing nothing: ValidationError (missing ticket, or `resolution_grades.grade` refuses the values or
+	finds nothing to grade); PermissionError (the panel gate, the agent account, or not a handler: GRADE_DENIED).
+	"""
+	if not isinstance(ticket, str) or not ticket.strip():
+		frappe.throw(_("Thiếu mã phiếu."), frappe.ValidationError)
+	ticket = ticket.strip()
+	_require_panel_access(ticket, method="grade")
+	if not resolution_grades.can_grade(frappe.session.user, ticket):
+		_log_denied("grade", ticket, "not_handler")
+		frappe.throw(_(GRADE_DENIED), frappe.PermissionError)
+	result = resolution_grades.grade(ticket, grade, note)
+	frappe.logger(LOGGER_NAME).info(f"erp_ai panel grade ticket={ticket} grade={result['grade']}")
+	return result
 
 
 def _undo_gate(ticket, *, no_button: str) -> str:

@@ -3,7 +3,7 @@ import json
 import frappe
 from frappe.core.utils import html_to_plain_text
 
-from erp_ai.agent import lessons, lifecycle, messages, policy, reply_notice
+from erp_ai.agent import lessons, lifecycle, messages, policy, reply_notice, resolution_grades
 from erp_ai.agent.prompts import RESULT_APPROVED_TEXTS
 from erp_ai.agent.queue import enqueue_agent_run, enqueue_lifecycle_job, requester_reply_key
 from erp_ai.agent.run_log import EVENT_CODES, record_event
@@ -231,8 +231,9 @@ def raise_ticket_series(number: int) -> None:
 
 
 def ticket_after_delete(doc, method=None):
-	# The conversation with the bot goes with its ticket; the ERP AI Log rows stay (D7).
+	# The conversation with the bot and the grade of its hint go with the ticket; the ERP AI Log rows stay (D7).
 	messages.forget_ticket(doc.name)
+	resolution_grades.forget_ticket(doc.name)
 	# Frappe's delete_doc moves the counter back when the newest ticket goes (revert_series_if_last).
 	# The ERP AI Log rows of a deleted ticket stay (D7), so a reused name would inherit them: put it back.
 	number = ticket_number(doc.name)

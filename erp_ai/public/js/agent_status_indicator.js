@@ -44,6 +44,23 @@ function setupForm({ doc, call, router }) {
 		const TEXT_UNDO_KEEP = () => __("Giữ lại:");
 		const TEXT_UNDO_DELETED = () => __("Bản ghi bị xóa vẫn còn trong Deleted Document.");
 		const TEXT_UNDO_FAILED = () => __("Không gỡ được; hãy thử lại.");
+		// FEAT-008 batch 2: a person's grade of the bot's "Hướng xử lý" on a done ticket (ticket_panel.grade_resolution);
+		// the values are the server's (constants.GRADES), the texts are translated.
+		const GRADE_RIGHT = "Đúng";
+		const GRADE_PARTIAL = "Một phần";
+		const GRADE_WRONG = "Sai";
+		const TEXT_GRADE_RIGHT = () => __("Đúng");
+		const TEXT_GRADE_PARTIAL = () => __("Một phần");
+		const TEXT_GRADE_WRONG = () => __("Sai");
+		const TEXT_GRADE_ASK = () => __("Hướng xử lý của bot trên phiếu này đúng không?");
+		const TEXT_GRADE_WHO = () =>
+			__("Người được giao phiếu hoặc người có vai trò ERP AI Instructor chấm.");
+		const TEXT_GRADE_DONE = () => __("Hướng xử lý của bot đã được chấm:");
+		const TEXT_GRADE_NOTE = () => __("Cách xử lý đúng là gì? (bắt buộc, tối đa 500 ký tự)");
+		const TEXT_GRADE_SAVE = () => __("Lưu kết quả chấm");
+		const TEXT_GRADE_AGAIN = () => __("Chấm lại");
+		const TEXT_GRADE_FAILED = () => __("Không lưu được kết quả chấm; hãy thử lại.");
+		const MAX_GRADE_NOTE_CHARS = 500;
 		const TEXT_LOAD_FAILED = () =>
 			__("Không tải được dữ liệu của khu vực. Hãy đóng rồi mở lại.");
 		const TEXT_INPUT_PLACEHOLDER = () =>
@@ -290,6 +307,9 @@ function setupForm({ doc, call, router }) {
 			keptError: undefined,
 			// CHG-022: the answer of "Gỡ", {ticket, message, data}, drawn under that message until Thôi or the undo.
 			undoPreview: undefined,
+			gradeEl: null,
+			// FEAT-008 batch 2: the grade being given, {ticket, grade, note}; grade "" shows the three buttons again.
+			gradeDraft: undefined,
 			decisionButtons: [],
 			errorEl: null,
 			inputEl: null,
@@ -1377,6 +1397,7 @@ function setupForm({ doc, call, router }) {
 			guidanceEl.textContent = TEXT_BOT_GUIDANCE();
 			const threadEl = document.createElement("div");
 			threadEl.className = "erp-ai-thread";
+			const gradeEl = document.createElement("div");
 			const proposalErrorEl = document.createElement("div");
 			proposalErrorEl.className = "erp-ai-error";
 			const errorEl = document.createElement("div");
@@ -1418,6 +1439,7 @@ function setupForm({ doc, call, router }) {
 				statusEl,
 				guidanceEl,
 				threadEl,
+				gradeEl,
 				proposalErrorEl,
 				errorEl,
 				formEl
@@ -1428,6 +1450,7 @@ function setupForm({ doc, call, router }) {
 			panel.statusTextEl = statusTextEl;
 			panel.aiListEl = aiListEl;
 			panel.threadEl = threadEl;
+			panel.gradeEl = gradeEl;
 			panel.proposalErrorEl = proposalErrorEl;
 			panel.errorEl = errorEl;
 			panel.inputEl = inputEl;
@@ -1929,6 +1952,7 @@ function setupForm({ doc, call, router }) {
 							}
 							// Read before the new content changes the height.
 							const atBottom = panel.stickToBottom || isAtBottom();
+							renderGrading(data?.grading);
 							renderAiFields(data);
 							renderBotStatus(data);
 							renderThread(data);
@@ -1944,6 +1968,7 @@ function setupForm({ doc, call, router }) {
 							showBotStatus();
 							panel.aiListEl.replaceChildren();
 							clearProposals();
+							panel.gradeEl.replaceChildren();
 							panel.threadEl.replaceChildren();
 							panel.errorEl.textContent = TEXT_LOAD_FAILED();
 							return;
@@ -2322,6 +2347,153 @@ function setupForm({ doc, call, router }) {
 			return box;
 		};
 
+		// FEAT-008 batch 2: the three grade buttons share one server call, locked like the panel's other clicks; the
+		// draft stays on a refusal, so a typed note is not lost.
+		const sendGrade = (grade, note) => {
+			try {
+				const panel = state.panel;
+				const ticket = state.ticket;
+				if (panel.deciding || !ticket) {
+					return;
+				}
+				panel.deciding = true;
+				panel.errorEl.textContent = "";
+				const done = (error) => {
+					try {
+						panel.deciding = false;
+						if (ticket !== state.ticket) {
+							return;
+						}
+						if (error === undefined) {
+							panel.gradeDraft = undefined;
+							panel.keptError = undefined;
+						} else {
+							panel.keptError = refusalText(error, TEXT_GRADE_FAILED());
+						}
+						panel.errorEl.textContent = panel.keptError ?? "";
+						reload();
+					} catch (e) {
+						// A panel handler must never break the ticket page (ADR-009 decision 4).
+					}
+				};
+				state.call("erp_ai.ticket_panel.grade_resolution", { ticket, grade, note }).then(
+					() => done(),
+					(error) => done(error ?? null)
+				);
+			} catch (e) {
+				state.panel.deciding = false;
+			}
+		};
+
+		const gradeButton = (label, colour, onClick) => {
+			const button = document.createElement("button");
+			button.type = "button";
+			button.className = BUTTON_CLASS + colour;
+			button.textContent = label;
+			button.addEventListener("click", () => {
+				try {
+					if (!state.panel.deciding) {
+						onClick();
+					}
+				} catch (e) {
+					// A panel handler must never break the ticket page (ADR-009 decision 4).
+				}
+			});
+			return button;
+		};
+
+		// The grade of the bot's hint, under the thread of a done ticket: the question, the note of a "Một phần" or
+		// "Sai", or the grade given. The server sends nothing while there is nothing to grade.
+		const renderGrading = (grading, focusNote = false) => {
+			const panel = state.panel;
+			if (!grading) {
+				panel.gradeDraft = undefined;
+				panel.gradeEl.replaceChildren();
+				return;
+			}
+			const draft = panel.gradeDraft?.ticket === state.ticket ? panel.gradeDraft : undefined;
+			// A reload must not take the focus from a note being typed.
+			if (draft?.grade && panel.gradeEl.contains(document.activeElement)) {
+				return;
+			}
+			const redraw = (next) => {
+				panel.gradeDraft = next && { ticket: state.ticket, note: "", ...next };
+				panel.gradeEl.replaceChildren();
+				renderGrading(grading, true);
+				// In the bot's card the panel is not what scrolls; clear of the send box, as the "Gỡ" list.
+				panel.gradeEl.lastElementChild?.scrollIntoView({ block: "nearest" });
+			};
+			const card = document.createElement("div");
+			card.className = "erp-ai-card erp-ai-undo";
+			const title = document.createElement("strong");
+			title.className = "erp-ai-card-head";
+			const actions = document.createElement("div");
+			actions.className = "erp-ai-actions";
+			card.append(title);
+			let noteEl = null;
+			if (grading.grade && !draft) {
+				title.textContent = TEXT_GRADE_DONE() + " " + String(grading.grade_text ?? "");
+				if (grading.note) {
+					const note = document.createElement("div");
+					note.className = "erp-ai-pre";
+					note.textContent = String(grading.note);
+					card.append(note);
+				}
+				card.append(
+					noteLine([grading.graded_by, grading.graded_at].filter(Boolean).join(" · "))
+				);
+				if (grading.can_grade) {
+					actions.append(
+						gradeButton(TEXT_GRADE_AGAIN(), "subtle", () => redraw({ grade: "" }))
+					);
+				}
+			} else if (!grading.can_grade) {
+				title.textContent = TEXT_GRADE_ASK();
+				card.append(noteLine(TEXT_GRADE_WHO()));
+			} else if (draft?.grade) {
+				title.textContent =
+					draft.grade === GRADE_WRONG ? TEXT_GRADE_WRONG() : TEXT_GRADE_PARTIAL();
+				noteEl = document.createElement("textarea");
+				noteEl.rows = 3;
+				noteEl.maxLength = MAX_GRADE_NOTE_CHARS;
+				noteEl.className = "erp-ai-input";
+				noteEl.style.width = "100%";
+				noteEl.placeholder = TEXT_GRADE_NOTE();
+				noteEl.value = draft.note;
+				noteEl.addEventListener("input", () => {
+					draft.note = noteEl.value;
+				});
+				card.append(noteEl);
+				actions.append(
+					gradeButton(TEXT_GRADE_SAVE(), "blue", () =>
+						sendGrade(draft.grade, draft.note)
+					),
+					gradeButton(TEXT_UNDO_CANCEL(), "subtle", () => redraw(undefined))
+				);
+			} else {
+				title.textContent = TEXT_GRADE_ASK();
+				actions.append(
+					gradeButton(TEXT_GRADE_RIGHT(), "green", () => sendGrade(GRADE_RIGHT, "")),
+					gradeButton(TEXT_GRADE_PARTIAL(), "subtle", () =>
+						redraw({ grade: GRADE_PARTIAL })
+					),
+					gradeButton(TEXT_GRADE_WRONG(), "danger", () => redraw({ grade: GRADE_WRONG }))
+				);
+				if (draft) {
+					actions.append(
+						gradeButton(TEXT_UNDO_CANCEL(), "subtle", () => redraw(undefined))
+					);
+				}
+			}
+			if (actions.childElementCount > 0) {
+				card.append(actions);
+			}
+			panel.gradeEl.replaceChildren(card);
+			if (focusNote) {
+				noteEl?.focus({ preventScroll: true });
+			}
+		};
+
 		// A header click flips the panel; the host bot (onHostToggle) first leaves the state its card wants in hostWants.
 		const togglePanel = () => {
 			try {
@@ -2409,6 +2581,7 @@ function setupForm({ doc, call, router }) {
 			closePanel();
 			panel.aiListEl?.replaceChildren();
 			panel.threadEl?.replaceChildren();
+			panel.gradeEl?.replaceChildren();
 			clearExpiryTimer();
 			panel.botStatus = null;
 			panel.statusExpired = false;
@@ -2418,6 +2591,7 @@ function setupForm({ doc, call, router }) {
 			panel.deciding = false;
 			panel.keptError = undefined;
 			panel.undoPreview = undefined;
+			panel.gradeDraft = undefined;
 			clearProposals();
 			if (panel.inputEl) {
 				panel.inputEl.value = "";

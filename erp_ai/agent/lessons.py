@@ -36,6 +36,7 @@ from erp_ai.constants import (
 
 SITUATION_MAX = 300
 TEXT_MAX = 1000
+WRONG_HINT_MAX = 300  # of the hint a "Sai" lesson quotes, so the right way always fits in TEXT_MAX
 STEP_CREATE = "Tạo"
 STEP_UPDATE = "Cập nhật"
 # R9: the label of each classification field in a correction lesson.
@@ -336,6 +337,28 @@ def record_review_verdict(review_month: str, ticket: str, note: str) -> str | No
 def retire_review_verdict(review_month: str, ticket: str) -> str | None:
 	"""The reviewer took back the "Sai" verdict on `ticket`: the lesson that verdict made stops being used (I5)."""
 	return _retire(f"review:{review_month}:{ticket}")
+
+
+def record_wrong_hint(ticket: str, hint: str, right_way: str) -> str | None:
+	"""A person graded the bot's "Hướng xử lý" `Sai`: one lesson with the right way they gave (FEAT-008 batch 2).
+
+	A person's correction like any other: used at once from someone with authority on the ticket, else `Chờ duyệt`.
+	Graded `Sai` again, the same lesson takes the new text.
+	"""
+	return _store(
+		LESSON_SOURCE_CORRECTION,
+		f"grade:{ticket}",
+		ticket=ticket,
+		authorized=authority.is_instruction(frappe.session.user, ticket),
+		situation=_ticket_situation(ticket, with_description=True),
+		text=f"Người xử lý chấm Sai hướng xử lý của bot. Cách đúng: {right_way}. Bot đã nêu: {hint[:WRONG_HINT_MAX]}",
+		updatable=True,
+	)
+
+
+def retire_wrong_hint(ticket: str) -> str | None:
+	"""The person took back the `Sai` grade: its lesson stops being used."""
+	return _retire(f"grade:{ticket}")
 
 
 def _fold(text: str) -> str:

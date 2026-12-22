@@ -197,6 +197,7 @@ class TestTicketPanelRead(FrappeTestCase):
 				"erp_ai.ticket_panel.approve_steps",  # CHG-019 (panel buttons): "Cho bot làm"
 				"erp_ai.ticket_panel.undo_preview",  # CHG-022: "Gỡ", what would be undone
 				"erp_ai.ticket_panel.undo_work",  # CHG-022: "Gỡ và làm lại"
+				"erp_ai.ticket_panel.grade_resolution",  # FEAT-008 batch 2: the grade of the "Hướng xử lý"
 			),
 		)
 		for method in PANEL_METHODS:
@@ -469,7 +470,7 @@ class TestTicketPanelReadOnly(FrappeTestCase):
 		self.assertEqual(
 			# CHG-019: + viewer, who may click the buttons
 			set(json.loads(result)),
-			{"ticket", "ai_fields", "messages", "proposals", "bot_status", "viewer"},
+			{"ticket", "ai_fields", "messages", "proposals", "bot_status", "viewer", "grading"},
 		)
 
 	def test_read_logs_ids_only_at_debug(self):
@@ -1184,7 +1185,7 @@ class TestPanelProposalCards(FrappeTestCase):
 		# ADR-044 Amendment 1 (CHG-009, ADR-048): the closed key set gains `bot_status`
 		# CHG-019: + viewer, who may click the buttons
 		self.assertEqual(
-			set(result), {"ticket", "ai_fields", "messages", "proposals", "bot_status", "viewer"}
+			set(result), {"ticket", "ai_fields", "messages", "proposals", "bot_status", "viewer", "grading"}
 		)
 		self.assertEqual(len(result["proposals"]), 1)
 		self.assertEqual(set(result["proposals"][0]), set(proposal_form.CARD_KEYS))
@@ -2298,7 +2299,7 @@ class TestPanelBotStatus(FrappeTestCase):
 		status = result["bot_status"]
 		# CHG-019: + viewer, who may click the buttons
 		self.assertEqual(
-			set(result), {"ticket", "ai_fields", "messages", "proposals", "bot_status", "viewer"}
+			set(result), {"ticket", "ai_fields", "messages", "proposals", "bot_status", "viewer", "grading"}
 		)
 		self.assertEqual(set(status), STATUS_KEYS)
 		self.assertEqual([set(line) for line in status["lines"]], [LINE_KEYS] * len(status["lines"]))

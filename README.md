@@ -109,7 +109,16 @@ Một quyết định được rút lại thì bài của nó ngừng được d
 
 Bot chỉ xét 500 bài đang dùng mới nhất.
 
-**Đợt 2 (sau này).** Bài do bot tự soạn từ phiếu đã đóng (chờ duyệt), bản tóm tắt hằng tháng kèm đề xuất cải tiến, báo cáo mức dùng bài học và độ chính xác khi có và không có bài học.
+**Chấm "Hướng xử lý".** Phiếu đã xong (Resolved hoặc Closed, đóng bằng cách nào cũng vậy) mà có hướng xử lý của bot thì cuối luồng tin trong ngăn "Trao đổi với bot" hiện câu hỏi "Hướng xử lý của bot trên phiếu này đúng không?" với ba nút `Đúng`, `Một phần`, `Sai`. Không bắt buộc: chưa chấm vẫn đóng phiếu được.
+
+- Ai chấm: người được giao phiếu (kể cả tự nhận hoặc do bot giao) và người có role `ERP AI Instructor`. Chấm lại được bất cứ lúc nào.
+- `Một phần` và `Sai` cần ghi cách xử lý đúng (tối đa 500 ký tự).
+- `Sai` tạo một bài học nguồn `Người sửa`: `Đang dùng` nếu người chấm có thẩm quyền trên phiếu, không thì `Chờ duyệt`. Đổi `Sai` sang kết quả khác thì bài ngừng được dùng; chấm `Sai` lại thì bài được dùng lại với nội dung mới.
+- Mỗi phiếu một dòng trong `ERP AI Resolution Grade`. Bot viết hướng xử lý khác sau khi chấm thì phiếu tính là chưa chấm.
+
+**Báo cáo.** `ERP AI Accuracy`, ô "Xem theo": "Hướng xử lý của bot" cho số phiếu đúng, một phần, sai và chưa chấm theo đầu mục; "Có và không có bài học" so độ đúng của phân loại và của hướng xử lý giữa phiếu có và không có bài học. Hai nhóm là các phiếu khác nhau nên chênh lệch chỉ là dấu hiệu, và chỉ hiện khi mỗi nhóm có ít nhất 30 phiếu có nhãn hoặc đã chấm.
+
+**Còn lại của đợt 2.** Bài do bot tự soạn từ phiếu đã đóng (chờ duyệt), bản tóm tắt hằng tháng kèm đề xuất cải tiến, báo cáo số lần dùng từng bài học.
 
 ### Định tuyến theo điểm
 

@@ -1,0 +1,105 @@
+{
+ "actions": [],
+ "autoname": "field:ticket",
+ "creation": "2026-12-22 09:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_grade",
+  "ticket",
+  "grade",
+  "note",
+  "hint",
+  "section_grader",
+  "graded_by",
+  "graded_at"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_grade",
+   "fieldtype": "Section Break",
+   "label": "Kết quả chấm"
+  },
+  {
+   "description": "Hệ thống tự ghi: phiếu được chấm, không sửa được. Mỗi phiếu một dòng; xóa phiếu thì dòng này bị xóa theo.",
+   "fieldname": "ticket",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Phiếu",
+   "options": "HD Ticket",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "Hệ thống tự ghi theo nút người xử lý bấm trong ngăn trao đổi với bot, không sửa được ở đây: hướng xử lý của bot là Đúng, Một phần hay Sai.",
+   "fieldname": "grade",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Hướng xử lý của bot",
+   "options": "Đúng\nMột phần\nSai",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: cách xử lý đúng do người chấm nêu, tối đa 500 ký tự, đã che khóa và mật khẩu, không sửa được. Bắt buộc khi chấm Một phần hoặc Sai.",
+   "fieldname": "note",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Cách xử lý đúng",
+   "read_only": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: hướng xử lý của bot lúc được chấm, đã che khóa và mật khẩu, không sửa được. Bot đổi hướng xử lý sau đó thì phiếu cần chấm lại.",
+   "fieldname": "hint",
+   "fieldtype": "Small Text",
+   "label": "Hướng xử lý được chấm",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_grader",
+   "fieldtype": "Section Break",
+   "label": "Người chấm"
+  },
+  {
+   "description": "Hệ thống tự ghi: tài khoản của người chấm gần nhất, không sửa được.",
+   "fieldname": "graded_by",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Người chấm",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: thời điểm chấm gần nhất, không sửa được.",
+   "fieldname": "graded_at",
+   "fieldtype": "Datetime",
+   "label": "Chấm lúc",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-22 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ERP AI agent",
+ "name": "ERP AI Resolution Grade",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "ERP AI Instructor"
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

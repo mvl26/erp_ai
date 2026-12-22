@@ -462,6 +462,25 @@ DOCTYPE_CONFIG = {
 			("section_origin", "Nguồn và người quyết", "lesson_source"),
 		),
 	},
+	# FEAT-008 batch 2: a person's grade of the bot's "Hướng xử lý"; written by the panel's click only.
+	"ERP AI Resolution Grade": {
+		"folder": "erp_ai_resolution_grade",
+		"field_count": 6,
+		"phrases": {
+			"ticket": ("phiếu", "xóa phiếu"),
+			"grade": ("Đúng", "Một phần", "Sai", "ngăn trao đổi"),
+			"note": ("500 ký tự", "che khóa", "Bắt buộc"),
+			"hint": ("lúc được chấm", "chấm lại"),
+			"graded_by": ("tài khoản", "gần nhất"),
+			"graded_at": ("thời điểm", "gần nhất"),
+		},
+		"section_count": 2,
+		"read_only_fields": ("ticket", "grade", "note", "hint", "graded_by", "graded_at"),
+		"sections": (
+			("section_grade", "Kết quả chấm", "ticket"),
+			("section_grader", "Người chấm", "graded_by"),
+		),
+	},
 	# FEAT-008: one step in the history of a lesson (child of ERP AI Lesson), system-written.
 	"ERP AI Lesson Event": {
 		"folder": "erp_ai_lesson_event",

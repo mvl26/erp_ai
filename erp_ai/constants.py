@@ -81,6 +81,8 @@ PANEL_METHODS = (
 	# CHG-022: "Gỡ" (what would be undone of the bot's work) and "Gỡ và làm lại" under the bot's result.
 	"erp_ai.ticket_panel.undo_preview",
 	"erp_ai.ticket_panel.undo_work",
+	# FEAT-008 batch 2: Đúng / Một phần / Sai for the bot's "Hướng xử lý" on a done ticket.
+	"erp_ai.ticket_panel.grade_resolution",
 )
 # CHG-019: the page script's second whitelist, the Miyano bot's support chat (erp_ai/support_chat.py).
 SUPPORT_CHAT_METHODS = (
@@ -132,6 +134,13 @@ LESSON_SOURCE_RESOLVED = "Phiếu đã giải quyết"
 LESSON_SOURCE_TEACHING = "Người dạy"
 LESSON_SOURCE_OUTCOME = "Kết quả duyệt và rà soát"
 LESSON_STEPS = ("Tạo", "Cập nhật", "Duyệt", "Từ chối", "Tắt", "Bật")
+
+# FEAT-008 batch 2: a person's grade of the bot's "Hướng xử lý", one row per done ticket.
+GRADE_DOCTYPE = "ERP AI Resolution Grade"
+GRADE_RIGHT = "Đúng"
+GRADE_PARTIAL = "Một phần"
+GRADE_WRONG = "Sai"
+GRADES = (GRADE_RIGHT, GRADE_PARTIAL, GRADE_WRONG)
 
 # CHG-009 (design 2, 3.8; ADR-048): the run_event row of ERP AI Log, its event codes, the codes of a refused call
 # or an early stop, how long a received call may wait, the Error Log title of a failed event write.

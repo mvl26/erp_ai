@@ -172,8 +172,8 @@ doc_events = {
 	},
 }
 
-# Deleting a ticket must not be blocked by its audit-log rows (the log is kept), its bot messages or lessons
-ignore_links_on_delete = ["ERP AI Log", "ERP AI Message", "ERP AI Lesson"]
+# Deleting a ticket must not be blocked by its audit-log rows (the log is kept), its bot messages, lessons or grade
+ignore_links_on_delete = ["ERP AI Log", "ERP AI Message", "ERP AI Lesson", "ERP AI Resolution Grade"]
 
 # Scheduled Tasks
 # ---------------

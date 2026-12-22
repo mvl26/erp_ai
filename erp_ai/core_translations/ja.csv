@@ -138,7 +138,7 @@ Clear,クリア
 Clear Sort,並べ替えをクリア
 Clearance Date,決済日
 Click table to edit,表をクリックして編集
-Client Script,クライアントスクリプト
+Client Script,Client Script
 Close,閉じる
 Closed,クローズ
 Code,コード
@@ -339,8 +339,8 @@ Get Items From,品目の取得元
 Getting Started,はじめに
 Global,グローバル
 Go to pinned comment {0},ピン留めしたコメント {0} へ移動
-Google Calendar,Google カレンダー
-Google Contacts,Google コンタクト
+Google Calendar,Google Calendar
+Google Contacts,Google Contacts
 Grand Total,総合計
 Gray,グレー
 Gross Profit,売上総利益
@@ -410,7 +410,7 @@ Job Card,作業票
 John Doe,山田 太郎
 "John, Jane, Doe","山田, 佐藤, 鈴木"
 Journal Entry,仕訳
-Kanban Board,カンバンボード
+Kanban Board,Kanban Board
 Key,キー
 Knowledge,ナレッジ
 Knowledge Base,ナレッジベース
@@ -637,7 +637,7 @@ Received Qty,受入数量
 Recent Tickets,最近のチケット
 Reconciled,消込済み
 Reference,参照
-Reference DocType,参照文書タイプ
+Reference DocType,参照DocType
 Reference Document,参照文書
 Reference Document Type,参照文書タイプ
 Reference Name,参照名
@@ -902,7 +902,7 @@ Voucher No,伝票番号
 Voucher Type,伝票種別
 Warehouse Type,倉庫種別
 Warning,警告
-Web Form,Webフォーム
+Web Form,Web Form
 Website,Webサイト
 Website Manager,Website Manager
 Wednesday,水曜日
@@ -914,7 +914,7 @@ Withdrawal,出金
 Work Order,製造指示
 Workflow,ワークフロー
 Working,処理中
-Workspace,ワークスペース
+Workspace,Workspace
 Workspace Manager,Workspace Manager
 Workstation,作業場
 Workstation Type,作業場タイプ

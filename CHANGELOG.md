@@ -33,6 +33,7 @@ Mọi thay đổi đáng chú ý của app `erp_ai` được ghi ở đây. Đ�
 - Ô chỉ đọc `privilege_alert_checked_until` trên `ERP AI Setting` (nhóm cảnh báo, sau `alert_recipients`): mốc "đã báo tới đâu" của cảnh báo phân quyền hằng ngày, chỉ job ghi, người lưu form không đổi được. Single nên không đổi bảng; cần `bench migrate` để form có ô này (FEAT-005)
 
 ### Changed
+- Tiếng Nhật giữ nguyên tiếng Anh cho thuật ngữ Frappe và tên dịch vụ Google trong `erp_ai/core_translations/ja.csv`: Workspace, Kanban Board, Web Form, Client Script, Google Calendar, Google Contacts, và chữ DocType trong "Reference DocType" (参照DocType). Trước đó là ワークスペース, カンバンボード, Webフォーム, クライアントスクリプト, Google カレンダー, Google コンタクト, 参照文書タイプ. Patch `chg026_ja_keep_frappe_terms` sửa bản ghi `Translation` trên site đã gieo, nếu bản ghi còn đúng chữ CHG-024 gieo; bản ghi người đã sửa giữ nguyên. Cần `bench migrate` (CHG-026)
 - Độ tin cậy phân loại có thang và chỉ còn một nguồn (CHG-025):
   - Prompt phân loại nêu thang 5 mức cho số % (90-100, 80-89, 70-79, 50-69, 0-49), mỗi mức kèm dấu hiệu nhận biết. Số này chỉ nói về đầu mục (nhóm do hệ thống chọn theo đầu mục), không hạ vì việc khó hay thiếu thông tin để làm.
   - Chữ Cao / Trung bình / Thấp do hệ thống suy từ số: Cao từ 80, Trung bình từ 50, Thấp dưới 50. Model không tự khai chữ nữa, nên không còn phiếu ghi "Cao" cạnh 55%, và không còn câu trả lời "Thấp" kèm 95%. Bước lập luận (`set_classification`) không ghi độ tin cậy.

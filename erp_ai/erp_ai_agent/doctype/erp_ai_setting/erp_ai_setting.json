@@ -789,7 +789,7 @@
    "fieldname": "monthly_reviewers",
    "fieldtype": "Small Text",
    "label": "Người rà soát tháng",
-   "description": "Mỗi dòng một tài khoản (email đăng nhập) nhận thông báo danh sách rà soát tháng. Để trống thì danh sách vẫn được tạo nhưng không thông báo. Tài khoản không có hoặc đang tắt thì không lưu được."
+   "description": "Mỗi dòng một tài khoản (email đăng nhập) nhận thông báo danh sách rà soát tháng và email tóm tắt tháng. Để trống thì cả hai vẫn được tạo nhưng không ai được báo. Tài khoản không có hoặc đang tắt thì không lưu được."
   },
   {
    "fieldname": "review_sample_size",

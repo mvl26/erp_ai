@@ -186,6 +186,7 @@ scheduler_events = {
 		"0 8 * * *": ["erp_ai.schedules.enqueue_daily_report"],
 		"0 8 * * 1": ["erp_ai.schedules.enqueue_weekly_kpi"],
 		"0 8 1 * *": ["erp_ai.schedules.enqueue_monthly_review"],
+		"30 8 1 * *": ["erp_ai.schedules.enqueue_month_summary"],
 		# FEAT-007 U6b (ADR-033 QĐ 6, U6b-fixes Sửa 14): the light silent-F scan runs as the cron job itself
 		"0 * * * *": ["erp_ai.agent.lifecycle.scan_silent_f_tickets"],
 	},

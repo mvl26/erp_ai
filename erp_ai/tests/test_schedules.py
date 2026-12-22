@@ -11,11 +11,14 @@ CRON = {
 	"0 8 * * *": ("erp_ai.schedules.enqueue_daily_report", "enqueue_daily_report_job"),
 	"0 8 * * 1": ("erp_ai.schedules.enqueue_weekly_kpi", "enqueue_weekly_kpi_job"),
 	"0 8 1 * *": ("erp_ai.schedules.enqueue_monthly_review", "enqueue_monthly_review_job"),
+	# FEAT-008 batch 2: the summary of the month before, after the review list.
+	"30 8 1 * *": ("erp_ai.schedules.enqueue_month_summary", "enqueue_month_summary_job"),
 }
 JOB_TARGETS = (
 	"erp_ai.agent.daily_report.run_daily_report",
 	"erp_ai.agent.kpi.run_weekly_kpi",
 	"erp_ai.agent.monthly_review.run_monthly_review",
+	"erp_ai.agent.month_summary.run_month_summary",
 )
 
 

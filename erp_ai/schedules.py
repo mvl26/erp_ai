@@ -13,3 +13,7 @@ def enqueue_weekly_kpi() -> None:
 
 def enqueue_monthly_review() -> None:
 	queue.enqueue_monthly_review_job()
+
+
+def enqueue_month_summary() -> None:
+	queue.enqueue_month_summary_job()

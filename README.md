@@ -126,7 +126,18 @@ Bot chỉ xét 500 bài đang dùng mới nhất.
 
 **Báo cáo.** `ERP AI Accuracy`, ô "Xem theo": "Hướng xử lý của bot" cho số phiếu đúng, một phần, sai và chưa chấm theo đầu mục; "Có và không có bài học" so độ đúng của phân loại và của hướng xử lý giữa phiếu có và không có bài học. Hai nhóm là các phiếu khác nhau nên chênh lệch chỉ là dấu hiệu, và chỉ hiện khi mỗi nhóm có ít nhất 30 phiếu có nhãn hoặc đã chấm.
 
-**Còn lại của đợt 2.** Bản tóm tắt hằng tháng kèm đề xuất cải tiến, báo cáo số lần dùng từng bài học.
+**Tóm tắt tháng và đề xuất cải thiện.** 08:30 ngày 1, hệ thống ghi một bản `ERP AI Month Summary` (`SUM-YYYY-MM`) cho tháng trước: số phiếu, tỷ lệ phân loại đúng (cùng cách tính với `ERP AI Accuracy`) và của tháng liền trước, kết quả chấm hướng xử lý, bài học, chi phí. Các số về phiếu do code đếm, không gọi model; phiếu bot không được đọc thì không được đếm (riêng chi phí là tổng của tháng). `monthly_reviewers` nhận email tóm tắt.
+
+Kèm theo là các đề xuất `ERP AI Improvement` ở trạng thái `Chờ duyệt`, chỉ tạo khi `lessons_enabled` đang bật:
+
+| Đề xuất | Khi nào | Duyệt thì |
+|---|---|---|
+| Thêm bài học | Người sửa cùng một lỗi (cùng trường, cùng giá trị bot chọn, cùng giá trị đúng) ở từ 3 phiếu trong tháng | Thành một bài học `Đang dùng`; người duyệt sửa được câu chữ trước |
+| Tắt bài học | Một bài dùng ở từ 5 phiếu trong tháng mà ít nhất một nửa bị người sửa phân loại | Bài chuyển sang `Đã tắt` |
+
+Người duyệt bài học bấm "Duyệt" hoặc "Từ chối" trên form; chưa duyệt thì không có gì thay đổi. Đề xuất đang chờ, hoặc đã duyệt mà bài còn dùng, thì tháng sau không nêu lại; đề xuất bị từ chối có thể trở lại nếu lỗi còn lặp. Các ngưỡng nằm trong `agent/policy.py`.
+
+**Còn lại của đợt 2.** Báo cáo số lần dùng từng bài học.
 
 ### Định tuyến theo điểm
 

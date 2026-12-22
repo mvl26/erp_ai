@@ -391,6 +391,11 @@ class TestEnqueueScheduledJobs(FrappeTestCase):
 				"erp_ai.agent.monthly_review.run_monthly_review",
 				"erp_ai::monthly_review",
 			),
+			(
+				"enqueue_month_summary_job",
+				"erp_ai.agent.month_summary.run_month_summary",
+				"erp_ai::month_summary",
+			),
 		)
 		self.assertEqual(getattr(queue, "SCHEDULED_JOB_TIMEOUT_S", None), 1200)
 		for function_name, target, job_id in cases:

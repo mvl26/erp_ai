@@ -2042,12 +2042,6 @@ msgstr ""
 msgid "Mỗi dòng một fieldname của DocType đích mà bot được đổi. Chỉ dùng cho Đổi trường, khi đó cần ít nhất một dòng; hành động khác để trống."
 msgstr ""
 
-#. Description of the 'Người rà soát tháng' (Small Text) field in DocType 'ERP
-#. AI Setting'
-#: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Mỗi dòng một tài khoản (email đăng nhập) nhận thông báo danh sách rà soát tháng. Để trống thì danh sách vẫn được tạo nhưng không thông báo. Tài khoản không có hoặc đang tắt thì không lưu được."
-msgstr ""
-
 #. Description of the 'Báo cáo bot được chạy' (Small Text) field in DocType
 #. 'ERP AI Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
@@ -4398,3 +4392,225 @@ msgstr ""
 
 msgid "ERP AI Resolution Grade"
 msgstr "ERP AI chấm hướng xử lý"
+
+msgid "Bot dùng bài khi phiếu mới có từ trùng với ô này."
+msgstr ""
+
+msgid "Bot đang tắt việc học, hoặc nội dung bài học trống"
+msgstr ""
+
+msgid "Bài học chờ duyệt"
+msgstr ""
+
+msgid "Bài học mới trong tháng"
+msgstr ""
+
+msgid "Bài học và chi phí"
+msgstr ""
+
+msgid "Bản tóm tắt tháng do hệ thống tạo, không sửa được"
+msgstr ""
+
+msgid "Bằng chứng"
+msgstr ""
+
+msgid "Chi phí model (USD)"
+msgstr ""
+
+msgid "Chưa chấm"
+msgstr ""
+
+msgid "Chấm Một phần"
+msgstr ""
+
+msgid "Chấm Sai"
+msgstr ""
+
+msgid "Chấm Đúng"
+msgstr ""
+
+msgid "Chỉ người duyệt bài học quyết được đề xuất cải thiện"
+msgstr ""
+
+msgid "Cần nhập nội dung bài học"
+msgstr ""
+
+msgid "Duyệt và thêm bài học"
+msgstr ""
+
+msgid "ERP AI Improvement"
+msgstr "ERP AI đề xuất cải thiện"
+
+msgid "ERP AI Month Summary"
+msgstr "ERP AI tóm tắt tháng"
+
+msgid "Hệ thống tự ghi: Chờ duyệt, Đã duyệt, Bị từ chối hoặc Hết hiệu lực, không sửa được. Quyết bằng nút Duyệt hoặc Từ chối; chưa duyệt thì không có gì thay đổi."
+msgstr ""
+
+msgid "Hệ thống tự ghi: Thêm bài học khi bot lặp một lỗi phân loại; Tắt bài học khi một bài được dùng mà phiếu hay bị sửa, không sửa được."
+msgstr ""
+
+msgid "Hệ thống tự ghi: bài học được tạo khi duyệt, hoặc bài học sẽ bị tắt, không sửa được."
+msgstr ""
+
+msgid "Hệ thống tự ghi: bản tóm tắt tháng sinh ra đề xuất này, không sửa được."
+msgstr ""
+
+msgid "Hệ thống tự ghi: khóa chống ghi trùng cho cùng một tháng, không sửa được."
+msgstr ""
+
+msgid "Hệ thống tự ghi: khóa để tháng sau không đề xuất lại điều đang chờ quyết, không sửa được."
+msgstr ""
+
+msgid "Hệ thống tự ghi: lỗi lặp lại hoặc bài học kém đã đếm được, không sửa được."
+msgstr ""
+
+msgid "Hệ thống tự ghi: mã và tiêu đề các phiếu, tối đa 20 phiếu, đã che khóa và mật khẩu, không sửa được."
+msgstr ""
+
+msgid "Hệ thống tự ghi: ngày cuối của tháng được tóm tắt, không sửa được."
+msgstr ""
+
+msgid "Hệ thống tự ghi: ngày đầu của tháng được tóm tắt, không sửa được."
+msgstr ""
+
+msgid "Hệ thống tự ghi: nội dung bài học sẽ được thêm hoặc sẽ bị tắt. Trên form không sửa được; khi thêm bài học, người duyệt sửa trong hộp thoại Duyệt."
+msgstr ""
+
+msgid "Hệ thống tự ghi: số bài học tạo trong tháng, mọi nguồn và trạng thái, không sửa được."
+msgstr ""
+
+msgid "Hệ thống tự ghi: số bài học đang Chờ duyệt lúc tóm tắt, không sửa được."
+msgstr ""
+
+msgid "Hệ thống tự ghi: số phiếu có lần phân loại đầu tiên trong tháng, không sửa được."
+msgstr ""
+
+msgid "Hệ thống tự ghi: số phiếu có nhãn mà bot chọn đúng cả loại, nhóm và ưu tiên, không sửa được."
+msgstr ""
+
+msgid "Hệ thống tự ghi: số phiếu có phân loại do người chọn để so với bot, không sửa được. Phiếu không ai sửa thì không có nhãn."
+msgstr ""
+
+msgid "Hệ thống tự ghi: số phiếu làm bằng chứng, không sửa được."
+msgstr ""
+
+msgid "Hệ thống tự ghi: số phiếu mà lần phân loại đầu tiên có dùng ít nhất một bài học, không sửa được."
+msgstr ""
+
+msgid "Hệ thống tự ghi: số phiếu tạo trong tháng mà bot được đọc, không sửa được. Phiếu thuộc nhóm loại trừ hoặc có cờ không dùng AI không được đếm ở bất kỳ ô nào."
+msgstr ""
+
+msgid "Hệ thống tự ghi: số phiếu tạo trong tháng đã Resolved hoặc Closed lúc tóm tắt, không sửa được."
+msgstr ""
+
+msgid "Hệ thống tự ghi: số phiếu xong bị người chấm Sai, không sửa được."
+msgstr ""
+
+msgid "Hệ thống tự ghi: số phiếu xong có hướng xử lý của bot mà chưa ai chấm, không sửa được."
+msgstr ""
+
+msgid "Hệ thống tự ghi: số phiếu xong được người chấm Một phần, không sửa được."
+msgstr ""
+
+msgid "Hệ thống tự ghi: số phiếu xong được người chấm Đúng, không sửa được."
+msgstr ""
+
+msgid "Hệ thống tự ghi: số đề xuất tạo ra từ tháng này, không sửa được. Xem và quyết từng đề xuất ở mục liên kết ERP AI Improvement."
+msgstr ""
+
+msgid "Hệ thống tự ghi: tháng được tóm tắt, dạng YYYY-MM, không sửa được. Mỗi tháng một dòng, tạo lúc 08:30 ngày 1 cho tháng trước."
+msgstr ""
+
+msgid "Hệ thống tự ghi: thời điểm duyệt hoặc từ chối, không sửa được. Để trống nếu chưa ai quyết."
+msgstr ""
+
+msgid "Hệ thống tự ghi: tài khoản người duyệt hoặc từ chối, không sửa được. Để trống nếu chưa ai quyết."
+msgstr ""
+
+msgid "Hệ thống tự ghi: tình huống của bài học, lấy từ tiêu đề các phiếu; bot chỉ dùng bài khi phiếu mới có từ trùng với ô này. Trên form không sửa được; khi thêm bài học, người duyệt sửa trong hộp thoại Duyệt."
+msgstr ""
+
+msgid "Hệ thống tự ghi: tổng chi phí gọi model của tháng, đơn vị USD, theo ERP AI Log, không sửa được."
+msgstr ""
+
+msgid "Hệ thống tự ghi: tỷ lệ đúng của tháng liền trước để so sánh, không sửa được. Để trống khi tháng đó chưa có phiếu có nhãn."
+msgstr ""
+
+msgid "Hệ thống tự ghi: tỷ lệ đúng trên phiếu có nhãn, cùng cách tính với báo cáo ERP AI Accuracy, không sửa được. Để trống khi chưa có phiếu có nhãn. Tỷ lệ có thể thấp hơn thực tế vì phiếu không ai sửa không được tính."
+msgstr ""
+
+msgid "Khóa nội dung"
+msgstr ""
+
+msgid "Loại đề xuất"
+msgstr ""
+
+msgid "Mỗi dòng một tài khoản (email đăng nhập) nhận thông báo danh sách rà soát tháng và email tóm tắt tháng. Để trống thì cả hai vẫn được tạo nhưng không ai được báo. Tài khoản không có hoặc đang tắt thì không lưu được."
+msgstr ""
+
+msgid "Người quyết"
+msgstr ""
+
+msgid "Phiếu bot phân loại đúng"
+msgstr ""
+
+msgid "Phiếu bot đã phân loại"
+msgstr ""
+
+msgid "Phiếu có dùng bài học"
+msgstr ""
+
+msgid "Phiếu có nhãn của người"
+msgstr ""
+
+msgid "Phiếu làm bằng chứng"
+msgstr ""
+
+msgid "Phiếu tạo trong tháng"
+msgstr ""
+
+msgid "Phiếu và phân loại"
+msgstr ""
+
+msgid "Phiếu đã xong"
+msgstr ""
+
+msgid "Phân loại đúng"
+msgstr ""
+
+msgid "Phân loại đúng tháng trước đó"
+msgstr ""
+
+msgid "Số đề xuất cải thiện"
+msgstr ""
+
+msgid "Thao tác với đề xuất cải thiện không hợp lệ"
+msgstr ""
+
+msgid "Thay đổi khi duyệt"
+msgstr ""
+
+msgid "Tháng tóm tắt"
+msgstr ""
+
+msgid "Thêm bài học"
+msgstr ""
+
+msgid "Tóm tắt tháng"
+msgstr ""
+
+msgid "Tắt bài học"
+msgstr ""
+
+msgid "Tắt bài học này? Bot sẽ không dùng bài từ lần chạy sau."
+msgstr ""
+
+msgid "Từ chối đề xuất này? Không có gì thay đổi."
+msgstr ""
+
+msgid "Đề xuất cải thiện chỉ đổi được qua nút trên form"
+msgstr ""
+
+msgid "Đề xuất này đã được quyết: {0}"
+msgstr ""

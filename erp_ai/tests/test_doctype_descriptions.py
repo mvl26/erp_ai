@@ -730,6 +730,255 @@ DOCTYPE_CONFIG = {
 			("section_items", "Phiếu được chọn", "items"),
 		),
 	},
+	# FEAT-008 batch 2 (ADR-047), written by agent/month_summary.py only.
+	"ERP AI Month Summary": {
+		"folder": "erp_ai_month_summary",
+		"field_count": 19,
+		"phrases": {
+			"month": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"YYYY-MM",
+				"08:30",
+			),
+			"period_start": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"ngày đầu",
+			),
+			"period_end": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"ngày cuối",
+			),
+			"improvement_count": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"đề xuất",
+			),
+			"ticket_count": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"loại trừ",
+			),
+			"done_count": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"Resolved",
+			),
+			"classified_count": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"lần phân loại đầu tiên",
+			),
+			"labeled_count": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"do người chọn",
+			),
+			"correct_count": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"loại, nhóm và ưu tiên",
+			),
+			"accuracy": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"ERP AI Accuracy",
+				"Để trống",
+			),
+			"accuracy_before": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"tháng liền trước",
+			),
+			"hint_right": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"Đúng",
+			),
+			"hint_partial": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"Một phần",
+			),
+			"hint_wrong": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"Sai",
+			),
+			"hint_ungraded": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"chưa ai chấm",
+			),
+			"lessons_created": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"tạo trong tháng",
+			),
+			"lessons_pending": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"Chờ duyệt",
+			),
+			"lesson_ticket_count": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"ít nhất một bài học",
+			),
+			"cost_usd": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"USD",
+			),
+		},
+		"section_count": 4,
+		"read_only_fields": (
+			"month",
+			"period_start",
+			"period_end",
+			"improvement_count",
+			"ticket_count",
+			"done_count",
+			"classified_count",
+			"labeled_count",
+			"correct_count",
+			"accuracy",
+			"accuracy_before",
+			"hint_right",
+			"hint_partial",
+			"hint_wrong",
+			"hint_ungraded",
+			"lessons_created",
+			"lessons_pending",
+			"lesson_ticket_count",
+			"cost_usd",
+		),
+		"sections": (
+			(
+				"section_period",
+				"Tháng tóm tắt",
+				"month",
+			),
+			(
+				"section_tickets",
+				"Phiếu và phân loại",
+				"ticket_count",
+			),
+			(
+				"section_hints",
+				"Hướng xử lý của bot",
+				"hint_right",
+			),
+			(
+				"section_lessons",
+				"Bài học và chi phí",
+				"lessons_created",
+			),
+		),
+	},
+	# FEAT-008 batch 2 (ADR-047), written by agent/month_summary.py only.
+	"ERP AI Improvement": {
+		"folder": "erp_ai_improvement",
+		"field_count": 11,
+		"phrases": {
+			"improvement_status": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"chưa duyệt",
+				"Hết hiệu lực",
+			),
+			"improvement_kind": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"lặp một lỗi",
+				"Tắt bài học",
+			),
+			"summary": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"tóm tắt tháng",
+			),
+			"reason": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"đã đếm được",
+			),
+			"situation": (
+				"Hệ thống tự ghi",
+				"từ trùng",
+				"Duyệt",
+			),
+			"lesson_text": (
+				"Hệ thống tự ghi",
+				"sẽ bị tắt",
+				"Duyệt",
+			),
+			"lesson": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"khi duyệt",
+			),
+			"ticket_count": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"bằng chứng",
+			),
+			"evidence": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"20 phiếu",
+				"che khóa",
+			),
+			"reviewed_by": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"tài khoản",
+			),
+			"reviewed_at": (
+				"Hệ thống tự ghi",
+				"không sửa được",
+				"thời điểm",
+			),
+		},
+		"section_count": 4,
+		"read_only_fields": (
+			"improvement_status",
+			"improvement_kind",
+			"summary",
+			"reason",
+			"situation",
+			"lesson_text",
+			"lesson",
+			"ticket_count",
+			"evidence",
+			"reviewed_by",
+			"reviewed_at",
+		),
+		"sections": (
+			(
+				"section_proposal",
+				"Đề xuất",
+				"improvement_status",
+			),
+			(
+				"section_change",
+				"Thay đổi khi duyệt",
+				"situation",
+			),
+			(
+				"section_evidence",
+				"Bằng chứng",
+				"ticket_count",
+			),
+			(
+				"section_decision",
+				"Người quyết",
+				"reviewed_by",
+			),
+		),
+	},
 }
 
 # FEAT-004 design 2.4: exact contract of the code-change block of ERP AI Setting.

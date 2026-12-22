@@ -4261,3 +4261,135 @@ msgstr "優先度"
 msgid "Ưu tiên dự đoán"
 msgstr "予測優先度"
 
+msgid "Chưa phân loại"
+msgstr "未分類"
+
+msgid "Chấm lúc"
+msgstr "評価日時"
+
+msgid "Chấm lại"
+msgstr "再評価"
+
+msgid "Chỉ chấm được bằng nút trong ngăn trao đổi với bot"
+msgstr "評価はボットとのやり取りパネルのボタンからのみ行えます"
+
+msgid "Chỉ chấm được khi phiếu đã xong và có hướng xử lý của bot."
+msgstr "評価できるのは、チケットが完了し、ボットの対応方針がある場合だけです。"
+
+msgid "Chỉ người được giao phiếu hoặc người có vai trò ERP AI Instructor được chấm hướng xử lý."
+msgstr "対応方針を評価できるのは、チケットの担当者または ERP AI Instructor ロールを持つ人だけです。"
+
+msgid "Cách xử lý đúng"
+msgstr "正しい対応方法"
+
+#, python-brace-format
+msgid "Cách xử lý đúng dài quá {0} ký tự."
+msgstr "正しい対応方法が {0} 文字を超えています。"
+
+msgid "Cách xử lý đúng là gì? (bắt buộc, tối đa 500 ký tự)"
+msgstr "正しい対応方法は何ですか？（必須、500 文字以内）"
+
+msgid "Có bài học"
+msgstr "学習ルールあり"
+
+msgid "Có nhãn / đã chấm"
+msgstr "ラベルあり / 評価済み"
+
+msgid "Có và không có bài học"
+msgstr "学習ルールの有無"
+
+msgid "Hãy ghi cách xử lý đúng khi chấm Một phần hoặc Sai."
+msgstr "「一部正しい」または「誤り」と評価する場合は、正しい対応方法を入力してください。"
+
+msgid "Hướng xử lý của bot"
+msgstr "ボットの対応方針"
+
+msgid "Hướng xử lý của bot trên phiếu này đúng không?"
+msgstr "このチケットに対するボットの対応方針は正しかったですか？"
+
+msgid "Hướng xử lý của bot đã được chấm:"
+msgstr "ボットの対応方針の評価："
+
+msgid "Hướng xử lý được chấm"
+msgstr "評価した対応方針"
+
+msgid "Hệ thống tự ghi theo nút người xử lý bấm trong ngăn trao đổi với bot, không sửa được ở đây: hướng xử lý của bot là Đúng, Một phần hay Sai."
+msgstr "担当者がボットとのやり取りパネルで押したボタンに応じてシステムが記録します。ここでは編集できません。ボットの対応方針が正しいか、一部正しいか、誤りかを示します。"
+
+msgid "Hệ thống tự ghi: cách xử lý đúng do người chấm nêu, tối đa 500 ký tự, đã che khóa và mật khẩu, không sửa được. Bắt buộc khi chấm Một phần hoặc Sai."
+msgstr "システムが記録します：評価者が入力した正しい対応方法。500 文字以内で、キーとパスワードは伏せられ、編集できません。「一部正しい」または「誤り」の場合は必須です。"
+
+msgid "Hệ thống tự ghi: hướng xử lý của bot lúc được chấm, đã che khóa và mật khẩu, không sửa được. Bot đổi hướng xử lý sau đó thì phiếu cần chấm lại."
+msgstr "システムが記録します：評価時点のボットの対応方針。キーとパスワードは伏せられ、編集できません。その後ボットが方針を変えた場合は、再評価が必要です。"
+
+msgid "Hệ thống tự ghi: phiếu được chấm, không sửa được. Mỗi phiếu một dòng; xóa phiếu thì dòng này bị xóa theo."
+msgstr "システムが記録します：評価したチケット。編集できません。チケットごとに 1 行で、チケットを削除するとこの行も削除されます。"
+
+msgid "Hệ thống tự ghi: thời điểm chấm gần nhất, không sửa được."
+msgstr "システムが記録します：最後に評価した日時。編集できません。"
+
+msgid "Hệ thống tự ghi: tài khoản của người chấm gần nhất, không sửa được."
+msgstr "システムが記録します：最後に評価した人のアカウント。編集できません。"
+
+msgid "Không có bài học"
+msgstr "学習ルールなし"
+
+msgid "Không lưu được kết quả chấm; hãy thử lại."
+msgstr "評価を保存できませんでした。もう一度お試しください。"
+
+msgid "Kết quả chấm"
+msgstr "評価結果"
+
+msgid "Kết quả chấm không hợp lệ."
+msgstr "評価結果が無効です。"
+
+msgid "Lưu kết quả chấm"
+msgstr "評価を保存"
+
+msgid "Một phần"
+msgstr "一部正しい"
+
+msgid "Người chấm"
+msgstr "評価者"
+
+msgid "Người được giao phiếu hoặc người có vai trò ERP AI Instructor chấm."
+msgstr "チケットの担当者または ERP AI Instructor ロールを持つ人が評価します。"
+
+msgid "Phiếu chưa chấm"
+msgstr "未評価のチケット"
+
+#, python-brace-format
+msgid "Phiếu có và không có bài học là các phiếu khác nhau, nên chênh lệch chỉ là dấu hiệu, không chứng minh bài học làm bot đúng hơn. Chỉ hiện chênh lệch khi mỗi nhóm có ít nhất {0} phiếu có nhãn hoặc đã chấm."
+msgstr "学習ルールありとなしは別々のチケットなので、差は目安にすぎず、学習ルールによってボットの精度が上がった証明にはなりません。差は、各グループにラベルありまたは評価済みのチケットが {0} 件以上ある場合だけ表示します。"
+
+msgid "Phiếu đã chấm"
+msgstr "評価済みのチケット"
+
+msgid "Phân loại"
+msgstr "分類"
+
+msgid "Số phiếu"
+msgstr "チケット数"
+
+msgid "Tài khoản agent không được chấm hướng xử lý."
+msgstr "エージェントアカウントは対応方針を評価できません。"
+
+msgid "Tính phiếu tạo trong khoảng ngày, đã xong và có hướng xử lý của bot. Đúng (%) chỉ tính trên phiếu đã chấm; Một phần không tính là đúng."
+msgstr "期間内に作成され、完了済みでボットの対応方針があるチケットを集計します。正解率（%）は評価済みのチケットだけで計算し、「一部正しい」は正解に含めません。"
+
+#, python-brace-format
+msgid "{0} điểm %"
+msgstr "{0} %ポイント"
+
+#, python-brace-format
+msgid "{0}: có trừ không có bài học"
+msgstr "{0}：学習ルールあり − なし"
+
+msgid "Đo"
+msgstr "指標"
+
+msgid "Đúng (%)"
+msgstr "正解率（%）"
+
+msgid "ERP AI Resolution Grade"
+msgstr "ERP AI 対応方針の評価"

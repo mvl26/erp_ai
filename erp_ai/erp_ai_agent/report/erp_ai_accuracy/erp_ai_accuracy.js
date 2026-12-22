@@ -21,6 +21,8 @@ frappe.query_reports["ERP AI Accuracy"] = {
 			options: [
 				{ value: "category", label: __("Đầu mục") },
 				{ value: "confidence", label: __("Độ tin cậy") },
+				{ value: "resolution", label: __("Hướng xử lý của bot") },
+				{ value: "lessons", label: __("Có và không có bài học") },
 			],
 			default: "category",
 			reqd: 1,

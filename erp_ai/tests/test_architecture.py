@@ -34,6 +34,7 @@ from erp_ai.constants import (
 	AGENT_USER,
 	CHANGE_STATUS_APPLIED,
 	CHANGE_STATUS_PENDING,
+	GRADES,
 	LESSON_STATUS_ACTIVE,
 	PANEL_METHODS,
 	SCRIPT_METHODS,
@@ -405,7 +406,7 @@ STATUS_SCRIPT_REQUIRED = (
 	# CHG-008 T4 (design 4.3): the proposals section, between the thread and the error line, and the fixed texts.
 	# CHG-010: no separate proposals section; the cards sit in threadEl and proposalErrorEl follows it.
 	# CHG-009 design 4.1, 8.2 (A-7): the send box closes the panel; the indicator's slot moved into the status line.
-	r"threadEl,\s*proposalErrorEl,\s*errorEl,\s*formEl\s*\)",
+	r"threadEl,\s*gradeEl,\s*proposalErrorEl,\s*errorEl,\s*formEl\s*\)",
 	# CHG-010: console cards show the script and its result; cards are ordered with the messages by time.
 	# CHG-010 final review F-9: the label says the script runs as Administrator.
 	r'TEXT_CONSOLE_SCRIPT = \(\) =>\s+__\("Script sẽ chạy \(quyền Administrator\):"\)',
@@ -5810,7 +5811,7 @@ class TestArchitecture(unittest.TestCase):
 		self.assertTrue({(PANEL_FILE, "get_panel_data"), (PANEL_FILE, "send_message")} <= found, found)
 		self.assertEqual(check_whitelisted_methods_declare_http_methods(self.sources), [])
 
-	def test_ticket_panel_has_exactly_seven_whitelisted_methods(self):
+	def test_ticket_panel_has_exactly_eight_whitelisted_methods(self):
 		# ADR-044 QĐ 1 (CHG-008), CHG-017: the panel gains a decision method and a result method; POST only, no guest
 		# CHG-019 (panel buttons): and approve_steps, the "Cho bot làm" click
 		# CHG-022: and undo_preview / undo_work, the "Gỡ" and "Gỡ và làm lại" clicks
@@ -5821,6 +5822,7 @@ class TestArchitecture(unittest.TestCase):
 				"erp_ai.ticket_panel.decide_proposal",
 				"erp_ai.ticket_panel.decide_result",
 				"erp_ai.ticket_panel.get_panel_data",
+				"erp_ai.ticket_panel.grade_resolution",  # FEAT-008 batch 2
 				"erp_ai.ticket_panel.send_message",
 				"erp_ai.ticket_panel.undo_preview",
 				"erp_ai.ticket_panel.undo_work",
@@ -6425,6 +6427,25 @@ class TestArchitecture(unittest.TestCase):
 				self.assertIsNotNone(re.search(pattern, script), pattern)
 		# the same button, under the confirm (after "Chưa đạt") and under the open Tasks
 		self.assertEqual(script.count("viewer?.can_order && message?.undo_count > 0"), 2)
+
+	def test_status_script_grade_box_feat008(self):
+		# FEAT-008 batch 2: the grade of the bot's "Hướng xử lý", under the thread of a done ticket. A reload never
+		# wipes a note being typed, the click shares the panel's one lock, and a left ticket forgets the draft.
+		script = self.status_script()
+		for value in GRADES:
+			with self.subTest(value=value):
+				self.assertRegex(script, rf'const GRADE_\w+ = "{value}";')
+		for pattern in (
+			r'state\s*\.call\("erp_ai\.ticket_panel\.grade_resolution", \{ ticket, grade, note \}\)',
+			r"const sendGrade = [^;]*;\s*const ticket = state\.ticket;\s*if \(panel\.deciding \|\|",
+			r"panel\.gradeDraft\?\.ticket === state\.ticket",
+			r"panel\.undoPreview = undefined;\s*panel\.gradeDraft = undefined;",
+			r"refusalText\(error, TEXT_GRADE_FAILED\(\)\)",
+			# the note box is scrolled into view, clear of the send box
+			r"panel\.gradeEl\.lastElementChild\?\.scrollIntoView\(\{ block: \"nearest\" \}\);",
+		):
+			with self.subTest(pattern=pattern):
+				self.assertIsNotNone(re.search(pattern, script), pattern)
 
 	def test_status_script_constants_match_the_server_values(self):
 		# CHG-008 F-2: a drifting action or status value would fail every click or show the wrong buttons
@@ -8382,6 +8403,9 @@ class TestScannersCatchViolations(unittest.TestCase):
 			"def undo_preview(ticket):\n\treturn 1\n"
 			"@frappe.whitelist(methods=['POST'])\n"
 			"def undo_work(ticket, token):\n\treturn 1\n"
+			# FEAT-008 batch 2: + grade_resolution
+			"@frappe.whitelist(methods=['POST'])\n"
+			"def grade_resolution(ticket, grade, note):\n\treturn 1\n"
 		)
 	}
 
@@ -8395,6 +8419,7 @@ class TestScannersCatchViolations(unittest.TestCase):
 			'state.call("erp_ai.ticket_panel.approve_steps", {});\n'  # CHG-019 (panel buttons)
 			'state.call("erp_ai.ticket_panel.undo_preview", {});\n'  # CHG-022
 			'state.call("erp_ai.ticket_panel.undo_work", {});\n'  # CHG-022
+			'state.call("erp_ai.ticket_panel.grade_resolution", {});\n'  # FEAT-008 batch 2
 			'state.call("erp_ai.ticket_panel.send_message", {});'
 		)
 		self.assertEqual(check_call_allow_list(good, allowed, self.PANEL_SOURCES), [])

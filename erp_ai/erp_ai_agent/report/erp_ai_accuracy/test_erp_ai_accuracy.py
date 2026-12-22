@@ -10,7 +10,14 @@ from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, get_datetime, getdate, now_datetime
 from helpdesk.test_utils import make_ticket
 
-from erp_ai.constants import AGENT_USER, CATEGORIES, LOG_DOCTYPE, ROLE_AGENT, ROLE_INSTRUCTOR
+from erp_ai.constants import (
+	AGENT_USER,
+	CATEGORIES,
+	GRADE_DOCTYPE,
+	LOG_DOCTYPE,
+	ROLE_AGENT,
+	ROLE_INSTRUCTOR,
+)
 from erp_ai.erp_ai_agent.report.erp_ai_accuracy import erp_ai_accuracy
 from erp_ai.erp_ai_agent.report.erp_ai_accuracy.erp_ai_accuracy import (
 	GATE_MIN_ACCURACY,
@@ -785,6 +792,114 @@ class TestByConfidence(AccuracyTestCase):
 		frappe.set_user("Guest")
 		with self.assertRaises(frappe.PermissionError):
 			self._report()
+
+
+class TestResolutionAndLessons(AccuracyTestCase):
+	"""FEAT-008 batch 2: the grades of the bot's "Hướng xử lý", and both measures with and without a lesson."""
+
+	FIELDS = ("tickets", "labeled", "correct", "partial", "wrong", "accuracy_pct")
+
+	def setUp(self):
+		super().setUp()
+		read_as_vietnamese(self)
+		# Tickets made far ahead, so the site's own never fall in the range.
+		self.day = self.now + timedelta(days=4000)
+
+	def _ticket(self, grade=None, category=None, reason_lessons=None):
+		ticket = make_ticket(subject=f"{PREFIX}grade").name
+		values = {"creation": self.day, "status_category": "Resolved", "ai_resolution_hint": "Khởi động lại"}
+		frappe.db.set_value("HD Ticket", ticket, values, update_modified=False)
+		if grade:
+			doc = frappe.get_doc(
+				{"doctype": GRADE_DOCTYPE, "ticket": ticket, "grade": grade, "hint": "Khởi động lại"}
+			)
+			doc.flags.erp_ai_grade_store = True
+			doc.insert(ignore_permissions=True)
+		if category:
+			frappe.db.set_value(LOG_DOCTYPE, self._log(category, 1), "ticket", ticket, update_modified=False)
+		if reason_lessons is not None:
+			make_log_entry(entry_type="reason", ticket=ticket, lessons_used=reason_lessons)
+		return ticket
+
+	def _report(self, view, **filters):
+		day = getdate(self.day)
+		return execute({"from_date": day, "to_date": day, "view": view, **filters})
+
+	def _values(self, row):
+		return tuple(row[field] for field in self.FIELDS)
+
+	def _classified(self, lessons, correct, count=1):
+		labels = PREDICTED if correct else {**PREDICTED, "ticket_type": "T2"}
+		for _ in range(count):
+			values = {"created_labels": json.dumps(labels), "lessons_used": lessons}
+			frappe.db.set_value(LOG_DOCTYPE, self._log("A", 1), values, update_modified=False)
+
+	def test_grades_per_category(self):
+		self._ticket("Đúng", "A")
+		self._ticket("Một phần", "A")
+		self._ticket(None, "A")
+		self._ticket("Sai", "C")
+		self._ticket("Đúng")
+		columns, data, note, _chart, summary = self._report("resolution")
+		rows = {row["category"]: self._values(row) for row in data}
+		self.assertEqual(rows["A"], (3, 2, 1, 1, 0, 50.0))
+		self.assertEqual(rows["B"], (0, 0, 0, 0, 0, None))
+		self.assertEqual(rows["C"], (1, 1, 0, 0, 1, 0.0))
+		self.assertEqual(rows["Chưa phân loại"], (1, 1, 1, 0, 0, 100.0))
+		self.assertEqual(rows["Tổng"], (5, 4, 2, 1, 1, 50.0))
+		self.assertEqual([item["value"] for item in summary], ["4/30 (chưa đủ mẫu)", 1])
+		self.assertEqual([column["fieldname"] for column in columns], ["category", *self.FIELDS])
+		self.assertIn("Một phần không tính là đúng", note)
+
+	def test_no_done_ticket_gives_no_rows(self):
+		self.assertEqual(self._report("resolution")[1], [])
+
+	def test_with_and_without_lessons(self):
+		self._ticket("Đúng", reason_lessons=["AILSN-1"])
+		self._ticket("Sai", reason_lessons=[])
+		self._ticket("Một phần")
+		data = self._report("lessons")[1]
+		self.assertEqual(
+			[self._values(row) for row in data],
+			[
+				(0, 0, 0, None, 0, None),
+				(0, 0, 0, None, 0, None),
+				(1, 1, 1, 0, 0, 100.0),
+				(2, 2, 0, 1, 1, 0.0),
+			],
+		)
+
+	def test_classification_is_split_by_the_lessons_of_the_prediction_row(self):
+		self._classified('["AILSN-1"]', True)
+		self._classified('["AILSN-1"]', False)
+		self._classified("[]", False)
+		self._classified(None, True)
+		self._log("A", 1)  # nobody gave a label
+		data = self._report("lessons", **self._filters())[1]
+		self.assertEqual(
+			[(row["lessons"], self._values(row)) for row in data[:2]],
+			[
+				("Có bài học", (2, 2, 1, None, 1, 50.0)),
+				("Không có bài học", (3, 2, 1, None, 1, 50.0)),
+			],
+		)
+
+	def test_the_gap_waits_for_enough_tickets_in_both_groups(self):
+		self._classified('["AILSN-1"]', True, GATE_MIN_SAMPLE)
+		self._classified("[]", False, GATE_MIN_SAMPLE - 1)
+		gap = lambda: self._report("lessons", **self._filters())[4][0]["value"]  # noqa: E731
+		self.assertEqual(gap(), "chưa đủ mẫu (30/30, 29/30)")
+		self._classified("[]", True)
+		self.assertEqual(gap(), "+96.67 điểm %")
+
+	def test_nothing_in_the_range_gives_no_rows(self):
+		self.assertEqual(self._report("lessons")[1], [])
+
+	def test_permission_is_checked_in_each_view(self):
+		frappe.set_user("Guest")
+		for view in ("resolution", "lessons"):
+			with self.subTest(view=view), self.assertRaises(frappe.PermissionError):
+				self._report(view)
 
 
 class TestAccess(AccuracyTestCase):

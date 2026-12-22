@@ -728,6 +728,7 @@ LESSONS_CHARS_RANGE = (1300, 20000)
 DEFAULT_LESSONS_MAX = 5
 DEFAULT_LESSONS_CHARS = 2000
 LESSONS_ENABLED_FIELD = "lessons_enabled"
+LESSON_DRAFT_FIELD = "lesson_draft_enabled"
 LESSONS_MAX_FIELD = "lessons_max_per_request"
 LESSONS_CHARS_FIELD = "lessons_max_chars"
 LESSON_TEACH_MARKER_FIELD = "lesson_teach_marker"
@@ -770,6 +771,11 @@ def lesson_settings(settings) -> LessonSettings:
 def lessons_enabled() -> bool:
 	"""One value read of the lesson switch, for the sources that write lessons; missing means off."""
 	return bool(frappe.db.get_single_value(SETTING_DOCTYPE, LESSONS_ENABLED_FIELD))
+
+
+def lesson_draft_enabled() -> bool:
+	"""AC-4: the bot drafts a lesson from a done ticket only with both this switch and the lesson switch on."""
+	return lessons_enabled() and bool(frappe.db.get_single_value(SETTING_DOCTYPE, LESSON_DRAFT_FIELD))
 
 
 def lesson_teach_marker() -> str:

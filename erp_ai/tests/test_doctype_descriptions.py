@@ -23,10 +23,10 @@ VIETNAMESE_ACCENTS = re.compile(
 DOCTYPE_CONFIG = {
 	"ERP AI Setting": {
 		"folder": "erp_ai_setting",
-		# 2026-11-27 server_script_read_enabled (+1);
+		# FEAT-008 batch 2: lesson_draft_enabled (+1); 2026-11-27 server_script_read_enabled (+1);
 		# CHG-015: default_assignee (+1); CHG-011: tag_assignees (+1); CHG-010: console_enabled (+1); FEAT-008: lessons_enabled,
 		# lessons_max_per_request, lessons_max_chars, lesson_teach_marker (+4); base 77
-		"field_count": 85,
+		"field_count": 86,
 		"phrases": {
 			"enabled": ("Tắt", "4 đơn giá", "từ khóa kích hoạt"),
 			# FEAT-007 spec-addendum-3.md:88 (T64): from L2 up, ERP writes go through a proposal or a `Tự làm` row.
@@ -234,6 +234,7 @@ DOCTYPE_CONFIG = {
 			"prompt_revisions": ("Hệ thống tự ghi", "Không sửa được"),
 			# FEAT-008: the lesson store switch, its two caps and the teaching marker.
 			"lessons_enabled": ("bài học", "Tắt", "bài đã lưu vẫn giữ"),
+			"lesson_draft_enabled": ("Chờ duyệt", "một lần gọi model", "ngân sách tháng", "mặc định tắt"),
 			"lessons_max_per_request": ("từ 1 đến 20", "không lưu được", "Mặc định 5"),
 			"lessons_max_chars": ("từ 1300 đến 20000", "không lưu được", "Mặc định 2000"),
 			# The rule of a person with authority is active at once; a message of anyone else is ignored (no lesson).
@@ -524,6 +525,7 @@ DOCTYPE_CONFIG = {
 				"comment_mention",
 				"requester_reply",
 				"kb_draft",
+				"lesson_draft",
 				"support_chat",
 				"change_action",
 				"setting_save",
@@ -879,7 +881,7 @@ SETTING_LAYOUT = (
 			(
 				"section_lessons",
 				(
-					("lessons_enabled",),
+					("lessons_enabled", "lesson_draft_enabled"),
 					("lessons_max_per_request", "lessons_max_chars", "lesson_teach_marker"),
 				),
 			),
@@ -1299,6 +1301,7 @@ class TestDoctypeDescriptions(FrappeTestCase):
 				"prompt_digest",
 				"section_lessons",
 				"lessons_enabled",
+				"lesson_draft_enabled",
 				"lessons_max_per_request",
 				"lessons_max_chars",
 				"lesson_teach_marker",

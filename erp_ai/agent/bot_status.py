@@ -28,6 +28,7 @@ from erp_ai.constants import (
 	SKIP_LEVEL_L0,
 	SKIP_NOT_SENDABLE,
 	SKIP_PREFILLED,
+	TRIGGER_LESSON_DRAFT,
 )
 
 MAX_ROWS = 500
@@ -107,7 +108,12 @@ def panel_status(ticket: str, message_names: list[str], now: datetime | None = N
 	now = now or now_datetime()
 	rows = frappe.get_all(
 		LOG_DOCTYPE,
-		filters={"ticket": ticket, "entry_type": ("in", READ_ENTRY_TYPES)},
+		filters={
+			"ticket": ticket,
+			"entry_type": ("in", READ_ENTRY_TYPES),
+			# the lesson draft answers nobody: it is no run of the panel
+			"trigger": ("!=", TRIGGER_LESSON_DRAFT),
+		},
 		fields=["name", "entry_type", "stop_reason", "run_id", "creation"],
 		order_by="creation desc, name desc",
 		limit=MAX_ROWS,

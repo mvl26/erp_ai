@@ -1358,6 +1358,17 @@ msgstr "システムが自動で記録します。この状況でボットが覚
 msgid "Hệ thống tự ghi: đề xuất thay đổi đã sinh ra bài học (nếu có), không sửa được. Để trống nếu bài không đến từ đề xuất."
 msgstr "システムが自動で記録します。レッスンを生んだ変更提案（ある場合）で、編集できません。提案から生まれたレッスンでなければ空欄です。"
 
+#. Description of the 'Tự soạn bài học từ phiếu đã xong' (Check) field in
+#. DocType 'ERP AI Setting'
+#: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
+msgid "Cho bot tự soạn bài học khi phiếu xong. Bật thì mỗi phiếu chuyển sang Resolved hoặc Closed, bot đọc nội dung và trao đổi trên phiếu rồi soạn nhiều nhất một bài Chờ duyệt; người duyệt rồi bot mới dùng. Mỗi phiếu tốn thêm nhiều nhất một lần gọi model, tính vào ngân sách tháng; hết ngân sách thì không soạn. Cần bật Học và dùng bài học. Ô này mặc định tắt."
+msgstr "チケットの完了時にボットがレッスンを下書きできるようにします。オンにすると、チケットが Resolved または Closed になるたびに、ボットがチケットの内容とやり取りを読み、承認待ちのレッスンを最大 1 件下書きします。人が承認するまでボットは使用しません。チケットごとにモデルの呼び出しが最大 1 回増え、月間予算に計上されます。予算を使い切ると下書きしません。「レッスンの学習と使用」をオンにする必要があります。このチェックボックスは既定でオフです。"
+
+#. Label of the lesson_draft_enabled (Check) field in DocType 'ERP AI Setting'
+#: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
+msgid "Tự soạn bài học từ phiếu đã xong"
+msgstr "完了したチケットからレッスンを下書き"
+
 #. Label of the lessons_enabled (Check) field in DocType 'ERP AI Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
 msgid "Học và dùng bài học"
@@ -2198,8 +2209,8 @@ msgstr "トリガー"
 
 #. Description of the 'Nguồn kích hoạt' (Select) field in DocType 'ERP AI Log'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_log/erp_ai_log.json
-msgid "Nguồn kích hoạt — ticket_insert: phiếu mới tạo; comment_mention: bình luận có từ khóa kích hoạt; requester_reply: người tạo phiếu trả lời bot; kb_draft: soạn bài CSKT nháp khi đóng phiếu; support_chat: chat hỗ trợ người dùng; change_action: bước của đề xuất thay đổi; setting_save: lưu cấu hình đổi quyền; scheduled_job: việc theo lịch hay sự kiện, không qua model. Hệ thống tự ghi, không sửa được."
-msgstr "トリガー — ticket_insert: 新規作成されたチケット。comment_mention: トリガーキーワードを含むコメント。requester_reply: チケット作成者がボットに返信。kb_draft: チケットのクローズ時にナレッジベース記事の下書きを作成。support_chat: ユーザーサポートチャット。change_action: 変更提案のステップ。setting_save: 権限を変更する設定の保存。scheduled_job: スケジュールまたはイベントによる作業で、モデルを通しません。システムが自動で記録し、編集できません。"
+msgid "Nguồn kích hoạt — ticket_insert: phiếu mới tạo; comment_mention: bình luận có từ khóa; requester_reply: người tạo phiếu trả lời bot; kb_draft: soạn bài CSKT nháp; lesson_draft: soạn bài học chờ duyệt; support_chat: chat hỗ trợ; change_action: bước của đề xuất thay đổi; setting_save: lưu cấu hình đổi quyền; scheduled_job: việc theo lịch hay sự kiện, không qua model. Hệ thống tự ghi, không sửa được."
+msgstr "トリガー — ticket_insert: 新規作成されたチケット。comment_mention: トリガーキーワードを含むコメント。requester_reply: チケット作成者がボットに返信。kb_draft: チケットのクローズ時にナレッジベース記事の下書きを作成。lesson_draft: チケットの完了時に承認待ちのレッスンを下書き。support_chat: ユーザーサポートチャット。change_action: 変更提案のステップ。setting_save: 権限を変更する設定の保存。scheduled_job: スケジュールまたはイベントによる作業で、モデルを通しません。システムが自動で記録し、編集できません。"
 
 #. Label of the field_origin (Data) field in DocType 'ERP AI Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
@@ -3723,6 +3734,11 @@ msgstr "hoi"
 #: erp_ai/erp_ai_agent/doctype/erp_ai_log/erp_ai_log.json:102
 msgid "kb_draft"
 msgstr "kb_draft"
+
+#. Option for the 'Nguồn kích hoạt' (Select) field in DocType 'ERP AI Log'
+#: erp_ai/erp_ai_agent/doctype/erp_ai_log/erp_ai_log.json:102
+msgid "lesson_draft"
+msgstr "lesson_draft"
 
 #: erp_ai/public/js/agent_status_indicator.js:116
 msgid "mới"

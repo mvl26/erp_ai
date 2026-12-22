@@ -149,6 +149,28 @@ def enqueue_lifecycle_job(ticket_name: str) -> bool:
 	return True
 
 
+def enqueue_lesson_draft(ticket_name: str) -> bool:
+	"""Queue the lesson draft of a done ticket (FEAT-008 batch 2). No event row: it answers nobody, so the ticket's
+	panel shows no run."""
+	if not isinstance(ticket_name, str) or not ticket_name:
+		raise ValueError(f"Invalid ticket_name: {ticket_name!r}")
+
+	job_id = f"erp_ai_lesson_draft::{ticket_name}"
+	if not _claim_pending(job_id):
+		return False
+
+	frappe.enqueue(
+		"erp_ai.agent.runner.draft_lesson",
+		queue="long",
+		timeout=JOB_TIMEOUT_S,
+		enqueue_after_commit=True,
+		job_id=job_id,
+		deduplicate=True,
+		ticket_name=ticket_name,
+	)
+	return True
+
+
 def enqueue_change_job(proposal_name: str, action: str) -> None:
 	if not isinstance(proposal_name, str) or not proposal_name:
 		raise ValueError(f"Invalid proposal_name: {proposal_name!r}")

@@ -175,6 +175,7 @@ ENQUEUE_NAMES = ("enqueue", "enqueue_doc")
 ENQUEUE_REQUIRED_KEYWORDS = ("queue", "timeout", "enqueue_after_commit", "job_id", "deduplicate")
 ENQUEUE_TARGETS = (
 	"erp_ai.agent.runner.run_for_ticket",
+	"erp_ai.agent.runner.draft_lesson",  # FEAT-008 batch 2
 	"erp_ai.agent.changes.apply_job.run_change",
 	"erp_ai.agent.daily_report.run_daily_report",
 	"erp_ai.agent.kpi.run_weekly_kpi",
@@ -233,6 +234,7 @@ POLICY_FIELDS = (
 	"level_cap_f",
 	"confidence_threshold",
 	"lessons_enabled",
+	"lesson_draft_enabled",
 	"lessons_max_per_request",
 	"lessons_max_chars",
 	"lesson_teach_marker",
@@ -4516,7 +4518,8 @@ IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 TOOL_MODULES_NAME = "TOOL_MODULES"
 SPEC_CONSUMERS = (SCHEMA_FUNCTION, "execute_tool")
 AGENT_WRITE_OPENER = "allow_agent_write"
-AGENT_WRITE_OPENER_FILES = (RUN_LOG_FILE, PROPOSE_TOOL_FILE)
+# FEAT-008 AC-7: the lesson store opens it for the one lesson the bot drafts (check_bot_writes_only_the_drafted_lesson).
+AGENT_WRITE_OPENER_FILES = (RUN_LOG_FILE, PROPOSE_TOOL_FILE, "agent/lessons.py")
 AGENT_WRITE_FLAG_NAME = "AGENT_WRITE_FLAG"
 
 
@@ -4854,7 +4857,8 @@ def agent_write_references(sources: dict) -> list:
 
 
 def check_agent_write_flag_only_in_run_log_and_propose_tool(sources: dict) -> list:
-	"""ADR-023 Ràng buộc (M5): the write guard's opening is used only by run_log.py and the propose tool;
+	"""ADR-023 Ràng buộc (M5): the write guard's opening is used only by run_log.py, the propose tool and
+	the lesson store;
 	the flag is named only in agent_write_guard.py, which checks it."""
 	if AGENT_WRITE_GUARD_FILE not in sources:
 		return _missing(AGENT_WRITE_GUARD_FILE)
@@ -4871,7 +4875,9 @@ def check_agent_write_flag_only_in_run_log_and_propose_tool(sources: dict) -> li
 			if rel != AGENT_WRITE_GUARD_FILE or isinstance(node, ast.Name | ast.Attribute):
 				violations.append(
 					violation(
-						rel, node, f"uses {AGENT_WRITE_OPENER} outside run_log and the propose tool (ADR-023)"
+						rel,
+						node,
+						f"uses {AGENT_WRITE_OPENER} outside run_log, the propose tool and the lesson store (ADR-023)",
 					)
 				)
 	return violations
@@ -5320,6 +5326,7 @@ SITE_ENVIRONMENT_SAMPLE = {
 RUN_LIMIT_TRIGGERS_NAME = "RUN_LIMIT_TRIGGERS"
 LOG_TRIGGERS_NAME = "TRIGGERS"
 KB_DRAFT_TRIGGER_NAME = "TRIGGER_KB_DRAFT"
+LESSON_DRAFT_TRIGGER_NAME = "TRIGGER_LESSON_DRAFT"
 
 
 def _module_strings(tree: ast.AST) -> dict:
@@ -5365,7 +5372,8 @@ def _trigger_tuple(rel: str, source: str, name: str, constants: dict) -> tuple:
 
 def check_run_limit_triggers_subset_of_log_triggers(sources: dict) -> list:
 	"""ADR-033 QĐ 4, C-3: every trigger of policy.RUN_LIMIT_TRIGGERS is a trigger of run_log.TRIGGERS, and
-	(w1a ruling (2), U6b-fixes Sửa 3) the KB-draft trigger is the one log trigger the daily limit leaves out."""
+	(w1a ruling (2), U6b-fixes Sửa 3; FEAT-008 AC-7) the KB-draft and lesson-draft triggers, runs nobody asked for, are
+	the only log triggers the daily limit leaves out."""
 	for rel in (POLICY_FILE, RUN_LOG_FILE, CONSTANTS_FILE):
 		if rel not in sources:
 			return _missing(rel)
@@ -5386,10 +5394,11 @@ def check_run_limit_triggers_subset_of_log_triggers(sources: dict) -> list:
 			if trigger not in logged
 		)
 		unlimited = set(logged) - set(limited)
-		if kb_draft is not None and unlimited != {kb_draft}:
+		drafts = {kb_draft, constants.get(LESSON_DRAFT_TRIGGER_NAME)} - {None}
+		if kb_draft is not None and unlimited != drafts:
 			violations.append(
 				f"{RUN_LOG_FILE}: {LOG_TRIGGERS_NAME} minus {POLICY_FILE} {RUN_LIMIT_TRIGGERS_NAME} is "
-				f"{sorted(unlimited)!r}, must be exactly {{{kb_draft!r}}} (w1a ruling (2))"
+				f"{sorted(unlimited)!r}, must be exactly {{{', '.join(map(repr, sorted(drafts)))}}} (w1a ruling (2))"
 			)
 	return violations
 
@@ -6644,6 +6653,27 @@ class TestArchitecture(unittest.TestCase):
 		)
 		self.assertEqual(check_agent_write_flag_only_in_run_log_and_propose_tool(self.sources), [])
 
+	def test_bot_writes_only_the_drafted_lesson(self):
+		self.assertEqual(check_bot_writes_only_the_drafted_lesson(self.sources), [])
+		good = (
+			"def record_resolved_ticket(ticket):\n\twith allow_agent_write():\n"
+			"\t\treturn _store(LESSON_SOURCE_RESOLVED, ticket)\n"
+		)
+		self.assertRuleSamples(
+			check_bot_writes_only_the_drafted_lesson,
+			{LESSONS_FILE: good},
+			{
+				"opened elsewhere": (
+					{LESSONS_FILE: good + "def f():\n\twith allow_agent_write():\n\t\tpass\n"},
+					"opens the guard outside",
+				),
+				"stored elsewhere": (
+					{LESSONS_FILE: good + "def f():\n\treturn _store(LESSON_SOURCE_RESOLVED, 1)\n"},
+					"stores a bot lesson outside",
+				),
+			},
+		)
+
 	def assertRuleSamples(self, check, compliant: dict, violating: dict):
 		"""`check` lets the compliant sources through and catches each violating case: `{case: (sources, fragment)}`."""
 		self.assertEqual(check(compliant), [], "the compliant sample is flagged")
@@ -7481,6 +7511,7 @@ class TestScannersCatchViolations(unittest.TestCase):
 			ENQUEUE_TARGETS,
 			(
 				"erp_ai.agent.runner.run_for_ticket",
+				"erp_ai.agent.runner.draft_lesson",
 				"erp_ai.agent.changes.apply_job.run_change",
 				"erp_ai.agent.daily_report.run_daily_report",
 				"erp_ai.agent.kpi.run_weekly_kpi",
@@ -12334,6 +12365,36 @@ def check_lesson_doctype_named_only_in_store(sources: dict) -> list:
 						"names a lesson DocType; only the store and its reader may (ADR-045, ADR-046)",
 					)
 				)
+	return violations
+
+
+BOT_LESSON_FUNCTION = "record_resolved_ticket"
+
+
+def check_bot_writes_only_the_drafted_lesson(sources: dict) -> list:
+	"""FEAT-008 AC-3, AC-7: in the store, the write guard is opened only inside `record_resolved_ticket`, and only that
+	function stores a lesson of the source whose lessons start at `Chờ duyệt`."""
+	if LESSONS_FILE not in sources:
+		return _missing(LESSONS_FILE)
+	tree = parse(LESSONS_FILE, sources[LESSONS_FILE])
+	inside = {
+		id(node)
+		for function in tree.body
+		if isinstance(function, ast.FunctionDef) and function.name == BOT_LESSON_FUNCTION
+		for node in ast.walk(function)
+	}
+	violations = []
+	for node in ast.walk(tree):
+		if not isinstance(node, ast.Call) or id(node) in inside:
+			continue
+		if referenced_name(node.func) == AGENT_WRITE_OPENER:
+			violations.append(violation(LESSONS_FILE, node, f"opens the guard outside {BOT_LESSON_FUNCTION}"))
+		elif referenced_name(node.func) == "_store" and any(
+			referenced_name(arg) == "LESSON_SOURCE_RESOLVED" for arg in node.args
+		):
+			violations.append(
+				violation(LESSONS_FILE, node, f"stores a bot lesson outside {BOT_LESSON_FUNCTION}")
+			)
 	return violations
 
 

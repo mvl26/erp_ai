@@ -13,6 +13,7 @@ from frappe import _
 from frappe.utils import escape_html, now_datetime
 
 from erp_ai.agent import authority, policy
+from erp_ai.agent.agent_write_guard import allow_agent_write
 from erp_ai.agent.knowledge import plain_text
 from erp_ai.agent.redact import redact_secrets
 from erp_ai.constants import (
@@ -136,10 +137,11 @@ def _store(
 	for this actor, or the text is empty.
 
 	Raises:
-		frappe.PermissionError: the session user is the agent account.
+		frappe.PermissionError: the session user is the agent account (any source but `Phiếu đã giải quyết`).
 		ValueError: `event_key` is empty or `source` is unknown.
 	"""
-	user = _actor()
+	# The bot writes one source itself, and a lesson of it always starts at `Chờ duyệt` (AC-3, AC-7).
+	user = frappe.session.user if source == LESSON_SOURCE_RESOLVED else _actor()
 	if not event_key:
 		raise ValueError("a lesson needs a non-empty event key")
 	if not policy.lessons_enabled():
@@ -359,6 +361,28 @@ def record_wrong_hint(ticket: str, hint: str, right_way: str) -> str | None:
 def retire_wrong_hint(ticket: str) -> str | None:
 	"""The person took back the `Sai` grade: its lesson stops being used."""
 	return _retire(f"grade:{ticket}")
+
+
+def has_resolved_lesson(ticket: str) -> bool:
+	"""The bot has drafted the lesson of this ticket, whatever became of it."""
+	return bool(frappe.db.exists(LESSON_DOCTYPE, {"event_key": f"resolved:{ticket}"}))
+
+
+def record_resolved_ticket(ticket: str, symptom: str, text: str) -> str | None:
+	"""The lesson the bot drafted from a done ticket (AC-7): one per ticket, `Chờ duyệt` until a person approves it.
+
+	The one lesson the agent account may write; the DocType's guard is open for this insert only.
+	"""
+	subject = _ticket_situation(ticket, with_description=False)
+	with allow_agent_write():
+		return _store(
+			LESSON_SOURCE_RESOLVED,
+			f"resolved:{ticket}",
+			ticket=ticket,
+			authorized=False,
+			situation=f"{subject}: {symptom}",
+			text=text,
+		)
 
 
 def _fold(text: str) -> str:

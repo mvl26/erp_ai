@@ -22,13 +22,21 @@ from erp_ai.constants import (
 	SKIP_PREFILLED,
 	TITLE_EVENT_FAILED,
 	TRIGGER_CHANGE_ACTION,
+	TRIGGER_LESSON_DRAFT,
 	TRIGGER_SUPPORT_CHAT,
 )
 
 ENTRY_TYPE_CHANGE = "change"
 ENTRY_TYPE_BOT_ACTION = "bot_action"
 ENTRY_TYPES = ("classify", "reason", "skip", "change", "bot_action", "run_event")
-TRIGGERS = ("ticket_insert", "comment_mention", "requester_reply", "kb_draft", TRIGGER_SUPPORT_CHAT)
+TRIGGERS = (
+	"ticket_insert",
+	"comment_mention",
+	"requester_reply",
+	"kb_draft",
+	TRIGGER_LESSON_DRAFT,
+	TRIGGER_SUPPORT_CHAT,
+)
 CHANGE_TRIGGERS = (TRIGGER_CHANGE_ACTION,)
 TRIGGER_SETTING_SAVE = "setting_save"
 TRIGGER_SCHEDULED_JOB = "scheduled_job"

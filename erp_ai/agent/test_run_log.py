@@ -254,6 +254,7 @@ class TestRunLog(FrappeTestCase):
 				"comment_mention",
 				"requester_reply",
 				"kb_draft",
+				"lesson_draft",
 				"support_chat",
 				"change_action",
 				"setting_save",
@@ -763,7 +764,14 @@ class TestTriggers(FrappeTestCase):
 	def test_triggers_match_queue_and_json(self):
 		self.assertEqual(
 			run_log.TRIGGERS,
-			("ticket_insert", "comment_mention", "requester_reply", "kb_draft", "support_chat"),
+			(
+				"ticket_insert",
+				"comment_mention",
+				"requester_reply",
+				"kb_draft",
+				"lesson_draft",
+				"support_chat",
+			),
 		)
 		self.assertLessEqual(set(queue.VALID_TRIGGERS), set(run_log.TRIGGERS))
 		self.assertEqual(

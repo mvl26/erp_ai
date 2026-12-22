@@ -98,6 +98,7 @@
   "prompt_digest",
   "section_lessons",
   "lessons_enabled",
+  "lesson_draft_enabled",
   "column_break_lessons",
   "lessons_max_per_request",
   "lessons_max_chars",
@@ -725,6 +726,13 @@
    "description": "Cho bot tự ghi bài học và dùng lại khi xử lý phiếu. Bật thì bot ghi nhận bài học từ người sửa phân loại hoặc người được giao, từ lời dạy, từ đề xuất bị từ chối hoặc hoàn tác và kết luận Sai của rà soát tháng, rồi đưa bài đang dùng vào yêu cầu gửi cho model. Tắt thì bot không học và không dùng bài nào; bài đã lưu vẫn giữ nguyên."
   },
   {
+   "fieldname": "lesson_draft_enabled",
+   "fieldtype": "Check",
+   "label": "Tự soạn bài học từ phiếu đã xong",
+   "default": "0",
+   "description": "Cho bot tự soạn bài học khi phiếu xong. Bật thì mỗi phiếu chuyển sang Resolved hoặc Closed, bot đọc nội dung và trao đổi trên phiếu rồi soạn nhiều nhất một bài Chờ duyệt; người duyệt rồi bot mới dùng. Mỗi phiếu tốn thêm nhiều nhất một lần gọi model, tính vào ngân sách tháng; hết ngân sách thì không soạn. Cần bật Học và dùng bài học. Ô này mặc định tắt."
+  },
+  {
    "fieldname": "column_break_lessons",
    "fieldtype": "Column Break"
   },
@@ -944,7 +952,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-22 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "ERP AI agent",
  "name": "ERP AI Setting",

@@ -92,7 +92,7 @@ Một bài học (`ERP AI Lesson`, `/app/erp-ai-lesson`) là một quy tắc ng�
 | `Người sửa` | Một người đổi loại phiếu, nhóm hoặc ưu tiên khác với dự đoán của bot: mỗi trường đã đổi một bài, chỉ nói về trường đó ("Bot dự đoán Nhóm IT; người chọn Nhóm Kế toán."); trường bot không dự đoán thì không có bài. Hoặc một người đổi người được giao mà bot đã chọn (Assignment Rule tự giao thì không tính) | `Đang dùng` nếu người đó có thẩm quyền trên phiếu (role `ERP AI Instructor`, hoặc được người khác giao phiếu); không thì `Chờ duyệt` |
 | `Người dạy` | Nút "Dạy bot một quy tắc" ở danh sách bài học (role `ERP AI Instructor`, không phải Administrator, Guest hay bot); hoặc tin nhắn trong khu "Trao đổi với bot" hay comment `@ai` bắt đầu bằng `ghi nhớ:`. Bài dạy bằng tin nhắn không chép tiêu đề hay mô tả phiếu. Tin nhắn dạy của người không có thẩm quyền trên phiếu bị bỏ qua, không sinh bài | `Đang dùng` |
 | `Kết quả duyệt và rà soát` | Đề xuất thay đổi bị từ chối hoặc hoàn tác; kết luận `Sai` trong rà soát hằng tháng. Nội dung bắt đầu bằng "Đừng làm như vậy" | `Đang dùng` |
-| `Phiếu đã giải quyết` | Đợt 2, chưa dùng | chưa có |
+| `Phiếu đã giải quyết` | Ô `lesson_draft_enabled` bật và phiếu chuyển sang Resolved hoặc Closed: bot đọc phiếu rồi soạn nhiều nhất một bài (triệu chứng, nguyên nhân, cách xử lý). Xem "Bài bot tự soạn" bên dưới | `Chờ duyệt` |
 
 Một quyết định được rút lại thì bài của nó ngừng được dùng (`Đang dùng` thành `Đã tắt`, `Chờ duyệt` thành `Bị từ chối`): đổi một trường về đúng giá trị bot đã dự đoán, đổi kết luận `Sai` của rà soát tháng sang giá trị khác, hoặc giao phiếu lại đúng người bot đã chọn. Bài `Bị từ chối` là cuối cùng: lần sửa sau của cùng trường (hoặc người được giao) trên cùng phiếu không cập nhật hay dùng lại bài đó. Phiếu thuộc nhóm loại trừ hoặc có cờ "không dùng AI" không bao giờ sinh bài học; bài của một phiếu sau này thành loại trừ không được gửi cho bot. Khóa, mật khẩu trong nội dung bị che trước khi lưu.
 
@@ -103,11 +103,19 @@ Một quyết định được rút lại thì bài của nó ngừng được d
 | Ô | Mặc định | Ý nghĩa |
 |---|---|---|
 | `lessons_enabled` | bật | Tắt thì bot không gửi và không ghi bài học mới |
+| `lesson_draft_enabled` | tắt | Bật thì bot soạn một bài `Chờ duyệt` từ mỗi phiếu đã xong; cần `lessons_enabled` cũng bật |
 | `lessons_max_per_request` | 5 (1 đến 20) | Số bài tối đa mỗi lời gọi |
 | `lessons_max_chars` | 2000 (1300 đến 20000) | Tổng số ký tự bài học mỗi lời gọi; mức thấp nhất vẫn chứa được một bài dài nhất (300 + 1000 ký tự) |
 | `lesson_teach_marker` | `ghi nhớ:` | Từ khóa dạy bằng tin nhắn; để trống thì tắt dạy bằng tin nhắn |
 
 Bot chỉ xét 500 bài đang dùng mới nhất.
+
+**Bài bot tự soạn.** Bot đọc mô tả phiếu, "chi tiết giải quyết", comment, email, tin trong ngăn "Trao đổi với bot", "Hướng xử lý" và kết quả chấm nếu có. Khóa, mật khẩu bị che trước khi gửi model.
+
+- Bài mở đầu bằng "Cách xử lý do bot nêu, trên phiếu không có người xác nhận." khi trên phiếu chỉ có lời của bot: người duyệt cần kiểm kỹ bài đó.
+- Mỗi phiếu một lần, tốn nhiều nhất một lời gọi model (dùng `model_reason`), tính vào ngân sách tháng, không tính vào số lượt chạy mỗi ngày. Lời gọi lỗi thì lần đóng phiếu sau thử lại.
+- Không soạn khi: phiếu thuộc diện bot không được đọc (nhóm loại trừ, tiền tố loại trừ, cờ "không dùng AI"); bot tự đóng do người tạo im lặng; phiếu không có gì về cách xử lý; mức quyền `L0`; đã vượt ngân sách tháng.
+- `ERP AI Log`, `trigger` = `lesson_draft`, ghi từng lần soạn hoặc lý do bỏ qua ở `stop_reason`. Ngăn trên phiếu không hiện lần chạy này.
 
 **Chấm "Hướng xử lý".** Phiếu đã xong (Resolved hoặc Closed, đóng bằng cách nào cũng vậy) mà có hướng xử lý của bot thì cuối luồng tin trong ngăn "Trao đổi với bot" hiện câu hỏi "Hướng xử lý của bot trên phiếu này đúng không?" với ba nút `Đúng`, `Một phần`, `Sai`. Không bắt buộc: chưa chấm vẫn đóng phiếu được.
 
@@ -118,7 +126,7 @@ Bot chỉ xét 500 bài đang dùng mới nhất.
 
 **Báo cáo.** `ERP AI Accuracy`, ô "Xem theo": "Hướng xử lý của bot" cho số phiếu đúng, một phần, sai và chưa chấm theo đầu mục; "Có và không có bài học" so độ đúng của phân loại và của hướng xử lý giữa phiếu có và không có bài học. Hai nhóm là các phiếu khác nhau nên chênh lệch chỉ là dấu hiệu, và chỉ hiện khi mỗi nhóm có ít nhất 30 phiếu có nhãn hoặc đã chấm.
 
-**Còn lại của đợt 2.** Bài do bot tự soạn từ phiếu đã đóng (chờ duyệt), bản tóm tắt hằng tháng kèm đề xuất cải tiến, báo cáo số lần dùng từng bài học.
+**Còn lại của đợt 2.** Bản tóm tắt hằng tháng kèm đề xuất cải tiến, báo cáo số lần dùng từng bài học.
 
 ### Định tuyến theo điểm
 

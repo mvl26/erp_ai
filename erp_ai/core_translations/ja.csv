@@ -22,8 +22,8 @@ Actions,アクション
 Active,アクティブ
 Active now,現在アクティブ
 Activity,アクティビティ
-Activity Log,アクティビティログ
-Activity Type,アクティビティタイプ
+Activity Log,活動ログ
+Activity Type,活動タイプ
 Actual,実績
 Actual Qty,実在庫数量
 Add,追加
@@ -33,24 +33,24 @@ Add Item,品目を追加
 Add Sort,並べ替えを追加
 Add a comment on a ticket,チケットにコメントを追加
 Add condition,条件を追加
-Add one to get started.,追加して始めてください。
+Add one to get started.,追加して始めましょう。
 Add to recipients,宛先に追加
-Additional Discount,追加割引
-Additional Discount Amount,追加割引額
-Additional Discount Amount (Company Currency),追加割引額（会社通貨）
-Additional Discount Percentage,追加割引率
-Additional Discount per Stock Unit,在庫単位あたりの追加割引
+Additional Discount,追加値引
+Additional Discount Amount,追加値引金額
+Additional Discount Amount (Company Currency),追加値引金額（会社通貨）
+Additional Discount Percentage,追加値引率
+Additional Discount per Stock Unit,在庫単位あたりの追加値引
 Additional Info,追加情報
 Address,住所
-Address & Contact,住所と連絡先
-Address HTML,住所 HTML
+Address & Contact,住所・連絡先
+Address HTML,住所のHTML
 Administrator,管理者
-Against Account,相手勘定
-Age as on,エイジング基準日
-Ageing Based On,エイジングの基準
-Ageing Range,エイジング期間
+Against Account,相手勘定科目
+Age as on,経過日数の基準日
+Ageing Based On,エイジング基準
+Ageing Range,エイジング範囲
 Agent,エージェント
-Agent Manager,Agent Manager
+Agent Manager,エージェントマネージャー
 Agent replies,エージェントの返信
 Agent reply,エージェントの返信
 Agents,エージェント
@@ -59,7 +59,7 @@ Agents involved,関与したエージェント
 All,すべて
 All Supplier Groups,すべての仕入先グループ
 All Time,全期間
-Allocated Amount,割当額
+Allocated Amount,割当金額
 Allow Bulk Edit,一括編集を許可
 Amount,金額
 Amount (Company Currency),金額（会社通貨）
@@ -67,15 +67,15 @@ App,アプリ
 App Name,アプリ名
 Appearance,外観
 Apply,適用
-Apply Additional Discount On,追加割引の適用対象
+Apply Additional Discount On,追加値引の適用対象
 Apps,アプリ
 Archive,アーカイブ
 Archived,アーカイブ済み
 Article,記事
-Asset,資産
-Asset Category,資産カテゴリ
-Asset Name,資産名
-Assets,資産
+Asset,固定資産
+Asset Category,固定資産カテゴリ
+Asset Name,固定資産名
+Assets,固定資産
 Assign,割り当て
 Assign a ticket to an agent,チケットをエージェントに割り当て
 Assign {0} tickets,{0}件のチケットを割り当て
@@ -85,13 +85,13 @@ Assignee,担当者
 Assignees updated successfully.,担当者を更新しました。
 Attach,添付
 Attach Image,画像を添付
-Auditor,Auditor
+Auditor,監査人
 Average,平均
-Average time the customer took to reply to an agent,顧客がエージェントに返信するまでの平均時間
-Average time to reply after a customer message,顧客のメッセージに返信するまでの平均時間
-Avg. First Response,平均初回応答時間
-Avg. agent response gap,エージェントの平均応答間隔
-Avg. customer response gap,顧客の平均応答間隔
+Average time the customer took to reply to an agent,顧客がエージェントに返信するまでにかかった平均時間
+Average time to reply after a customer message,顧客のメッセージ後、返信するまでの平均時間
+Avg. First Response,平均初回応答
+Avg. agent response gap,エージェントの平均応答時間
+Avg. customer response gap,顧客の平均応答時間
 BOM,BOM
 BOM No,BOM番号
 Back,戻る
@@ -100,7 +100,7 @@ Balance Sheet,貸借対照表
 Bank,銀行
 Bank Account,銀行口座
 Bank Entry,銀行仕訳
-Banking,銀行取引
+Banking,銀行業務
 Barcode,バーコード
 Base URL,ベースURL
 Based On Payment Terms,支払条件に基づく
@@ -109,7 +109,7 @@ Batch,ロット
 Batch No,ロット番号
 Billed Amount,請求済金額
 Billing Address,請求先住所
-Blue,青
+Blue,ブルー
 Bold,太字
 Break,休憩
 Budget,予算
@@ -123,21 +123,21 @@ Call Logs,通話履歴
 Call contact,連絡先に電話
 Calls,通話
 Cancel,キャンセル
-Cancelled,キャンセル済み
+Cancelled,取消済み
 Category,カテゴリ
 Category is required,カテゴリは必須です
 Center,中央
-Change Password,パスワードを変更
+Change Password,パスワードの変更
 Change access,アクセス権を変更
 Chart of Accounts,勘定科目表
 Check,チェック
 Choose a plan,プランを選択
 Choose a plan to keep using your site.,サイトを引き続き利用するには、プランを選択してください。
-Choose a plan to keep your site after the trial.,試用期間の終了後もサイトを維持するには、プランを選択してください。
+Choose a plan to keep your site after the trial.,試用期間終了後もサイトを維持するには、プランを選択してください。
 Clear,クリア
 Clear Sort,並べ替えをクリア
 Clearance Date,決済日
-Click table to edit,表をクリックして編集
+Click table to edit,テーブルをクリックして編集
 Client Script,Client Script
 Close,閉じる
 Closed,クローズ
@@ -145,7 +145,7 @@ Code,コード
 Collapsible,折りたたみ可能
 Color,色
 Column Break,列区切り
-Column {0},列 {0}
+Column {0},列{0}
 Columns,列
 Comment,コメント
 Comment cannot be empty.,コメントを入力してください。
@@ -153,28 +153,28 @@ Comment deleted,コメントを削除しました
 Comment updated successfully.,コメントを更新しました。
 Comments,コメント
 Communication,コミュニケーション
-Communication ID is required,コミュニケーション ID は必須です
+Communication ID is required,コミュニケーションIDは必須です
 Companies,会社
 Completed,完了
 Components,コンポーネント
 Condition,条件
 Configure,設定
 Confirm,確認
-Confirm Changes,変更を確定
+Confirm Changes,変更の確認
 Connect your support email,サポート用メールを接続
 Consumed Qty,消費数量
 Contact,連絡先
-Contact HTML,連絡先 HTML
-Contact Person,連絡担当者
+Contact HTML,連絡先HTML
+Contact Person,担当者
 Contact updated successfully.,連絡先を更新しました。
 Contacts,連絡先
 Content,内容
 Continue,続行
-Conversation Summary,会話の要約
+Conversation Summary,会話の概要
 Conversion Factor,換算係数
 Copy link,リンクをコピー
-Cost Center,コストセンター
-Could not confirm the merge. Reloading the ticket.,統合を確認できませんでした。チケットを再読み込みします。
+Cost Center,原価センター
+Could not confirm the merge. Reloading the ticket.,マージを確認できませんでした。チケットを再読み込みしています。
 Could not delete the comment,コメントを削除できませんでした
 Could not load tasks,タスクを読み込めませんでした
 Could not pin the comment,コメントをピン留めできませんでした
@@ -185,33 +185,33 @@ Coupon Code,クーポンコード
 Create,作成
 Create & invite a contact,連絡先を作成して招待
 Create View,ビューを作成
-Create a new {0},{0}を新規作成
+Create a new {0},新規{0}を作成
 Create a ticket,チケットを作成
 Create an article,記事を作成
-Created,作成済み
+Created,作成
 Created By,作成者
-Created On,作成日
+Created On,作成日時
 Creating a ticket,チケットの作成
 Credit,貸方
-Credit Note,クレジットノート
+Credit Note,貸方票
 Currency,通貨
 Currency and Price List,通貨と価格表
 Custom,カスタム
 Custom Actions,カスタムアクション
-Custom CSS,カスタム CSS
+Custom CSS,カスタムCSS
 Custom Range,カスタム期間
 Custom Views,カスタムビュー
-Customer,顧客
-Customer Address,顧客住所
-Customer Group,顧客グループ
-Customer Manager,Customer Manager
-Customer Name,顧客名
+Customer,得意先
+Customer Address,得意先住所
+Customer Group,得意先グループ
+Customer Manager,顧客側管理者
+Customer Name,得意先名
 Customer Portal,顧客ポータル
-Customer message,顧客のメッセージ
-Customer messages,顧客のメッセージ
+Customer message,顧客メッセージ
+Customer messages,顧客メッセージ
 Customer portal,顧客ポータル
-Customers,顧客
-Customers & Contacts,顧客と連絡先
+Customers,得意先
+Customers & Contacts,得意先と連絡先
 Customization,カスタマイズ
 Customizations,カスタマイズ
 Customize,カスタマイズ
@@ -225,7 +225,7 @@ Data Import,データインポート
 Date,日付
 Datetime,日時
 Debit,借方
-Debit Note,デビットノート
+Debit Note,借方票
 Default,デフォルト
 Default Views,デフォルトビュー
 Default actions,デフォルトのアクション
@@ -235,39 +235,39 @@ Deleting comment,コメントを削除中
 Delivered,納品済み
 Delivered Qty,納品数量
 Delivery Date,納期
-Delivery Manager,Delivery Manager
+Delivery Manager,納品マネージャー
 Delivery Note,納品書
-Delivery User,Delivery User
+Delivery User,納品ユーザー
 Deposit,入金
 Depreciation,減価償却
 Description,説明
-Desk User,Desk User
+Desk User,Deskユーザー
 Details,詳細
-Difference,差異
-Disable Rounded Total,丸め合計を無効化
+Difference,差額
+Disable Rounded Total,端数処理後合計を無効化
 Disabled,無効
 Discard,破棄
-Discount Amount,割引額
-Discount and Margin,割引とマージン
+Discount Amount,値引金額
+Discount and Margin,値引とマージン
 Dismiss,閉じる
 Display,表示
-Distributed Discount Amount,配分割引額
+Distributed Discount Amount,按分値引金額
 DocType,DocType
 Docs,ドキュメント
 Document,ドキュメント
 Document Name,ドキュメント名
 Document Type,ドキュメントタイプ
-Documentation,ドキュメント
+Documentation,ドキュメンテーション
 Done,完了
 Download,ダウンロード
 Drafts,下書き
 Duplicate,複製
-Duration,所要時間
+Duration,期間
 Dynamic Link,ダイナミックリンク
-E-Invoicing Information Missing,電子請求書の情報が不足しています
+E-Invoicing Information Missing,電子インボイス情報がありません
 Edit,編集
-Edit HTML,HTML を編集
-Edit Posting Date and Time,転記日時を編集
+Edit HTML,HTMLを編集
+Edit Posting Date and Time,計上日時を編集
 Email,メール
 Email Account,メールアカウント
 Email Address,メールアドレス
@@ -275,9 +275,9 @@ Email Signature,メール署名
 Email Template,メールテンプレート
 Emails,メール
 Employee,従業員
-Empty - Choose a field to filter by,空です - フィルターに使うフィールドを選択してください
-Empty - Choose a field to sort by,空です - 並べ替えに使うフィールドを選択してください
-Enable,有効化
+Empty - Choose a field to filter by,未設定 - 絞り込みに使用するフィールドを選択してください
+Empty - Choose a field to sort by,未設定 - 並べ替えに使用するフィールドを選択してください
+Enable,有効
 Enabled,有効
 End Date,終了日
 End Year,終了年
@@ -293,10 +293,10 @@ Explore customer portal,顧客ポータルを見る
 Export,エクスポート
 Failed,失敗
 Failed to delete ticket.,チケットを削除できませんでした。
-Failed to load analytics,分析データを読み込めませんでした
-Failed to load telephony agent,電話エージェントを読み込めませんでした
-Failed to save Twilio settings,Twilio の設定を保存できませんでした
-Failed to update Assignees.,担当者を更新できませんでした。
+Failed to load analytics,分析を読み込めませんでした
+Failed to load telephony agent,電話エージェントの読み込みに失敗しました
+Failed to save Twilio settings,Twilio設定の保存に失敗しました
+Failed to update Assignees.,担当者の更新に失敗しました。
 Feedback,フィードバック
 Fetch From,取得元
 Field,フィールド
@@ -317,47 +317,47 @@ First response due,初回応答期限
 First response overdue,初回応答期限超過
 Fiscal Year,会計年度
 Float,小数
-Flow User,Flow User
-Fold,フォールド
+Flow User,Flowユーザー
+Fold,折りたたみ
 Follow-up,フォローアップ
 Font size,フォントサイズ
 Footer,フッター
 For User,対象ユーザー
 Form,フォーム
 Format,フォーマット
-Frappe Helpdesk Mobile,Frappe Helpdesk Mobile
+Frappe Helpdesk Mobile,Frappe Helpdeskモバイル
 Frequency,頻度
 Friday,金曜日
-From,送信元
+From,差出人
 From Date,開始日
-From Time,開始時刻
+From Time,開始時間
 Full Name,氏名
 Gender,性別
 General,一般
 General Ledger,総勘定元帳
-Get Items From,品目の取得元
+Get Items From,品目取得元
 Getting Started,はじめに
 Global,グローバル
-Go to pinned comment {0},ピン留めしたコメント {0} へ移動
+Go to pinned comment {0},ピン留めされたコメント{0}に移動
 Google Calendar,Google Calendar
 Google Contacts,Google Contacts
-Grand Total,総合計
+Grand Total,合計金額
 Gray,グレー
 Gross Profit,売上総利益
 Group,グループ
-Group same items,同じ品目をまとめる
-HD Customer,HD Customer
-HD Customer Manager,HD Customer Manager
-HD Ticket,HD Ticket
-HR Manager,HR Manager
-HR User,HR User
+Group same items,同じ品目をグループ化
+HD Customer,HD得意先
+HD Customer Manager,HD顧客側管理者
+HD Ticket,HDチケット
+HR Manager,人事マネージャー
+HR User,人事ユーザー
 HTML,HTML
 Half-Yearly,半年ごと
 Header,ヘッダー
 Heading,見出し
 Help,ヘルプ
 Hidden,非表示
-Hide,非表示にする
+Hide,非表示
 Holiday List,休日リスト
 Holidays,休日
 Home,ホーム
@@ -368,7 +368,7 @@ Image,画像
 Import,インポート
 In Words,金額（文字表記）
 Include Default FB Entries,デフォルト財務帳簿の仕訳を含める
-Include Exploded Items,展開した品目を含める
+Include Exploded Items,展開品目を含める
 Income,収益
 Income Account,収益勘定
 Incoming Rate,受入単価
@@ -380,13 +380,13 @@ Insufficient Stock,在庫不足
 Int,整数
 Integrations,連携
 Internal comments,社内コメント
-Introduction,概要
+Introduction,はじめに
 Invalid Account,無効な勘定科目
-Invalid Design File,無効なデザインファイル
+Invalid Design File,無効な設計ファイル
 Invalid Request,無効なリクエスト
-Invalid URL,無効な URL
-Invalid file path: {0},無効なファイルパス: {0}
-Invalid phone number,無効な電話番号
+Invalid URL,無効なURL
+Invalid file path: {0},無効なファイルパス：{0}
+Invalid phone number,電話番号が無効です
 Invite agents,エージェントを招待
 Invoice,請求書
 Invoice Type,請求書タイプ
@@ -399,18 +399,18 @@ Issue,問い合わせ
 Item,品目
 Item Code,品目コード
 Item Group,品目グループ
-Item Manager,Item Manager
+Item Manager,品目マネージャー
 Item Name,品目名
 Item Tax Rate,品目税率
 Item Tax Template,品目税テンプレート
-Item Weight Details,品目重量の詳細
-Item Wise Tax Details,品目別税額の詳細
+Item Weight Details,品目重量詳細
+Item Wise Tax Details,品目別税詳細
 JSON,JSON
 Job Card,作業票
 John Doe,山田 太郎
 "John, Jane, Doe","山田, 佐藤, 鈴木"
 Journal Entry,仕訳
-Kanban Board,Kanban Board
+Kanban Board,カンバンボード
 Key,キー
 Knowledge,ナレッジ
 Knowledge Base,ナレッジベース
@@ -420,7 +420,7 @@ Last 30 Days,過去30日間
 Last Name,姓
 Last Scanned Warehouse,最後にスキャンした倉庫
 Last Week,先週
-Lead,リード
+Lead,見込み客
 Left,左
 Letter Head,レターヘッド
 Level,レベル
@@ -433,14 +433,14 @@ List,一覧
 List View,一覧表示
 Load More,さらに読み込む
 Loading,読み込み中
-Loading...,読み込み中...
+Loading...,読み込んでいます...
 Log a Call,通話を記録
 Log out,ログアウト
 Login,ログイン
-Login to Frappe Cloud,Frappe Cloud にログイン
+Login to Frappe Cloud,Frappe Cloudにログイン
 Logo,ロゴ
 Longest wait,最長待ち時間
-Loyalty Program,ロイヤルティプログラム
+Loyalty Program,ポイントプログラム
 Mail,メール
 Maintenance,保守
 Maintenance Schedule,保守スケジュール
@@ -450,22 +450,22 @@ Manage billing,請求を管理
 Mandatory,必須
 Manual,手動
 Manufacture,製造
-Manufacturer,メーカー
+Manufacturer,製造元
 Manufacturer Part Number,メーカー品番
 Manufacturing,製造
-Manufacturing Manager,Manufacturing Manager
-Manufacturing User,Manufacturing User
+Manufacturing Manager,製造マネージャー
+Manufacturing User,製造ユーザー
 Margin Rate or Amount,マージン率または金額
 Margin Type,マージンタイプ
 Mark all as read,すべて既読にする
-Markdown Editor,Markdown エディター
+Markdown Editor,Markdownエディター
 Mask,マスク
 Masters,マスター
-Material Request,資材要求
-Material Request Item,資材要求品目
+Material Request,購買依頼
+Material Request Item,購買依頼品目
 Material Transfer,資材移動
 Medium,中
-Merge Ticket,チケットを統合
+Merge Ticket,チケットをマージ
 Message,メッセージ
 Method,メソッド
 Misconfigured,設定に誤りがあります
@@ -475,41 +475,41 @@ Model,モデル
 Models,モデル
 Module,モジュール
 Module (for export),モジュール（エクスポート用）
-Module Onboarding,モジュールオンボーディング
+Module Onboarding,モジュールのオンボーディング
 Modules,モジュール
 Monday,月曜日
 Monthly,毎月
 More,その他
-More Details,詳細情報
-More Information,詳細情報
-More actions,その他の操作
+More Details,その他の詳細
+More Information,追加情報
+More actions,その他のアクション
 Move,移動
 Move To,移動先
-My Account,マイアカウント
+My Account,自分のアカウント
 Name,名前
 Named Place,指定場所
-Naming,命名
+Naming,採番
 Net Amount,正味金額
 Net Amount (Company Currency),正味金額（会社通貨）
 Net Rate,正味単価
 Net Rate (Company Currency),正味単価（会社通貨）
-Net Total,正味合計
-Net Total (Company Currency),正味合計（会社通貨）
+Net Total,税抜合計
+Net Total (Company Currency),税抜合計（会社通貨）
 New,新規
 New Subject,新しい件名
 New Ticket,新規チケット
-New chat,新しいチャット
+New chat,新規チャット
 New {0},新規{0}
 Next,次へ
 No,いいえ
-No Data,データなし
+No Data,データがありません
 No Data Found,データが見つかりません
 No Label,ラベルなし
 No Letterhead,レターヘッドなし
-No active tickets,対応中のチケットはありません
+No active tickets,アクティブなチケットはありません
 No agents found,エージェントが見つかりません
 No next ticket,次のチケットはありません
-No one,なし
+No one,担当者なし
 No previous ticket,前のチケットはありません
 No tickets found,チケットが見つかりません
 No tickets selected,チケットが選択されていません
@@ -517,91 +517,91 @@ No {0} yet,{0}はまだありません
 None,なし
 Not Allowed,許可されていません
 Not Editable,編集不可
-Not Permitted,権限がありません
-Not Saved,未保存
+Not Permitted,許可されていません
+Not Saved,保存されていません
 Not Specified,未指定
-Not permitted,権限がありません
+Not permitted,許可されていません
 Notes,メモ
 Notification,通知
 Notifications,通知
-OAuth Client,OAuth クライアント
+OAuth Client,OAuthクライアント
 Open,オープン
 Open {0},{0}を開く
 Operations,工程
 Opportunity,商談
 Options,オプション
-Ordered Qty,発注済数量
+Ordered Qty,発注数量
 Other,その他
 Output,出力
-Outstanding Amount,未決済金額
+Outstanding Amount,未決済額
 Overdue,期限超過
 Overview,概要
 POS Profile,POSプロファイル
 Package,パッケージ
 Page,ページ
-Page {0} of {1},{0} / {1} ページ
+Page {0} of {1},ページ {0} / {1}
 Paid Amount,支払済金額
 Party,取引先
 Party Name,取引先名
-Party Type,取引先区分
+Party Type,取引先タイプ
 Password,パスワード
 Path,パス
-Paused {0} so far,これまでの一時停止: {0}
+Paused {0} so far,これまでの一時停止時間：{0}
 Payment,支払
-Payment Document,支払伝票
+Payment Document,支払ドキュメント
 Payment Entry,入出金伝票
 Payment Request,支払依頼
-Payment Schedule,支払予定
+Payment Schedule,支払スケジュール
 Payment Term,支払条件
 Payment Terms Template,支払条件テンプレート
 Payments,支払
 Pending,保留中
-Pending Qty,残数量
-Pending Tickets,未対応のチケット
+Pending Qty,未処理数量
+Pending Tickets,対応待ちのチケット
 Permission Level,権限レベル
 Permissions,権限
 Personal,個人
-Phone,電話
+Phone,電話番号
 Pick List,ピッキングリスト
 Pin,ピン留め
 Pinned,ピン留め済み
 Please create a new ticket to proceed with the next step.,次のステップに進むには、新しいチケットを作成してください。
-Please enable pop-ups,ポップアップを許可してください
-Please fill all required fields,すべての必須項目を入力してください
+Please enable pop-ups,ポップアップを有効にしてください
+Please fill all required fields,必須フィールドをすべて入力してください
 Please set Company,会社を設定してください
 Portal,ポータル
 Positive first,高評価順
 Post,投稿
-Posting Date,転記日
-Posting Time,転記時刻
+Posting Date,計上日
+Posting Time,計上時刻
 Preview,プレビュー
 Previous,前へ
 Price List,価格表
-Price List Currency,価格表通貨
+Price List Currency,価格表の通貨
 Price List Exchange Rate,価格表為替レート
 Price List Rate,価格表単価
 Price List Rate (Company Currency),価格表単価（会社通貨）
-Pricing Rule Detail,価格ルール明細
+Pricing Rule Detail,価格ルール詳細
 Pricing Rules,価格ルール
-Primary,メイン
+Primary,プライマリー
 Print,印刷
-Print Format,印刷書式
+Print Format,印刷フォーマット
 Print Settings,印刷設定
 Printing Settings,印刷設定
 Priority,優先度
 Private,非公開
 Private Views,非公開ビュー
 Process Loss Qty,工程ロス数量
-Produced Qty,生産済数量
-Product Bundle,セット品
+Produced Qty,製造数量
+Product Bundle,製品バンドル
 Production Item,生産品目
 Production Plan,生産計画
-Profile,プロフィール
+Profile,プロファイル
 Profit and Loss,損益
 Projected Qty,予測数量
 Projects,プロジェクト
-Projects Manager,Projects Manager
-Projects User,Projects User
+Projects Manager,プロジェクトマネージャー
+Projects User,プロジェクトユーザー
 Protected,保護
 Provider,プロバイダー
 Public,公開
@@ -609,20 +609,20 @@ Public Views,公開ビュー
 Published,公開済み
 Purchase,購買
 Purchase Invoice,仕入請求書
-Purchase Order,発注
+Purchase Order,発注書
 Purchase Order Item,発注明細
-Purchase Receipt,入荷
+Purchase Receipt,入荷伝票
 Purpose,目的
 Qty,数量
 Quality Inspection,品質検査
 Quality Inspection Template,品質検査テンプレート
-Quality Manager,Quality Manager
+Quality Manager,品質マネージャー
 Quantity,数量
 Quantity and Rate,数量と単価
 Quarterly,四半期ごと
 Queued,待機中
-Quotation,見積
-Raise the limit or choose a smaller plan to end your trial.,試用期間を終了するには、上限を引き上げるか、より小さいプランを選択してください。
+Quotation,見積書
+Raise the limit or choose a smaller plan to end your trial.,試用期間を終了するには、上限額を引き上げるか、より小さなプランを選択してください。
 Rate,単価
 Rate (Company Currency),単価（会社通貨）
 Rate With Margin,マージン込み単価
@@ -633,41 +633,41 @@ Raw Materials,原材料
 Re-open,再オープン
 Read,読み取り
 Read Only,読み取り専用
-Received Qty,受入数量
+Received Qty,入荷数量
 Recent Tickets,最近のチケット
-Reconciled,消込済み
+Reconciled,照合済み
 Reference,参照
 Reference DocType,参照DocType
-Reference Document,参照文書
-Reference Document Type,参照文書タイプ
+Reference Document,参照ドキュメント
+Reference Document Type,参照ドキュメントタイプ
 Reference Name,参照名
-Refresh,再表示
-Reload,再読み込み
+Refresh,更新
+Reload,リロード
 Remarks,備考
 Remove,削除
 Remove column,列を削除
 Remove image,画像を削除
-Rename,名前を変更
-Rename (Ctrl + ⏎),名前を変更 (Ctrl + ⏎)
-Rename (⌘ + ⏎),名前を変更 (⌘ + ⏎)
+Rename,名前の変更
+Rename (Ctrl + ⏎),名前の変更（Ctrl + ⏎）
+Rename (⌘ + ⏎),名前の変更（⌘ + ⏎）
 Replied,返信済み
 Reply,返信
 Reply All,全員に返信
 Reply on a ticket,チケットに返信
 Report,レポート
-Report Date,レポート日付
+Report Date,レポート日
 Report Name,レポート名
 Reports,レポート
 Represents Company,対応する自社
 Request for Quotation,見積依頼
 Requested Qty,依頼数量
-Required By,必要期日
+Required By,必要日
 Required Qty,必要数量
-Reserve Stock,在庫引当
+Reserve Stock,在庫を引当
 Reserved Qty,引当数量
-Reserved Stock,引当在庫
+Reserved Stock,引当済み在庫
 Reset,リセット
-Reset to Default,既定値に戻す
+Reset to Default,デフォルトにリセット
 Resolution,解決
 Resolution due,解決期限
 Resolution overdue,解決期限超過
@@ -708,17 +708,17 @@ Save Changes,変更を保存
 Saved,保存済み
 Saved Replies,定型返信
 Saved Views,保存済みビュー
-Saving...,保存中...
+Saving...,保存中…
 Scan Barcode,バーコードをスキャン
 Scheduled,予定済み
 Scopes,スコープ
 Script,スクリプト
 Search,検索
-Search agents...,エージェントを検索...
+Search agents...,エージェントを検索…
 Search articles,記事を検索
 Section,セクション
 Section Break,セクション区切り
-Seen,既読
+Seen,閲覧済
 Select,選択
 Select All,すべて選択
 Select Category,カテゴリを選択
@@ -735,22 +735,22 @@ Send to {0} tickets,{0}件のチケットに送信
 Sender,送信者
 Sent,送信済み
 Serial No,シリアル番号
-Serial and Batch Bundle,シリアル・バッチバンドル
+Serial and Batch Bundle,シリアル・ロットバンドル
 Service Level Agreement,サービスレベル契約
-Session Defaults,セッションの既定値
+Session Defaults,セッションのデフォルト
 Set,設定
 Set Assignee,担当者を設定
 Set Phone Number,電話番号を設定
 Set status,ステータスを設定
 Set up manually,手動で設定
 Set weight,重みを設定
-Setting up,設定中
+Setting up,セットアップ
 Settings,設定
 Settings updated,設定を更新しました
 Settings updated successfully.,設定を更新しました。
 Setup SLA,SLAを設定
 Share,共有
-Shipping Address,配送先住所
+Shipping Address,出荷先住所
 Shipping Rule,配送ルール
 Shortcuts,ショートカット
 Show Future Payments,将来の支払を表示
@@ -764,12 +764,12 @@ Size,サイズ
 Sizes,サイズ
 Skills,スキル
 Skipped,スキップ済み
-Small Text,短文テキスト
+Small Text,小さいテキスト
 Sort,並べ替え
 Source,ソース
 Source Warehouse,出庫元倉庫
 Split Ticket,チケットを分割
-Sr,番号
+Sr,No.
 Standard,標準
 Start Date,開始日
 Start Year,開始年
@@ -777,24 +777,24 @@ State,状態
 Status,ステータス
 Stock,在庫
 Stock Balance,在庫残高
-Stock Entry,在庫移動
+Stock Entry,入出庫伝票
 Stock Ledger,在庫元帳
-Stock Manager,Stock Manager
+Stock Manager,在庫マネージャー
 Stock Qty,在庫数量
 Stock Reservation,在庫引当
 Stock Reservation Entry,在庫引当伝票
 Stock Settings,在庫設定
 Stock UOM,在庫単位
-Stock User,Stock User
-Studio App,Studio アプリ
-Studio User,Studio User
+Stock User,在庫ユーザー
+Studio App,Studioアプリ
+Studio User,Studioユーザー
 Style,スタイル
 Sub-agent,サブエージェント
-Subcontracting Inward Order,受託加工受注
-Subcontracting Order,外注加工発注
+Subcontracting Inward Order,受託加工注文
+Subcontracting Order,外注発注
 Subject,件名
 Subject is required,件名は必須です
-Submit,提出
+Submit,確定
 Subscription,サブスクリプション
 Success,成功
 Sum,合計
@@ -802,20 +802,20 @@ Sunday,日曜日
 Supplier,仕入先
 Supplier Group,仕入先グループ
 Supplier Name,仕入先名
-Supplier Quotation,仕入先見積
+Supplier Quotation,仕入先見積書
 Support,サポート
 Sync started,同期を開始しました
 System,システム
 System Generated,システム生成
-System Manager,System Manager
+System Manager,システム管理者
 Table,テーブル
 Tags,タグ
 Target Warehouse,入庫先倉庫
 Tax Breakup,税内訳
-Tax Category,税区分
+Tax Category,税カテゴリ
 Tax Id,税番号
 Tax Rate,税率
-Tax Withholding Category,源泉徴収区分
+Tax Withholding Category,源泉徴収カテゴリ
 Tax Withholding Group,源泉徴収グループ
 Taxes,税
 Taxes and Charges,税・諸費用
@@ -833,34 +833,34 @@ Thinking,思考中
 This action is irreversible.,この操作は元に戻せません。
 Thursday,木曜日
 Ticket,チケット
-Ticket Priority,チケットの優先度
+Ticket Priority,チケット優先度
 Ticket Subject,チケットの件名
 Ticket Timeline,チケットのタイムライン
-Ticket Type,チケットの種類
+Ticket Type,チケットタイプ
 Ticket deleted successfully.,チケットを削除しました。
-Ticket merged successfully.,チケットを統合しました。
-Ticket must be Open or Paused.,チケットはオープンまたは一時停止中である必要があります。
-Ticket must not already be merged.,すでに統合されたチケットは対象にできません。
+Ticket merged successfully.,チケットをマージしました。
+Ticket must be Open or Paused.,チケットのステータスがオープンまたは一時停止である必要があります。
+Ticket must not already be merged.,すでにマージされたチケットは対象外です。
 Ticket not found,チケットが見つかりません
 Ticket split successfully.,チケットを分割しました。
-Ticket to merged with is required,統合先のチケットは必須です
+Ticket to merged with is required,マージ先のチケットは必須です
 Tickets,チケット
-Tickets must meet the following conditions:,チケットは次の条件を満たす必要があります:
-Tickets recently raised by this contact/customer,この連絡先/顧客が最近作成したチケット
-Tickets with similar queries,類似した問い合わせのチケット
-Time,時間
+Tickets must meet the following conditions:,チケットは次の条件を満たす必要があります：
+Tickets recently raised by this contact/customer,この連絡先／得意先が最近起票したチケット
+Tickets with similar queries,内容が類似したチケット
+Time,時刻
 Time Zone,タイムゾーン
-Time on hold with the SLA clock paused,SLA計測を一時停止した保留時間
+Time on hold with the SLA clock paused,SLAの計測を一時停止して保留していた時間
 Title,タイトル
 To,宛先
 To Bill,請求待ち
 To Date,終了日
-To Time,終了時刻
+To Time,終了時間
 Today,今日
 Total,合計
 Total (Company Currency),合計（会社通貨）
-Total Amount,合計金額
-Total Net Weight,正味重量合計
+Total Amount,金額合計
+Total Net Weight,総正味重量
 Total Quantity,合計数量
 Total Taxes and Charges,税・諸費用合計
 Total Taxes and Charges (Company Currency),税・諸費用合計（会社通貨）
@@ -871,7 +871,7 @@ Transactions,取引
 Transcript,文字起こし
 Transfer,振替
 Tuesday,火曜日
-Type,種類
+Type,タイプ
 UOM,単位
 UOM Conversion Factor,単位換算係数
 URL,URL
@@ -879,15 +879,15 @@ Understanding ticket view,チケット画面の見方
 Unpin,ピン留めを解除
 Unsaved,未保存
 Unsaved changes,未保存の変更
-Unselect All,すべて選択解除
+Unselect All,すべての選択を解除
 Update,更新
 Update {0} tickets,{0}件のチケットを更新
-Updated,更新済み
+Updated,更新済
 Updated {0} of {1} tickets,{1}件中{0}件のチケットを更新しました
 Updated {0} tickets,{0}件のチケットを更新しました
 Updating {0} tickets…,{0}件のチケットを更新中…
 Upload,アップロード
-Use Serial No / Batch Fields,シリアル番号/バッチ項目を使用
+Use Serial No / Batch Fields,シリアル番号/ロットフィールドを使用
 User,ユーザー
 User Permissions,ユーザー権限
 Username,ユーザー名
@@ -896,48 +896,48 @@ Valid From,有効開始日
 Valuation Rate,評価単価
 Value,値
 View {0},{0}を表示
-Violet,紫
-Visibility,公開範囲
+Violet,バイオレット
+Visibility,表示制御
 Voucher No,伝票番号
-Voucher Type,伝票種別
-Warehouse Type,倉庫種別
+Voucher Type,伝票タイプ
+Warehouse Type,倉庫タイプ
 Warning,警告
-Web Form,Web Form
-Website,Webサイト
-Website Manager,Website Manager
+Web Form,Webフォーム
+Website,ウェブサイト
+Website Manager,ウェブサイトマネージャー
 Wednesday,水曜日
 Weekly,毎週
-Weight Per Unit,単位あたり重量
+Weight Per Unit,単位重量
 Weight UOM,重量単位
 Width,幅
 Withdrawal,出金
-Work Order,製造指示
+Work Order,製造指図
 Workflow,ワークフロー
 Working,処理中
-Workspace,Workspace
-Workspace Manager,Workspace Manager
-Workstation,作業場
-Workstation Type,作業場タイプ
+Workspace,ワークスペース
+Workspace Manager,ワークスペースマネージャー
+Workstation,作業区
+Workstation Type,作業区タイプ
 Write,書き込み
 Write Off,償却
-Write your reply...,返信を入力...
+Write your reply...,返信を入力…
 Yearly,毎年
 Yes,はい
 You are not permitted to invite members,メンバーを招待する権限がありません
-Your plan is over your spending limit,ご利用プランが利用上限額を超えています
+Your plan is over your spending limit,プランが利用上限額を超えています
 Your trial ends in {0} days,試用期間はあと{0}日で終了します
-Your trial ends today,試用期間は本日で終了します
-Your trial ends tomorrow,試用期間は明日で終了します
-Your trial has ended,試用期間は終了しました
-assignees,担当者
+Your trial ends today,試用期間は本日終了します
+Your trial ends tomorrow,試用期間は明日終了します
+Your trial has ended,試用期間が終了しました
+assignees,名の担当者
 auto,自動
 clock resumes when the ticket reopens,チケットが再オープンされると計測が再開されます
-clock stopped,計測停止中
-due {0},期限 {0}
-emails/ comments,メール/コメント
-from this email onwards will be moved to new ticket.,（このメール以降）が新しいチケットに移動されます。
+clock stopped,計測停止
+due {0},期限：{0}
+emails/ comments,のメール／コメント
+from this email onwards will be moved to new ticket.,のうち、このメール以降のものは新しいチケットに移動されます。
 here,こちら
-in,次のいずれか
+in,・
 is disabled,は無効です
 is enabled,は有効です
 is_merged === 0,is_merged === 0
@@ -951,17 +951,17 @@ since {0},{0}から
 "status_category in ['Open', 'Paused']","status_category in ['Open', 'Paused']"
 via Email,メール経由
 via Portal,ポータル経由
-{0} already exists.,{0}は既に存在します。
+{0} already exists.,{0}はすでに存在します。
 {0} days,{0}日
 {0} is currently away.,{0}は現在離席中です。
 {0} is currently unavailable.,{0}は現在対応できません。
-{0} is disabled,{0}は無効です
-{0} is required,{0}は必須です
+{0} is disabled,{0}は無効です。
+{0} is required,{0}が必要です
 {0} item(s) deleted successfully,{0}件の項目を削除しました
-{0} item(s) queued for deletion,{0}件の項目を削除キューに追加しました
-{0} of {1},{0} / {1}
-{0} replied,{0}が返信しました
+{0} item(s) queued for deletion,{0}件の項目を削除キューに登録しました
+{0} of {1},{0}/{1}
+{0} replied,{0}が返信
 {0} times,{0}回
-{0} wait,{0}待ち
+{0} wait,待ち時間 {0}
 {0} · Last active {1},{0} · 最終アクティブ {1}
 {0} · longest wait,{0} · 最長待ち時間

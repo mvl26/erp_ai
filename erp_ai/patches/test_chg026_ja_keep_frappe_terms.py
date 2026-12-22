@@ -6,20 +6,19 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 
 from erp_ai.patches import chg026_ja_keep_frappe_terms as terms_patch
+from erp_ai.patches import chg027_ja_seed_follows_miyano_erp as later_patch
 
 APP_DIR = Path(__file__).resolve().parent.parent
 PATCHES_TXT = APP_DIR / "patches.txt"
 SEED_FILE = APP_DIR / "core_translations" / "ja.csv"
 PATCH_LINE = "erp_ai.patches.chg026_ja_keep_frappe_terms"
 TRANSLATION = "Translation"
-# Frappe terms and Google service names a Japanese reader sees in English (user's decision, 2026-12-22).
+# Frappe terms and Google service names a Japanese reader sees in English (user's decision, 2026-12-22). The
+# glossary agreed later that day translates Workspace, Kanban Board and Web Form again: CHG-027.
 KEPT_TERMS = (
 	"DocType",
-	"Workspace",
-	"Kanban Board",
 	"Google Calendar",
 	"Google Contacts",
-	"Web Form",
 	"Client Script",
 )
 
@@ -75,6 +74,9 @@ class TestJapaneseKeepsFrappeTerms(FrappeTestCase):
 	def test_the_patch_writes_what_the_seed_now_holds(self):
 		rows = seed_rows()
 		for source, (_old, new) in terms_patch.CHANGED.items():
+			if source in later_patch.CHANGED:  # CHG-027 moved it on; its own test checks the seed
+				self.assertEqual(later_patch.CHANGED[source][0], new, source)
+				continue
 			self.assertEqual(rows[source], new, source)
 
 	def test_a_record_with_the_old_seeded_text_gets_the_new_one(self):

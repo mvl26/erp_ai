@@ -3,9 +3,14 @@ import json
 import frappe
 from frappe.core.utils import html_to_plain_text
 
-from erp_ai.agent import lessons, lifecycle, messages, policy, reply_notice, resolution_grades
+from erp_ai.agent import lesson_draft, lessons, lifecycle, messages, policy, reply_notice, resolution_grades
 from erp_ai.agent.prompts import RESULT_APPROVED_TEXTS
-from erp_ai.agent.queue import enqueue_agent_run, enqueue_lifecycle_job, requester_reply_key
+from erp_ai.agent.queue import (
+	enqueue_agent_run,
+	enqueue_lesson_draft,
+	enqueue_lifecycle_job,
+	requester_reply_key,
+)
 from erp_ai.agent.run_log import EVENT_CODES, record_event
 from erp_ai.constants import (
 	AGENT_USER,
@@ -20,6 +25,7 @@ from erp_ai.constants import (
 	SKIP_NOT_SENDABLE,
 	TRIGGER_COMMENT_MENTION,
 	TRIGGER_KB_DRAFT,
+	TRIGGER_LESSON_DRAFT,
 	TRIGGER_REQUESTER_REPLY,
 	TRIGGER_TICKET_INSERT,
 )
@@ -177,14 +183,6 @@ def _kb_draft_skip(doc) -> str | None:
 
 def _maybe_enqueue_kb_draft(doc):
 	"""AC-45: a ticket entering the Resolved group queues the knowledge-draft run (ADR-033 QĐ 2: read and queue)."""
-	# Runs for every ticket save: leave before any DB read unless the status moved into the Resolved group.
-	if (
-		doc.flags.in_insert
-		or not doc.has_value_changed("status")
-		or doc.status_category != lifecycle.RESOLVED_CATEGORY
-	):
-		return
-
 	skip_reason = _kb_draft_skip(doc)
 	if skip_reason:
 		_log_decision(doc.name, TRIGGER_KB_DRAFT, "skipped", skip_reason)
@@ -193,9 +191,43 @@ def _maybe_enqueue_kb_draft(doc):
 	_log_decision(doc.name, TRIGGER_KB_DRAFT, "enqueued", "conditions_met")
 
 
+def _lesson_draft_skip(doc) -> str | None:
+	"""Why a ticket entering the Resolved group must not queue its lesson draft, or None; reads only. The job reads
+	the rest (level, budget, what was said on the ticket)."""
+	if not policy.is_enabled():
+		return SKIP_AGENT_DISABLED
+	if not policy.lesson_draft_enabled():
+		return lesson_draft.SKIP_OFF
+	if doc.flags.erp_ai_silent_close:
+		return "silent_close"
+	if refusal := policy.send_refusal(doc):
+		return f"{SKIP_NOT_SENDABLE}:{refusal}"
+	if lesson_draft.drafted_before(doc.name):
+		return lesson_draft.SKIP_DRAFTED
+	return None
+
+
+def _maybe_enqueue_lesson_draft(doc):
+	"""FEAT-008 AC-7: a ticket entering the Resolved group queues the draft of its one lesson."""
+	skip_reason = _lesson_draft_skip(doc)
+	if skip_reason:
+		_log_decision(doc.name, TRIGGER_LESSON_DRAFT, "skipped", skip_reason)
+		return
+	enqueue_lesson_draft(doc.name)
+	_log_decision(doc.name, TRIGGER_LESSON_DRAFT, "enqueued", "conditions_met")
+
+
 def ticket_on_update(doc, method=None):
 	_record_human_correction(doc)
+	# Runs for every ticket save: leave before any DB read unless the status moved into the Resolved group.
+	if (
+		doc.flags.in_insert
+		or not doc.has_value_changed("status")
+		or doc.status_category != lifecycle.RESOLVED_CATEGORY
+	):
+		return
 	_maybe_enqueue_kb_draft(doc)
+	_maybe_enqueue_lesson_draft(doc)
 
 
 def ticket_series_name() -> str | None:

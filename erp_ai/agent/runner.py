@@ -9,7 +9,7 @@ from frappe.desk.form.document_follow import follow_document
 from frappe.utils import escape_html, get_fullname, getdate, now_datetime, strip_html
 
 from erp_ai import gateway
-from erp_ai.agent import authority, lesson_read, lifecycle, policy, queue, site_facts
+from erp_ai.agent import authority, lesson_draft, lesson_read, lessons, lifecycle, policy, queue, site_facts
 from erp_ai.agent import labels as ticket_labels
 from erp_ai.agent.answer_delay import AnswerDelay
 from erp_ai.agent.authority import TITLE_WRONG_USER as TITLE_WRONG_USER  # re-export, U1.md:264
@@ -94,12 +94,14 @@ from erp_ai.constants import (
 	TRIGGER_CHANGE_ACTION,
 	TRIGGER_COMMENT_MENTION,
 	TRIGGER_KB_DRAFT,
+	TRIGGER_LESSON_DRAFT,
 	TRIGGER_REQUESTER_REPLY,
 	TRIGGER_TICKET_INSERT,
 )
 
 CLASSIFY_MAX_TOKENS = 2048
 REASON_MAX_TOKENS = 16000
+LESSON_DRAFT_MAX_TOKENS = 8000  # the reply is short; the rest is room for the model to think
 STOP_TOOL_USE = "tool_use"
 STOP_MAX_TOKENS = "max_tokens"
 CUT_REASON = "bị cắt ở trần độ dài, không chạy"
@@ -267,6 +269,76 @@ def run_for_ticket(
 		frappe.log_error(
 			TITLE_RUN_FAILED, f"ticket={ticket_name} trigger={trigger} error={type(exc).__name__}"
 		)
+
+
+def draft_lesson(ticket_name: str) -> None:
+	"""Job of a ticket that is done (FEAT-008 AC-7, NFR-2): one model call at most, one lesson `Chờ duyệt` at most.
+
+	A door of its own beside `run_for_ticket`: no tool, no turn loop, no status signal and no word on the ticket.
+	Never raises. One log row per job: `skip`, or `reason` with the call's cost.
+	"""
+	try:
+		_draft_lesson(ticket_name)
+	except Exception as exc:
+		frappe.log_error(
+			TITLE_RUN_FAILED,
+			f"ticket={ticket_name} trigger={TRIGGER_LESSON_DRAFT} error={type(exc).__name__}",
+		)
+
+
+def _draft_lesson(ticket_name: str) -> None:
+	if not authority.enter_agent_session():
+		return
+	run_id = uuid.uuid4().hex
+	skip = lesson_draft.skip_reason(ticket_name, frappe.get_single(SETTING_DOCTYPE))
+	source = None if skip else lesson_draft.read_source(ticket_name)
+	if source and not source.has_content:
+		skip = lesson_draft.SKIP_NO_CONTENT
+	if skip:
+		_log_skip(ticket_name, TRIGGER_LESSON_DRAFT, run_id, skip)
+		return
+	base = {
+		"ticket": ticket_name,
+		"run_id": run_id,
+		"entry_type": "reason",
+		"trigger": TRIGGER_LESSON_DRAFT,
+		"turn": 1,
+	}
+	try:
+		result = _call_model(
+			"reason",
+			**source.request,
+			max_tokens=LESSON_DRAFT_MAX_TOKENS,
+			deadline=time.monotonic() + JOB_TIMEOUT_S - JOB_SAFETY_MARGIN_S,
+		)
+	except gateway.GatewayError as exc:
+		write_entry(
+			**base,
+			error=f"{exc.kind} status={exc.status}",
+			stop_reason=STOP_TIME_BUDGET if exc.kind == DEADLINE_KIND else STOP_GATEWAY_ERROR,
+			credential_label=exc.credential_label,
+			keys_tried=exc.keys_tried,
+		)
+		return
+	draft = lesson_draft.parse_draft(result.text, by_people=source.by_people)
+	stop_reason, actions = result.stop_reason, None
+	if draft is None:
+		stop_reason = "unparseable"
+	elif not draft.found:
+		stop_reason = "no_lesson"
+	else:
+		# a failing store leaves its own Error Log; the row below keeps the cost either way
+		name = lessons.safely(lessons.record_resolved_ticket, ticket_name, draft.symptom, draft.text)
+		actions = [
+			action_entry(
+				"draft_lesson",
+				None,
+				name,
+				bool(name),
+				reason="không lưu được bài học",
+			)
+		]
+	write_entry(**base, **_call_fields(result), stop_reason=stop_reason, actions=actions)
 
 
 def _call_model(task, **kwargs):

@@ -5,6 +5,7 @@ Mọi thay đổi đáng chú ý của app `erp_ai` được ghi ở đây. Đ�
 ## [Unreleased]
 
 ### Added
+- Bot tự soạn bài học từ phiếu đã xong: bật ô mới "Tự soạn bài học từ phiếu đã xong" (`lesson_draft_enabled`, mặc định tắt) thì khi phiếu chuyển sang Resolved hoặc Closed, bot đọc phiếu và soạn nhiều nhất một bài `Chờ duyệt`; người duyệt rồi bot mới dùng. Bài chỉ dựa vào lời của bot có câu báo ở đầu. Mỗi phiếu tốn thêm nhiều nhất một lời gọi model. Cần `bench migrate` và restart (FEAT-008 đợt 2)
 - Chấm "Hướng xử lý" của bot: phiếu đã xong thì ngăn "Trao đổi với bot" hỏi hướng xử lý `Đúng`, `Một phần` hay `Sai`; người được giao phiếu hoặc `ERP AI Instructor` chấm, không bắt buộc. `Một phần` và `Sai` cần ghi cách xử lý đúng; `Sai` thành bài học (`Chờ duyệt` nếu người chấm không có thẩm quyền trên phiếu). Lưu ở DocType mới `ERP AI Resolution Grade`. Cần `bench migrate` và restart (FEAT-008 đợt 2)
 - Báo cáo `ERP AI Accuracy` thêm hai cách xem: "Hướng xử lý của bot" (đúng, một phần, sai, chưa chấm theo đầu mục) và "Có và không có bài học" (so độ đúng của phân loại và hướng xử lý; chỉ hiện chênh lệch khi mỗi nhóm đủ 30 phiếu) (FEAT-008 đợt 2)
 - Báo cáo `ERP AI Accuracy` có bộ lọc "Xem theo". Chọn "Độ tin cậy" thì mỗi mức của thang là một dòng: số phiếu, số có nhãn của người, số đúng, % bot nói trung bình, % đúng và chênh lệch (âm = bot tự tin quá). Chỉ so loại phiếu, không so nhóm hay ưu tiên. Dòng tóm tắt cho biết đã đủ 30 phiếu có nhãn để hiệu chỉnh chưa. Mặc định vẫn là bảng theo đầu mục như cũ (CHG-025)

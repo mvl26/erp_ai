@@ -40,6 +40,7 @@ TRIGGER_COMMENT_MENTION = "comment_mention"
 TRIGGER_CHANGE_ACTION = "change_action"
 TRIGGER_REQUESTER_REPLY = "requester_reply"
 TRIGGER_KB_DRAFT = "kb_draft"
+TRIGGER_LESSON_DRAFT = "lesson_draft"  # FEAT-008 batch 2: a lesson drafted from a done ticket
 # The user-support chat of helpdesk's Miyano bot (agent/support.py): one log row per answer, never a ticket run.
 TRIGGER_SUPPORT_CHAT = "support_chat"
 # Miyano bot badge: the Notification Type of one bot message in a ticket's chat (agent/reply_notice.py).

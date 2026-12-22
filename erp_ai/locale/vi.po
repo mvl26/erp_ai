@@ -3724,6 +3724,11 @@ msgstr "hoi"
 msgid "kb_draft"
 msgstr "kb_draft"
 
+#. Option for the 'Nguồn kích hoạt' (Select) field in DocType 'ERP AI Log'
+#: erp_ai/erp_ai_agent/doctype/erp_ai_log/erp_ai_log.json:102
+msgid "lesson_draft"
+msgstr "lesson_draft"
+
 #: erp_ai/public/js/agent_status_indicator.js:116
 msgid "mới"
 msgstr ""

@@ -23,11 +23,14 @@ CHANGED: dict[str, tuple[str, str]] = {
 
 def execute():
 	language = install.CORE_TRANSLATION_LANGUAGE
-	for source, (seeded, new) in CHANGED.items():
-		frappe.db.set_value(
-			"Translation",
-			{"language": language, "source_text": source, "translated_text": seeded},
-			"translated_text",
-			new,
-		)
+	records = frappe.get_all(
+		"Translation",
+		filters={"language": language, "source_text": ("in", list(CHANGED))},
+		fields=["name", "source_text", "translated_text"],
+	)
+	for record in records:
+		# Compared here, letter for letter: MariaDB's collation would also match "workspace" for "Workspace".
+		seeded, new = CHANGED.get(record.source_text, (None, None))
+		if record.translated_text == seeded:
+			frappe.db.set_value("Translation", record.name, "translated_text", new)
 	install.clear_user_translation_cache(language)

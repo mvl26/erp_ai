@@ -40,6 +40,16 @@ def japanese_rows(source: str) -> list[str]:
 	)
 
 
+def japanese_texts_exactly(source: str) -> list[str]:
+	"""Japanese texts of the records whose source is exactly `source`; MariaDB's collation ignores case."""
+	rows = frappe.get_all(
+		TRANSLATION,
+		filters={"language": "ja", "source_text": source},
+		fields=["source_text", "translated_text"],
+	)
+	return [row.translated_text for row in rows if row.source_text == source]
+
+
 def seen_in_japanese(source: str) -> str:
 	"""What a Japanese reader sees; a variable, not a literal, so the string is not extracted for translation."""
 	return frappe._(source, lang="ja")
@@ -91,6 +101,11 @@ class TestJapaneseKeepsFrappeTerms(FrappeTestCase):
 		add_japanese("Workspace", "作業スペース")
 		terms_patch.execute()
 		self.assertEqual(japanese_rows("Workspace"), ["作業スペース"])
+
+	def test_a_record_for_the_source_in_another_case_is_kept(self):
+		add_japanese("workspace", "ワークスペース")
+		terms_patch.execute()
+		self.assertEqual(japanese_texts_exactly("workspace"), ["ワークスペース"])
 
 	def test_patch_listed_once_after_model_sync(self):
 		self.assertEqual(post_model_sync_lines().count(PATCH_LINE), 1)

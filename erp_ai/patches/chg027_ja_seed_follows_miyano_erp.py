@@ -316,11 +316,14 @@ CHANGED: dict[str, tuple[str, str]] = {
 
 def execute():
 	language = install.CORE_TRANSLATION_LANGUAGE
-	for source, (before, now) in CHANGED.items():
-		frappe.db.set_value(
-			"Translation",
-			{"language": language, "source_text": source, "translated_text": before},
-			"translated_text",
-			now,
-		)
+	records = frappe.get_all(
+		"Translation",
+		filters={"language": language, "source_text": ("in", list(CHANGED))},
+		fields=["name", "source_text", "translated_text"],
+	)
+	for record in records:
+		# Compared here, letter for letter: MariaDB's collation would also match "created" for "Created".
+		before, now = CHANGED.get(record.source_text, (None, None))
+		if record.translated_text == before:
+			frappe.db.set_value("Translation", record.name, "translated_text", now)
 	install.clear_user_translation_cache(language)

@@ -10,3 +10,5 @@ erp_ai.patches.chg013_seed_once_for_existing_sites
 erp_ai.patches.chg014_tag_descriptions
 erp_ai.patches.chg017_ai_fields_off_ticket_form
 erp_ai.patches.chg024_core_ja_translations
+erp_ai.patches.chg026_ja_keep_frappe_terms
+erp_ai.patches.chg027_ja_seed_follows_miyano_erp

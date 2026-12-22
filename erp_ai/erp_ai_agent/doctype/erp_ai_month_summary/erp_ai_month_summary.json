@@ -1,0 +1,233 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 17:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_period",
+  "month",
+  "period_start",
+  "period_end",
+  "improvement_count",
+  "section_tickets",
+  "ticket_count",
+  "done_count",
+  "classified_count",
+  "column_break_tickets",
+  "labeled_count",
+  "correct_count",
+  "accuracy",
+  "accuracy_before",
+  "section_hints",
+  "hint_right",
+  "hint_partial",
+  "column_break_hints",
+  "hint_wrong",
+  "hint_ungraded",
+  "section_lessons",
+  "lessons_created",
+  "lessons_pending",
+  "column_break_lessons",
+  "lesson_ticket_count",
+  "cost_usd"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_period",
+   "fieldtype": "Section Break",
+   "label": "Tháng tóm tắt"
+  },
+  {
+   "description": "Hệ thống tự ghi: tháng được tóm tắt, dạng YYYY-MM, không sửa được. Mỗi tháng một dòng, tạo lúc 08:30 ngày 1 cho tháng trước.",
+   "fieldname": "month",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tháng",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: ngày đầu của tháng được tóm tắt, không sửa được.",
+   "fieldname": "period_start",
+   "fieldtype": "Date",
+   "label": "Đầu kỳ",
+   "read_only": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: ngày cuối của tháng được tóm tắt, không sửa được.",
+   "fieldname": "period_end",
+   "fieldtype": "Date",
+   "label": "Cuối kỳ",
+   "read_only": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: số đề xuất tạo ra từ tháng này, không sửa được. Xem và quyết từng đề xuất ở mục liên kết ERP AI Improvement.",
+   "fieldname": "improvement_count",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Số đề xuất cải thiện",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_tickets",
+   "fieldtype": "Section Break",
+   "label": "Phiếu và phân loại"
+  },
+  {
+   "description": "Hệ thống tự ghi: số phiếu tạo trong tháng mà bot được đọc, không sửa được. Phiếu thuộc nhóm loại trừ hoặc có cờ không dùng AI không được đếm ở bất kỳ ô nào.",
+   "fieldname": "ticket_count",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Phiếu tạo trong tháng",
+   "read_only": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: số phiếu tạo trong tháng đã Resolved hoặc Closed lúc tóm tắt, không sửa được.",
+   "fieldname": "done_count",
+   "fieldtype": "Int",
+   "label": "Phiếu đã xong",
+   "read_only": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: số phiếu có lần phân loại đầu tiên trong tháng, không sửa được.",
+   "fieldname": "classified_count",
+   "fieldtype": "Int",
+   "label": "Phiếu bot đã phân loại",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_tickets",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Hệ thống tự ghi: số phiếu có phân loại do người chọn để so với bot, không sửa được. Phiếu không ai sửa thì không có nhãn.",
+   "fieldname": "labeled_count",
+   "fieldtype": "Int",
+   "label": "Phiếu có nhãn của người",
+   "read_only": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: số phiếu có nhãn mà bot chọn đúng cả loại, nhóm và ưu tiên, không sửa được.",
+   "fieldname": "correct_count",
+   "fieldtype": "Int",
+   "label": "Phiếu bot phân loại đúng",
+   "read_only": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: tỷ lệ đúng trên phiếu có nhãn, cùng cách tính với báo cáo ERP AI Accuracy, không sửa được. Để trống khi chưa có phiếu có nhãn. Tỷ lệ có thể thấp hơn thực tế vì phiếu không ai sửa không được tính.",
+   "fieldname": "accuracy",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Phân loại đúng",
+   "read_only": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: tỷ lệ đúng của tháng liền trước để so sánh, không sửa được. Để trống khi tháng đó chưa có phiếu có nhãn.",
+   "fieldname": "accuracy_before",
+   "fieldtype": "Data",
+   "label": "Phân loại đúng tháng trước đó",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_hints",
+   "fieldtype": "Section Break",
+   "label": "Hướng xử lý của bot"
+  },
+  {
+   "description": "Hệ thống tự ghi: số phiếu xong được người chấm Đúng, không sửa được.",
+   "fieldname": "hint_right",
+   "fieldtype": "Int",
+   "label": "Chấm Đúng",
+   "read_only": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: số phiếu xong được người chấm Một phần, không sửa được.",
+   "fieldname": "hint_partial",
+   "fieldtype": "Int",
+   "label": "Chấm Một phần",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_hints",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Hệ thống tự ghi: số phiếu xong bị người chấm Sai, không sửa được.",
+   "fieldname": "hint_wrong",
+   "fieldtype": "Int",
+   "label": "Chấm Sai",
+   "read_only": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: số phiếu xong có hướng xử lý của bot mà chưa ai chấm, không sửa được.",
+   "fieldname": "hint_ungraded",
+   "fieldtype": "Int",
+   "label": "Chưa chấm",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_lessons",
+   "fieldtype": "Section Break",
+   "label": "Bài học và chi phí"
+  },
+  {
+   "description": "Hệ thống tự ghi: số bài học tạo trong tháng, mọi nguồn và trạng thái, không sửa được.",
+   "fieldname": "lessons_created",
+   "fieldtype": "Int",
+   "label": "Bài học mới trong tháng",
+   "read_only": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: số bài học đang Chờ duyệt lúc tóm tắt, không sửa được.",
+   "fieldname": "lessons_pending",
+   "fieldtype": "Int",
+   "label": "Bài học chờ duyệt",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_lessons",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Hệ thống tự ghi: số phiếu mà lần phân loại đầu tiên có dùng ít nhất một bài học, không sửa được.",
+   "fieldname": "lesson_ticket_count",
+   "fieldtype": "Int",
+   "label": "Phiếu có dùng bài học",
+   "read_only": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: tổng chi phí gọi model của tháng, đơn vị USD, theo ERP AI Log, không sửa được.",
+   "fieldname": "cost_usd",
+   "fieldtype": "Float",
+   "label": "Chi phí model (USD)",
+   "precision": "4",
+   "read_only": 1
+  }
+ ],
+ "links": [
+  {
+   "group": "Đề xuất",
+   "link_doctype": "ERP AI Improvement",
+   "link_fieldname": "summary"
+  }
+ ],
+ "modified": "2026-12-22 17:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ERP AI agent",
+ "name": "ERP AI Month Summary",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "role": "System Manager"
+  },
+  {
+   "read": 1,
+   "role": "ERP AI Instructor"
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -211,6 +211,17 @@ def enqueue_weekly_kpi_job() -> None:
 	)
 
 
+def enqueue_month_summary_job() -> None:
+	frappe.enqueue(
+		"erp_ai.agent.month_summary.run_month_summary",
+		queue="long",
+		timeout=SCHEDULED_JOB_TIMEOUT_S,
+		enqueue_after_commit=True,
+		job_id="erp_ai::month_summary",
+		deduplicate=True,
+	)
+
+
 def enqueue_monthly_review_job() -> None:
 	frappe.enqueue(
 		"erp_ai.agent.monthly_review.run_monthly_review",

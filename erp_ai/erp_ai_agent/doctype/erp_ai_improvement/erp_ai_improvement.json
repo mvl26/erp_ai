@@ -1,0 +1,174 @@
+{
+ "actions": [],
+ "autoname": "AIIMP-.#####",
+ "creation": "2026-12-22 17:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_proposal",
+  "improvement_status",
+  "improvement_kind",
+  "summary",
+  "reason",
+  "section_change",
+  "situation",
+  "lesson_text",
+  "lesson",
+  "section_evidence",
+  "ticket_count",
+  "evidence",
+  "section_decision",
+  "reviewed_by",
+  "reviewed_at",
+  "pattern_key",
+  "event_key"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_proposal",
+   "fieldtype": "Section Break",
+   "label": "Đề xuất"
+  },
+  {
+   "default": "Chờ duyệt",
+   "description": "Hệ thống tự ghi: Chờ duyệt, Đã duyệt, Bị từ chối hoặc Hết hiệu lực, không sửa được. Quyết bằng nút Duyệt hoặc Từ chối; chưa duyệt thì không có gì thay đổi.",
+   "fieldname": "improvement_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Trạng thái",
+   "options": "Chờ duyệt\nĐã duyệt\nBị từ chối\nHết hiệu lực",
+   "read_only": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: Thêm bài học khi bot lặp một lỗi phân loại; Tắt bài học khi một bài được dùng mà phiếu hay bị sửa, không sửa được.",
+   "fieldname": "improvement_kind",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Loại đề xuất",
+   "options": "Thêm bài học\nTắt bài học",
+   "read_only": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: bản tóm tắt tháng sinh ra đề xuất này, không sửa được.",
+   "fieldname": "summary",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Tóm tắt tháng",
+   "options": "ERP AI Month Summary",
+   "read_only": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: lỗi lặp lại hoặc bài học kém đã đếm được, không sửa được.",
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Lý do",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_change",
+   "fieldtype": "Section Break",
+   "label": "Thay đổi khi duyệt"
+  },
+  {
+   "description": "Hệ thống tự ghi: tình huống của bài học, lấy từ tiêu đề các phiếu; bot chỉ dùng bài khi phiếu mới có từ trùng với ô này. Trên form không sửa được; khi thêm bài học, người duyệt sửa trong hộp thoại Duyệt.",
+   "fieldname": "situation",
+   "fieldtype": "Small Text",
+   "label": "Tình huống",
+   "read_only": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: nội dung bài học sẽ được thêm hoặc sẽ bị tắt. Trên form không sửa được; khi thêm bài học, người duyệt sửa trong hộp thoại Duyệt.",
+   "fieldname": "lesson_text",
+   "fieldtype": "Small Text",
+   "label": "Nội dung bài học",
+   "read_only": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: bài học được tạo khi duyệt, hoặc bài học sẽ bị tắt, không sửa được.",
+   "fieldname": "lesson",
+   "fieldtype": "Link",
+   "label": "Bài học",
+   "options": "ERP AI Lesson",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_evidence",
+   "fieldtype": "Section Break",
+   "label": "Bằng chứng"
+  },
+  {
+   "description": "Hệ thống tự ghi: số phiếu làm bằng chứng, không sửa được.",
+   "fieldname": "ticket_count",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Số phiếu",
+   "read_only": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: mã và tiêu đề các phiếu, tối đa 20 phiếu, đã che khóa và mật khẩu, không sửa được.",
+   "fieldname": "evidence",
+   "fieldtype": "Small Text",
+   "label": "Phiếu làm bằng chứng",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_decision",
+   "fieldtype": "Section Break",
+   "label": "Người quyết"
+  },
+  {
+   "description": "Hệ thống tự ghi: tài khoản người duyệt hoặc từ chối, không sửa được. Để trống nếu chưa ai quyết.",
+   "fieldname": "reviewed_by",
+   "fieldtype": "Link",
+   "label": "Người duyệt",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: thời điểm duyệt hoặc từ chối, không sửa được. Để trống nếu chưa ai quyết.",
+   "fieldname": "reviewed_at",
+   "fieldtype": "Datetime",
+   "label": "Lúc duyệt",
+   "read_only": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: khóa để tháng sau không đề xuất lại điều đang chờ quyết, không sửa được.",
+   "fieldname": "pattern_key",
+   "fieldtype": "Small Text",
+   "hidden": 1,
+   "label": "Khóa nội dung",
+   "read_only": 1
+  },
+  {
+   "description": "Hệ thống tự ghi: khóa chống ghi trùng cho cùng một tháng, không sửa được.",
+   "fieldname": "event_key",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Khóa sự kiện",
+   "read_only": 1,
+   "unique": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-22 17:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ERP AI agent",
+ "name": "ERP AI Improvement",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "role": "System Manager"
+  },
+  {
+   "read": 1,
+   "role": "ERP AI Instructor"
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

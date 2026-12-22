@@ -9,6 +9,11 @@ from frappe.utils import add_days, get_datetime, getdate, now_datetime
 
 from erp_ai.agent import policy, resolution_grades
 from erp_ai.agent.classification import CONFIDENCE_BANDS, confidence_band
+from erp_ai.agent.classify_outcomes import fetch_classify_rows as _fetch_classify_rows
+from erp_ai.agent.classify_outcomes import first_predictions as _first_predictions
+from erp_ai.agent.classify_outcomes import first_successes as _first_successes
+from erp_ai.agent.classify_outcomes import label_outcome
+from erp_ai.agent.classify_outcomes import parse_labels as _parse_labels
 from erp_ai.constants import (
 	AGENT_USER,
 	CATEGORIES,
@@ -395,25 +400,6 @@ def _summary(latency_counts: list[int], gate: GateResult) -> list[dict]:
 	return items
 
 
-def label_outcome(prediction, fields=CLASSIFICATION_FIELDS) -> tuple[bool, bool]:
-	"""(labeled, correct) of one ticket's first successful `classify` row (AC-19, D-9).
-
-	The label of each field in `fields` is `created_labels[field]` when set, else
-	`human_corrected_to[field]` when set, else there is none. Only fields with a label and a non-empty
-	`predicted_<field>` are compared (a D/E ticket whose group the bot left empty is not wrong for it).
-	No field to compare → not labeled; otherwise correct when every compared field is equal.
-	"""
-	created = _parse_labels(prediction.created_labels)
-	corrected = _parse_labels(prediction.human_corrected_to)
-	compared = []
-	for field in fields:
-		predicted = prediction.get(f"predicted_{field}")
-		label = created.get(field) or corrected.get(field)
-		if predicted and label:
-			compared.append(predicted == label)
-	return bool(compared), bool(compared) and all(compared)
-
-
 def _columns() -> list[dict]:
 	return [
 		{"fieldname": "category", "label": _("Category"), "fieldtype": "Data", "width": 120},
@@ -457,47 +443,6 @@ def _validate_dates(filters: dict):
 	return from_date, to_date
 
 
-def _fetch_classify_rows(end: datetime) -> list:
-	"""Every `classify` row with a ticket created before `end`, oldest first."""
-	log = frappe.qb.DocType(LOG_DOCTYPE)
-	return (
-		frappe.qb.from_(log)
-		.select(
-			log.ticket,
-			log.predicted_category,
-			log.predicted_confidence_pct,
-			log.creation,
-			log.created_labels,
-			log.human_corrected_to,
-			log.predicted_ticket_type,
-			log.predicted_agent_group,
-			log.predicted_priority,
-			log.lessons_used,
-		)
-		.where(log.entry_type == "classify")
-		# NULL != "" is not true, so this also drops rows whose ticket is NULL.
-		.where(log.ticket != "")
-		.where(log.creation < end)
-		.orderby(log.creation)
-		.orderby(log.name)
-		.run(as_dict=True)
-	)
-
-
-def _first_predictions(rows: list, start: datetime) -> list:
-	"""The first row with a predicted category of each ticket, when it was created at or after `start`."""
-	return [row for row in _first_successes(rows) if get_datetime(row.creation) >= start]
-
-
-def _first_successes(rows: list) -> list:
-	"""The first row with a predicted category A-F of each ticket (`rows` oldest first)."""
-	first = {}
-	for row in rows:
-		if row.predicted_category in CATEGORIES:
-			first.setdefault(row.ticket, row)
-	return list(first.values())
-
-
 def _failed_runs(rows: list, start: datetime) -> int:
 	succeeded = {row.ticket for row in rows if row.predicted_category}
 	return len(
@@ -509,14 +454,6 @@ def _failed_runs(rows: list, start: datetime) -> int:
 			and row.ticket not in succeeded
 		}
 	)
-
-
-def _parse_labels(raw) -> dict:
-	try:
-		parsed = json.loads(raw or "")
-	except ValueError:
-		return {}
-	return parsed if isinstance(parsed, dict) else {}
 
 
 def _accuracy_pct(row: dict) -> float | None:

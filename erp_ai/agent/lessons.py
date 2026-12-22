@@ -198,8 +198,10 @@ def _retire(event_key: str) -> str | None:
 	status, or no lesson for the key, is left as it is. Returns the name of the lesson it retired, else None.
 	"""
 	name = frappe.db.get_value(LESSON_DOCTYPE, {"event_key": event_key}, "name")
-	if not name:
-		return None
+	return _retire_lesson(name) if name else None
+
+
+def _retire_lesson(name: str) -> str | None:
 	user = _actor()
 	doc = frappe.get_doc(LESSON_DOCTYPE, name, for_update=True)
 	if doc.lesson_status == LESSON_STATUS_ACTIVE:
@@ -383,6 +385,56 @@ def record_resolved_ticket(ticket: str, symptom: str, text: str) -> str | None:
 			situation=f"{subject}: {symptom}",
 			text=text,
 		)
+
+
+def _check_approver() -> None:
+	if not policy.is_lesson_approver(_actor()):
+		frappe.throw(_("Chỉ người duyệt bài học quyết được đề xuất cải thiện"), frappe.PermissionError)
+
+
+def record_improvement(improvement: str, situation: str, text: str) -> str:
+	"""A lesson approver accepted a monthly improvement: its lesson, used at once (AC-19).
+
+	The source is a review outcome, so the prompt shows it as data and it matches on its situation only: the
+	situation is made of ticket subjects, never of a teacher's words.
+
+	Raises:
+		frappe.PermissionError: the session user may not approve lessons.
+		frappe.ValidationError: learning is off, or the text is empty.
+	"""
+	_check_approver()
+	name = _store(
+		LESSON_SOURCE_OUTCOME, f"improvement:{improvement}", situation=situation, text=text, authorized=True
+	)
+	if not name:
+		frappe.throw(_("Bot đang tắt việc học, hoặc nội dung bài học trống"), frappe.ValidationError)
+	return name
+
+
+def retire_weak_lesson(name: str) -> bool:
+	"""A lesson approver accepted to turn a weak lesson off (AC-19); False when it is no longer `Đang dùng`."""
+	_check_approver()
+	if frappe.db.get_value(LESSON_DOCTYPE, name, "lesson_status", for_update=True) != LESSON_STATUS_ACTIVE:
+		return False
+	return bool(_retire_lesson(name))
+
+
+def active_lessons(names) -> dict[str, dict]:
+	"""{name: {situation, lesson_text}} of the lessons of `names` that are `Đang dùng`."""
+	rows = frappe.get_all(
+		LESSON_DOCTYPE,
+		filters={"name": ("in", list(names) or [""]), "lesson_status": LESSON_STATUS_ACTIVE},
+		fields=["name", "situation", "lesson_text"],
+	)
+	return {row.name: row for row in rows}
+
+
+def month_counts(start, end) -> dict[str, int]:
+	"""How many lessons were made in `[start, end)`, and how many wait for approval now."""
+	return {
+		"created": frappe.db.count(LESSON_DOCTYPE, [["creation", ">=", start], ["creation", "<", end]]),
+		"pending": frappe.db.count(LESSON_DOCTYPE, {"lesson_status": LESSON_STATUS_PENDING}),
+	}
 
 
 def _fold(text: str) -> str:

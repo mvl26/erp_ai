@@ -38,7 +38,8 @@ WHO_BOT = "bot"
 HINT_UNVERIFIED = "chưa ai xác nhận"
 UNVERIFIED_MARK = "Cách xử lý do bot nêu, trên phiếu không có người xác nhận."
 CAUSE_UNKNOWN = "chưa rõ"
-SYMPTOM_MAX, CAUSE_MAX, RESOLUTION_MAX = 200, 300, 580  # with the labels and the mark: at most lessons.TEXT_MAX
+# with the labels and the mark: at most lessons.TEXT_MAX
+SYMPTOM_MAX, CAUSE_MAX, RESOLUTION_MAX = 200, 300, 580
 
 
 @dataclass(frozen=True)

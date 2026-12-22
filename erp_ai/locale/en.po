@@ -2053,12 +2053,6 @@ msgstr "One email per line to receive the daily 08:00 report, e.g. coo@congty.vn
 msgid "Mỗi dòng một fieldname của DocType đích mà bot được đổi. Chỉ dùng cho Đổi trường, khi đó cần ít nhất một dòng; hành động khác để trống."
 msgstr "One fieldname per line of the target DocType that the bot may change. Used only for Change field, which then needs at least one line; leave empty for other actions."
 
-#. Description of the 'Người rà soát tháng' (Small Text) field in DocType 'ERP
-#. AI Setting'
-#: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Mỗi dòng một tài khoản (email đăng nhập) nhận thông báo danh sách rà soát tháng. Để trống thì danh sách vẫn được tạo nhưng không thông báo. Tài khoản không có hoặc đang tắt thì không lưu được."
-msgstr "One account (login email) per line to be notified of the monthly review list. If empty, the list is still created but no one is notified. An account that does not exist or is disabled cannot be saved."
-
 #. Description of the 'Báo cáo bot được chạy' (Small Text) field in DocType
 #. 'ERP AI Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
@@ -4409,3 +4403,225 @@ msgstr "Correct (%)"
 
 msgid "ERP AI Resolution Grade"
 msgstr "ERP AI Resolution Grade"
+
+msgid "Bot dùng bài khi phiếu mới có từ trùng với ô này."
+msgstr "The bot uses the lesson when a new ticket has a word in common with this field."
+
+msgid "Bot đang tắt việc học, hoặc nội dung bài học trống"
+msgstr "The bot's learning is off, or the lesson text is empty"
+
+msgid "Bài học chờ duyệt"
+msgstr "Lessons waiting for approval"
+
+msgid "Bài học mới trong tháng"
+msgstr "New lessons in the month"
+
+msgid "Bài học và chi phí"
+msgstr "Lessons and cost"
+
+msgid "Bản tóm tắt tháng do hệ thống tạo, không sửa được"
+msgstr "The system creates the monthly summary; it cannot be edited"
+
+msgid "Bằng chứng"
+msgstr "Evidence"
+
+msgid "Chi phí model (USD)"
+msgstr "Model cost (USD)"
+
+msgid "Chưa chấm"
+msgstr "Not graded"
+
+msgid "Chấm Một phần"
+msgstr "Graded Partly correct"
+
+msgid "Chấm Sai"
+msgstr "Graded Wrong"
+
+msgid "Chấm Đúng"
+msgstr "Graded Correct"
+
+msgid "Chỉ người duyệt bài học quyết được đề xuất cải thiện"
+msgstr "Only a lesson approver can decide an improvement proposal"
+
+msgid "Cần nhập nội dung bài học"
+msgstr "Enter the lesson text"
+
+msgid "Duyệt và thêm bài học"
+msgstr "Approve and add the lesson"
+
+msgid "ERP AI Improvement"
+msgstr "ERP AI Improvement"
+
+msgid "ERP AI Month Summary"
+msgstr "ERP AI Month Summary"
+
+msgid "Hệ thống tự ghi: Chờ duyệt, Đã duyệt, Bị từ chối hoặc Hết hiệu lực, không sửa được. Quyết bằng nút Duyệt hoặc Từ chối; chưa duyệt thì không có gì thay đổi."
+msgstr "Written by the system: Pending approval, Approved, Rejected or Expired; cannot be edited. Decide with the Approve or Reject button; nothing changes before approval."
+
+msgid "Hệ thống tự ghi: Thêm bài học khi bot lặp một lỗi phân loại; Tắt bài học khi một bài được dùng mà phiếu hay bị sửa, không sửa được."
+msgstr "Written by the system: Add a lesson when the bot repeats a classification mistake; Turn off a lesson when tickets that used it are often corrected; cannot be edited."
+
+msgid "Hệ thống tự ghi: bài học được tạo khi duyệt, hoặc bài học sẽ bị tắt, không sửa được."
+msgstr "Written by the system: the lesson created on approval, or the lesson to turn off; cannot be edited."
+
+msgid "Hệ thống tự ghi: bản tóm tắt tháng sinh ra đề xuất này, không sửa được."
+msgstr "Written by the system: the monthly summary this proposal comes from; cannot be edited."
+
+msgid "Hệ thống tự ghi: khóa chống ghi trùng cho cùng một tháng, không sửa được."
+msgstr "Written by the system: a key that prevents a duplicate within one month; cannot be edited."
+
+msgid "Hệ thống tự ghi: khóa để tháng sau không đề xuất lại điều đang chờ quyết, không sửa được."
+msgstr "Written by the system: a key so that a later month does not propose again what is still waiting; cannot be edited."
+
+msgid "Hệ thống tự ghi: lỗi lặp lại hoặc bài học kém đã đếm được, không sửa được."
+msgstr "Written by the system: the repeated mistake or the weak lesson that was counted; cannot be edited."
+
+msgid "Hệ thống tự ghi: mã và tiêu đề các phiếu, tối đa 20 phiếu, đã che khóa và mật khẩu, không sửa được."
+msgstr "Written by the system: ticket IDs and subjects, at most 20 tickets, with keys and passwords masked; cannot be edited."
+
+msgid "Hệ thống tự ghi: ngày cuối của tháng được tóm tắt, không sửa được."
+msgstr "Written by the system: the last day of the summarized month; cannot be edited."
+
+msgid "Hệ thống tự ghi: ngày đầu của tháng được tóm tắt, không sửa được."
+msgstr "Written by the system: the first day of the summarized month; cannot be edited."
+
+msgid "Hệ thống tự ghi: nội dung bài học sẽ được thêm hoặc sẽ bị tắt. Trên form không sửa được; khi thêm bài học, người duyệt sửa trong hộp thoại Duyệt."
+msgstr "Written by the system: the lesson text that will be added or turned off. It cannot be edited on the form; when adding a lesson, the approver edits it in the Approve dialog."
+
+msgid "Hệ thống tự ghi: số bài học tạo trong tháng, mọi nguồn và trạng thái, không sửa được."
+msgstr "Written by the system: lessons created in the month, from every source and in every status; cannot be edited."
+
+msgid "Hệ thống tự ghi: số bài học đang Chờ duyệt lúc tóm tắt, không sửa được."
+msgstr "Written by the system: lessons Pending approval when the summary was made; cannot be edited."
+
+msgid "Hệ thống tự ghi: số phiếu có lần phân loại đầu tiên trong tháng, không sửa được."
+msgstr "Written by the system: tickets whose first classification was in the month; cannot be edited."
+
+msgid "Hệ thống tự ghi: số phiếu có nhãn mà bot chọn đúng cả loại, nhóm và ưu tiên, không sửa được."
+msgstr "Written by the system: labeled tickets where the bot chose the right category, team and priority; cannot be edited."
+
+msgid "Hệ thống tự ghi: số phiếu có phân loại do người chọn để so với bot, không sửa được. Phiếu không ai sửa thì không có nhãn."
+msgstr "Written by the system: tickets with a classification chosen by a person to compare with the bot; cannot be edited. A ticket nobody corrected has no label."
+
+msgid "Hệ thống tự ghi: số phiếu làm bằng chứng, không sửa được."
+msgstr "Written by the system: the number of tickets used as evidence; cannot be edited."
+
+msgid "Hệ thống tự ghi: số phiếu mà lần phân loại đầu tiên có dùng ít nhất một bài học, không sửa được."
+msgstr "Written by the system: tickets whose first classification used at least one lesson; cannot be edited."
+
+msgid "Hệ thống tự ghi: số phiếu tạo trong tháng mà bot được đọc, không sửa được. Phiếu thuộc nhóm loại trừ hoặc có cờ không dùng AI không được đếm ở bất kỳ ô nào."
+msgstr "Written by the system: tickets created in the month that the bot may read; cannot be edited. Tickets of an excluded team or with the no-AI flag are not counted in any field."
+
+msgid "Hệ thống tự ghi: số phiếu tạo trong tháng đã Resolved hoặc Closed lúc tóm tắt, không sửa được."
+msgstr "Written by the system: tickets created in the month that were Resolved or Closed when the summary was made; cannot be edited."
+
+msgid "Hệ thống tự ghi: số phiếu xong bị người chấm Sai, không sửa được."
+msgstr "Written by the system: finished tickets a person graded Wrong; cannot be edited."
+
+msgid "Hệ thống tự ghi: số phiếu xong có hướng xử lý của bot mà chưa ai chấm, không sửa được."
+msgstr "Written by the system: finished tickets with the bot's proposed solution that nobody has graded; cannot be edited."
+
+msgid "Hệ thống tự ghi: số phiếu xong được người chấm Một phần, không sửa được."
+msgstr "Written by the system: finished tickets a person graded Partly correct; cannot be edited."
+
+msgid "Hệ thống tự ghi: số phiếu xong được người chấm Đúng, không sửa được."
+msgstr "Written by the system: finished tickets a person graded Correct; cannot be edited."
+
+msgid "Hệ thống tự ghi: số đề xuất tạo ra từ tháng này, không sửa được. Xem và quyết từng đề xuất ở mục liên kết ERP AI Improvement."
+msgstr "Written by the system: the number of proposals made from this month; cannot be edited. See and decide each one under the ERP AI Improvement link."
+
+msgid "Hệ thống tự ghi: tháng được tóm tắt, dạng YYYY-MM, không sửa được. Mỗi tháng một dòng, tạo lúc 08:30 ngày 1 cho tháng trước."
+msgstr "Written by the system: the summarized month, as YYYY-MM; cannot be edited. One row per month, created at 08:30 on the 1st for the month before."
+
+msgid "Hệ thống tự ghi: thời điểm duyệt hoặc từ chối, không sửa được. Để trống nếu chưa ai quyết."
+msgstr "Written by the system: when it was approved or rejected; cannot be edited. Empty if nobody has decided."
+
+msgid "Hệ thống tự ghi: tài khoản người duyệt hoặc từ chối, không sửa được. Để trống nếu chưa ai quyết."
+msgstr "Written by the system: the account that approved or rejected it; cannot be edited. Empty if nobody has decided."
+
+msgid "Hệ thống tự ghi: tình huống của bài học, lấy từ tiêu đề các phiếu; bot chỉ dùng bài khi phiếu mới có từ trùng với ô này. Trên form không sửa được; khi thêm bài học, người duyệt sửa trong hộp thoại Duyệt."
+msgstr "Written by the system: the situation of the lesson, taken from the ticket subjects; the bot uses the lesson only when a new ticket has a word in common with this field. It cannot be edited on the form; when adding a lesson, the approver edits it in the Approve dialog."
+
+msgid "Hệ thống tự ghi: tổng chi phí gọi model của tháng, đơn vị USD, theo ERP AI Log, không sửa được."
+msgstr "Written by the system: the month's total cost of model calls in USD, from ERP AI Log; cannot be edited."
+
+msgid "Hệ thống tự ghi: tỷ lệ đúng của tháng liền trước để so sánh, không sửa được. Để trống khi tháng đó chưa có phiếu có nhãn."
+msgstr "Written by the system: the accuracy of the month before, for comparison; cannot be edited. Empty when that month has no labeled ticket."
+
+msgid "Hệ thống tự ghi: tỷ lệ đúng trên phiếu có nhãn, cùng cách tính với báo cáo ERP AI Accuracy, không sửa được. Để trống khi chưa có phiếu có nhãn. Tỷ lệ có thể thấp hơn thực tế vì phiếu không ai sửa không được tính."
+msgstr "Written by the system: the share of labeled tickets that are right, measured as in the ERP AI Accuracy report; cannot be edited. Empty when there is no labeled ticket yet. It may be lower than the real figure because tickets nobody corrected are not counted."
+
+msgid "Khóa nội dung"
+msgstr "Content key"
+
+msgid "Loại đề xuất"
+msgstr "Proposal type"
+
+msgid "Mỗi dòng một tài khoản (email đăng nhập) nhận thông báo danh sách rà soát tháng và email tóm tắt tháng. Để trống thì cả hai vẫn được tạo nhưng không ai được báo. Tài khoản không có hoặc đang tắt thì không lưu được."
+msgstr "One account (login email) per line to be notified of the monthly review list and to receive the monthly summary email. If empty, both are still created but no one is notified. An account that does not exist or is disabled cannot be saved."
+
+msgid "Người quyết"
+msgstr "Decided by"
+
+msgid "Phiếu bot phân loại đúng"
+msgstr "Tickets the bot classified correctly"
+
+msgid "Phiếu bot đã phân loại"
+msgstr "Tickets the bot classified"
+
+msgid "Phiếu có dùng bài học"
+msgstr "Tickets that used lessons"
+
+msgid "Phiếu có nhãn của người"
+msgstr "Tickets labeled by a person"
+
+msgid "Phiếu làm bằng chứng"
+msgstr "Evidence tickets"
+
+msgid "Phiếu tạo trong tháng"
+msgstr "Tickets created in the month"
+
+msgid "Phiếu và phân loại"
+msgstr "Tickets and classification"
+
+msgid "Phiếu đã xong"
+msgstr "Finished tickets"
+
+msgid "Phân loại đúng"
+msgstr "Classification accuracy"
+
+msgid "Phân loại đúng tháng trước đó"
+msgstr "Classification accuracy of the month before"
+
+msgid "Số đề xuất cải thiện"
+msgstr "Improvement proposals"
+
+msgid "Thao tác với đề xuất cải thiện không hợp lệ"
+msgstr "Invalid action on an improvement proposal"
+
+msgid "Thay đổi khi duyệt"
+msgstr "Change on approval"
+
+msgid "Tháng tóm tắt"
+msgstr "Summarized month"
+
+msgid "Thêm bài học"
+msgstr "Add a lesson"
+
+msgid "Tóm tắt tháng"
+msgstr "Monthly summary"
+
+msgid "Tắt bài học"
+msgstr "Turn off a lesson"
+
+msgid "Tắt bài học này? Bot sẽ không dùng bài từ lần chạy sau."
+msgstr "Turn off this lesson? The bot will not use it from the next run."
+
+msgid "Từ chối đề xuất này? Không có gì thay đổi."
+msgstr "Reject this proposal? Nothing will change."
+
+msgid "Đề xuất cải thiện chỉ đổi được qua nút trên form"
+msgstr "An improvement proposal can only be changed with the buttons on its form"
+
+msgid "Đề xuất này đã được quyết: {0}"
+msgstr "This proposal has already been decided: {0}"

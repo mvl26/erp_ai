@@ -783,6 +783,21 @@ def lesson_teach_marker() -> str:
 	return (frappe.db.get_single_value(SETTING_DOCTYPE, LESSON_TEACH_MARKER_FIELD) or "").strip()
 
 
+# A-7: when the monthly summary proposes an improvement.
+REPEAT_MIN_TICKETS = 3
+WEAK_MIN_TICKETS = 5
+WEAK_MIN_WRONG_PCT = 50
+
+
+def is_repeated_mistake(tickets: int) -> bool:
+	return tickets >= REPEAT_MIN_TICKETS
+
+
+def is_weak_lesson(tickets: int, wrong: int) -> bool:
+	"""A lesson used on enough tickets whose classification people corrected at least half the time."""
+	return tickets >= WEAK_MIN_TICKETS and wrong * 100 >= tickets * WEAK_MIN_WRONG_PCT
+
+
 def is_lesson_approver(user: str | None) -> bool:
 	"""A-2: a listed monthly reviewer or a System Manager may approve a lesson; never the system accounts."""
 	if not user or user in NEVER_AUTHORITY:

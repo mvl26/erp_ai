@@ -98,6 +98,15 @@ PANEL_MAX_PROPOSALS = 200
 
 # CHG-002: block proposals (design 2.1, 2.5, design-addendum-1 A-1.2; ADR-040 QĐ 5, 7).
 OPERATION_DOCTYPE = "ERP AI Change Operation"
+# FEAT-008 batch 2 (ADR-047): the summary of one month and the improvements it proposes (agent/month_summary.py)
+SUMMARY_DOCTYPE = "ERP AI Month Summary"
+IMPROVEMENT_DOCTYPE = "ERP AI Improvement"
+IMPROVEMENT_ADD = "Thêm bài học"
+IMPROVEMENT_DISABLE = "Tắt bài học"
+IMPROVEMENT_PENDING = "Chờ duyệt"
+IMPROVEMENT_APPROVED = "Đã duyệt"
+IMPROVEMENT_REJECTED = "Bị từ chối"
+IMPROVEMENT_STALE = "Hết hiệu lực"
 CHANGE_OP_EDIT = "Sửa"
 CHANGE_OP_CREATE = "Tạo"
 CHANGE_OP_DELETE = "Xóa"

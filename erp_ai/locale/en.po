@@ -1422,7 +1422,7 @@ msgstr "KPI 2. Share of tickets open at the end of the week that have a category
 msgid "KPI 3. Số phiếu xong trong tuần (Resolved hoặc Closed)."
 msgstr "KPI 3. Number of tickets finished in the week (Resolved or Closed)."
 
-#. Description of the 'Đóng không cần người (%)' (Percent) field in DocType
+#. Description of the 'Xong không cần người (%)' (Percent) field in DocType
 #. 'ERP AI KPI Week'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
 msgid "KPI 3. Tỷ lệ phiếu xong trong tuần (Resolved hoặc Closed) mà mọi hành động phía agent (comment, email gửi, giao việc) là của bot và bot đặt trạng thái Resolved hoặc Closed. Rỗng khi mẫu 0."
@@ -3963,8 +3963,8 @@ msgstr "Close"
 #. Label of the closed_without_human_pct (Percent) field in DocType 'ERP AI KPI
 #. Week'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
-msgid "Đóng không cần người (%)"
-msgstr "Closed without a person (%)"
+msgid "Xong không cần người (%)"
+msgstr "Finished without a person (%)"
 
 #. Label of the close_silent_f_enabled (Check) field in DocType 'ERP AI
 #. Setting'

@@ -25,7 +25,7 @@ KPI_ROWS = {
 		"%",
 	),
 	"closed_without_human_pct": (
-		"Đóng không cần người",
+		"Xong không cần người",
 		"closed_without_human_pct",
 		"closed_sample",
 		"%",

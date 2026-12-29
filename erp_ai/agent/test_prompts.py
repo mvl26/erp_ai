@@ -41,7 +41,8 @@ CÁCH LÀM VIỆC
 
 1. Đọc phiếu và toàn bộ comment trước khi làm gì.
 2. Tìm phiếu cũ tương tự bằng search_resolved_tickets. Cách giải quyết thật của
-   phiếu đã đóng là nguồn tri thức tốt nhất, hơn suy luận của bạn.
+   phiếu đã xong (Resolved hoặc Closed) là nguồn tri thức tốt nhất, hơn suy luận
+   của bạn.
 3. Với đầu mục C, TRƯỚC KHI đề xuất xây mới, dùng search_source tìm xem ERPNext
    hoặc Frappe đã có tính năng đó chưa. Rất nhiều yêu cầu đã có sẵn: Dunning,
    Auto Email Report, Workflow, Assignment Rule. Tìm được thì nói "có sẵn, chỉ

@@ -82,7 +82,7 @@ msgid "Bot chưa có kết quả nào để duyệt trên phiếu này."
 msgstr ""
 
 #: erp_ai/public/js/agent_status_indicator.js:20
-msgid "Bot có thể không trả lời khi đang tắt, đang ở chế độ chỉ ghi nhận, phiếu không dùng AI hoặc thuộc nhóm loại trừ, đã hết lượt hôm nay, hoặc đang trả lời tin trước của phiếu này (khi đó hãy gửi lại sau). Nhận định và hướng xử lý của bot là tin trong ngăn này. Bot còn bước tự làm được thì dưới tin mới nhất có danh sách các bước và nút \"Cho bot làm\" cho người có vai trò ERP AI Instructor hoặc người được giao phiếu; bot làm xong thì có nút \"Xác nhận xong, đóng phiếu\". Khi bot làm chưa đúng, người có vai trò ERP AI Instructor hoặc người được giao phiếu bấm \"Gỡ\" để gỡ việc bot đã làm và cho bot đề xuất hướng khác."
+msgid "Bot có thể không trả lời khi đang tắt, đang ở chế độ chỉ ghi nhận, phiếu không dùng AI hoặc thuộc nhóm loại trừ, đã hết lượt hôm nay, hoặc đang trả lời tin trước của phiếu này (khi đó hãy gửi lại sau). Nhận định và hướng xử lý của bot là tin trong ngăn này. Bot còn bước tự làm được thì dưới tin mới nhất có danh sách các bước và nút \"Cho bot làm\" cho người có vai trò ERP AI Instructor hoặc người được giao phiếu; bot làm xong thì có nút \"Xác nhận xong, chuyển Resolved\". Khi bot làm chưa đúng, người có vai trò ERP AI Instructor hoặc người được giao phiếu bấm \"Gỡ\" để gỡ việc bot đã làm và cho bot đề xuất hướng khác."
 msgstr ""
 
 #: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:271
@@ -1408,13 +1408,13 @@ msgstr ""
 
 #. Description of the 'Mẫu KPI 3' (Int) field in DocType 'ERP AI KPI Week'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
-msgid "KPI 3. Số phiếu đóng trong tuần."
+msgid "KPI 3. Số phiếu xong trong tuần (Resolved hoặc Closed)."
 msgstr ""
 
 #. Description of the 'Đóng không cần người (%)' (Percent) field in DocType
 #. 'ERP AI KPI Week'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
-msgid "KPI 3. Tỷ lệ phiếu đóng trong tuần mà mọi hành động phía agent (comment, email gửi, giao việc) là của bot và bot đặt trạng thái Resolved hoặc Closed. Rỗng khi mẫu 0."
+msgid "KPI 3. Tỷ lệ phiếu xong trong tuần (Resolved hoặc Closed) mà mọi hành động phía agent (comment, email gửi, giao việc) là của bot và bot đặt trạng thái Resolved hoặc Closed. Rỗng khi mẫu 0."
 msgstr ""
 
 #. Description of the 'Mẫu KPI 4' (Int) field in DocType 'ERP AI KPI Week'
@@ -2369,7 +2369,7 @@ msgid "Người tạo"
 msgstr ""
 
 #: erp_ai/public/js/agent_status_indicator.js:35
-msgid "Người tạo phiếu hoặc người có vai trò ERP AI Instructor xác nhận đóng phiếu."
+msgid "Người tạo phiếu hoặc người có vai trò ERP AI Instructor xác nhận xong để phiếu chuyển sang Resolved."
 msgstr ""
 
 #. Label of the section_actor (Section Break) field in DocType 'ERP AI Lesson
@@ -3608,7 +3608,7 @@ msgid "Xin chào! Hãy hỏi tôi cách dùng helpdesk hoặc ERP."
 msgstr ""
 
 #: erp_ai/public/js/agent_status_indicator.js:32
-msgid "Xác nhận xong, đóng phiếu"
+msgid "Xác nhận xong, chuyển Resolved"
 msgstr ""
 
 #. Option for the 'Loại mục' (Select) field in DocType 'ERP AI Change

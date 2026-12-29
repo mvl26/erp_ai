@@ -392,7 +392,8 @@ class TestLastMessageActions(ResultCase):
 		last = self._last()
 		self.assertEqual(last["actions"], "blocked")
 		self.assertEqual(
-			last["blockers"]["text"], "Chưa đóng phiếu được: còn 1 Task đang mở, 0 đề xuất chưa xong."
+			last["blockers"]["text"],
+			"Chưa chuyển phiếu sang Resolved được: còn 1 Task đang mở, 0 đề xuất chưa xong.",
 		)
 		self.assertEqual(last["blockers"]["tasks"], [{"label": f"Task {task}", "url": f"/app/task/{task}"}])
 		self.assertEqual(last["result_links"], [])
@@ -417,7 +418,10 @@ class TestLastMessageActions(ResultCase):
 				self.assertEqual(last["actions"], "blocked")
 				self.assertEqual(
 					last["blockers"],
-					{"text": "Chưa đóng phiếu được: còn 0 Task đang mở, 1 đề xuất chưa xong.", "tasks": []},
+					{
+						"text": "Chưa chuyển phiếu sang Resolved được: còn 0 Task đang mở, 1 đề xuất chưa xong.",
+						"tasks": [],
+					},
 				)
 
 	def test_a_task_the_viewer_may_not_read_is_counted_not_linked(self):

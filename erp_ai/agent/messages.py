@@ -298,7 +298,9 @@ def result_links(ticket: str) -> list[dict]:
 ACTION_ORDER = "order"
 ACTION_CONFIRM = "confirm"
 ACTION_BLOCKED = "blocked"
-BLOCKED_TEXT = "Chưa đóng phiếu được: còn {tasks} Task đang mở, {proposals} đề xuất chưa xong."
+BLOCKED_TEXT = (
+	"Chưa chuyển phiếu sang Resolved được: còn {tasks} Task đang mở, {proposals} đề xuất chưa xong."
+)
 # A Task in another status is still open work of the ticket.
 # The values of lifecycle.TASK_COMPLETED and TASK_CANCELLED: lifecycle is not loaded yet when this module is.
 TASK_CLOSED_STATUSES = ("Completed", "Cancelled", "Template")

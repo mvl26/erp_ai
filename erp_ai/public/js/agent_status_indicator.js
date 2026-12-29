@@ -18,7 +18,7 @@ function setupForm({ doc, call, router }) {
 		const TEXT_BOT_LABEL = () => __("Bot");
 		const TEXT_BOT_GUIDANCE = () =>
 			__(
-				'Bot có thể không trả lời khi đang tắt, đang ở chế độ chỉ ghi nhận, phiếu không dùng AI hoặc thuộc nhóm loại trừ, đã hết lượt hôm nay, hoặc đang trả lời tin trước của phiếu này (khi đó hãy gửi lại sau). Nhận định và hướng xử lý của bot là tin trong ngăn này. Bot còn bước tự làm được thì dưới tin mới nhất có danh sách các bước và nút "Cho bot làm" cho người có vai trò ERP AI Instructor hoặc người được giao phiếu; bot làm xong thì có nút "Xác nhận xong, đóng phiếu". Khi bot làm chưa đúng, người có vai trò ERP AI Instructor hoặc người được giao phiếu bấm "Gỡ" để gỡ việc bot đã làm và cho bot đề xuất hướng khác.'
+				'Bot có thể không trả lời khi đang tắt, đang ở chế độ chỉ ghi nhận, phiếu không dùng AI hoặc thuộc nhóm loại trừ, đã hết lượt hôm nay, hoặc đang trả lời tin trước của phiếu này (khi đó hãy gửi lại sau). Nhận định và hướng xử lý của bot là tin trong ngăn này. Bot còn bước tự làm được thì dưới tin mới nhất có danh sách các bước và nút "Cho bot làm" cho người có vai trò ERP AI Instructor hoặc người được giao phiếu; bot làm xong thì có nút "Xác nhận xong, chuyển Resolved". Khi bot làm chưa đúng, người có vai trò ERP AI Instructor hoặc người được giao phiếu bấm "Gỡ" để gỡ việc bot đã làm và cho bot đề xuất hướng khác.'
 			);
 		// CHG-019: the steps the bot waits to be approved for, listed under each message that stored them; the newest
 		// message of the bot alone gets "Cho bot làm" (ticket_panel.approve_steps sends the stored steps).
@@ -29,10 +29,12 @@ function setupForm({ doc, call, router }) {
 		const TEXT_ORDER_FAILED = () => __("Không gửi được lệnh cho bot; hãy thử lại.");
 		// CHG-017, CHG-019: the two buttons under the bot's newest reply when its work is done; the server
 		// (ticket_panel.decide_result) checks who may click and refuses while Tasks or proposals are still open.
-		const TEXT_RESULT_APPROVE = () => __("Xác nhận xong, đóng phiếu");
+		const TEXT_RESULT_APPROVE = () => __("Xác nhận xong, chuyển Resolved");
 		const TEXT_RESULT_REJECT = () => __("Chưa đạt");
 		const TEXT_CONFIRM_WHO = () =>
-			__("Người tạo phiếu hoặc người có vai trò ERP AI Instructor xác nhận đóng phiếu.");
+			__(
+				"Người tạo phiếu hoặc người có vai trò ERP AI Instructor xác nhận xong để phiếu chuyển sang Resolved."
+			);
 		const TEXT_RESULT_LINKS = () => __("Bot đã tạo hoặc sửa (bấm để mở):");
 		const TEXT_RESULT_FAILED = () => __("Không ghi được kết quả duyệt; hãy thử lại.");
 		// CHG-022: "Gỡ" next to "Chưa đạt" and under the open Tasks, for who may order the bot: what the server would
@@ -1698,14 +1700,19 @@ function setupForm({ doc, call, router }) {
 			return row;
 		};
 
+		// What scrolls: the panel itself, or in the bot's card the part of the card around it (BUG-012).
+		const scroller = () => {
+			return host()?.slot?.parentElement ?? state.panel.el;
+		};
+
 		// The panel scrolls as a whole; its bottom holds the newest message, right above the send box.
 		const isAtBottom = () => {
-			const el = state.panel.el;
+			const el = scroller();
 			return !!el && el.scrollHeight - el.scrollTop - el.clientHeight <= BOTTOM_SLACK_PX;
 		};
 
 		const scrollToBottom = () => {
-			const el = state.panel.el;
+			const el = scroller();
 			if (el) {
 				el.scrollTop = el.scrollHeight;
 			}
@@ -1952,6 +1959,7 @@ function setupForm({ doc, call, router }) {
 							}
 							// Read before the new content changes the height.
 							const atBottom = panel.stickToBottom || isAtBottom();
+							const refused = Boolean(panel.keptError);
 							renderGrading(data?.grading);
 							renderAiFields(data);
 							renderBotStatus(data);
@@ -1960,6 +1968,10 @@ function setupForm({ doc, call, router }) {
 							panel.errorEl.textContent = panel.keptError ?? "";
 							panel.keptError = undefined;
 							if (atBottom) {
+								scrollToBottom();
+							}
+							// BUG-012: the refusal sits under the thread; off screen, the click looks dead.
+							if (refused) {
 								scrollToBottom();
 							}
 							panel.stickToBottom = false;
@@ -2072,6 +2084,9 @@ function setupForm({ doc, call, router }) {
 					if (!isStale()) {
 						panel.errorEl.textContent = TEXT_SEND_FAILED();
 					}
+					if (!isStale()) {
+						scrollToBottom();
+					}
 				} catch (e) {
 					// A panel handler must never break the ticket page (ADR-009 decision 4).
 				}
@@ -2090,13 +2105,15 @@ function setupForm({ doc, call, router }) {
 			}
 		};
 
-		// "Xác nhận xong, đóng phiếu" / "Chưa đạt" under the bot's newest reply: one server call, locked while it
+		// "Xác nhận xong, chuyển Resolved" / "Chưa đạt" under the bot's newest reply: one server call, locked while it
 		// runs (CHG-017, CHG-019).
 		const resultButton = (label, action) => {
 			const button = document.createElement("button");
 			button.type = "button";
 			button.className = BUTTON_CLASS + (action === "approve" ? "green" : "danger");
 			button.textContent = label;
+			// Drawn again while a call waits: still locked (BUG-012).
+			button.disabled = state.panel.deciding;
 			button.addEventListener("click", () => {
 				try {
 					const panel = state.panel;
@@ -2106,9 +2123,19 @@ function setupForm({ doc, call, router }) {
 					}
 					panel.deciding = true;
 					panel.errorEl.textContent = "";
+					// BUG-012: the click shows at once, however long the server takes.
+					const row = [...(button.parentElement?.children ?? [button])];
+					const lock = (locked) => {
+						for (const el of row) {
+							el.disabled = locked;
+						}
+						button.textContent = locked ? TEXT_SENDING() : label;
+					};
+					lock(true);
 					const done = (error) => {
 						try {
 							panel.deciding = false;
+							lock(false);
 							if (ticket !== state.ticket) {
 								return;
 							}

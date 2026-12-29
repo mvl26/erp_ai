@@ -803,7 +803,7 @@ class TestTaskByTrigger(FrappeTestCase):
 		)
 		self.assertEqual(
 			prompts.TASK_KB_DRAFT,
-			"Phiếu đã đóng. Soạn đúng một bài CSKT nháp bằng create_kb_draft: vấn đề và các bước đã giải quyết, lấy "
+			"Phiếu đã xong (Resolved hoặc Closed). Soạn đúng một bài CSKT nháp bằng create_kb_draft: vấn đề và các bước đã giải quyết, lấy "
 			"từ chi tiết giải quyết và comment của người phụ trách; không chép tên người, email, số điện thoại, mật "
 			"khẩu.",
 		)

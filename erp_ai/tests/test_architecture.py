@@ -349,7 +349,7 @@ STATUS_SCRIPT_REQUIRED = (
 	# CHG-019 (panel buttons): the steps and "Cho bot làm" under the newest message replace the approve sentence.
 	r"Nhận định và hướng xử lý của bot là tin trong ngăn này\. Bot còn bước tự làm được thì dưới tin mới nhất có "
 	r"danh sách các bước và nút \"Cho bot làm\" cho người có vai trò ERP AI Instructor hoặc người được giao "
-	r"phiếu; bot làm xong thì có nút \"Xác nhận xong, đóng phiếu\"\.",
+	r"phiếu; bot làm xong thì có nút \"Xác nhận xong, chuyển Resolved\"\.",
 	# CHG-019, CHG-021: only the message the server put buttons on (its `actions`) gets them; the click calls
 	# approve_steps with that message.
 	r"messageRow\(message, Boolean\(message\?\.actions\), viewer\)",
@@ -5804,6 +5804,23 @@ class TestArchitecture(unittest.TestCase):
 		self.assertIn(f"window.{STATUS_SCRIPT_STATE_NAME} = window.{STATUS_SCRIPT_STATE_NAME} ||", script)
 		self.assertEqual(check_status_script_window_state(script), [])
 
+	def test_status_script_close_buttons_answer_every_click(self):
+		"""BUG-012: a click on "Xác nhận xong, chuyển Resolved" / "Chưa đạt" is never silent: the buttons lock while the
+		call runs, and a refusal is scrolled into view, above the send box, in the element that really scrolls."""
+		script = self.status_script()
+
+		def body(name):
+			return re.search(rf"\n\t\tconst {name} = \(.*?\n\t\t\}};", script, re.DOTALL).group(0)
+
+		button = body("resultButton")
+		self.assertIn("button.disabled = state.panel.deciding;", button)
+		self.assertIn("TEXT_SENDING()", button)
+		# In the bot's card the panel does not scroll: the card's part around it does.
+		self.assertIn("host()?.slot?.parentElement", body("scroller"))
+		for name in ("isAtBottom", "scrollToBottom"):
+			self.assertIn("scroller()", body(name), name)
+		self.assertRegex(body("reload"), r"if \(refused\) \{\s*scrollToBottom\(\);")
+
 	def test_status_script_socket_events_only_in_once_block(self):
 		script = self.status_script()
 		registered = socket_on_registrations(script)
@@ -6366,7 +6383,7 @@ class TestArchitecture(unittest.TestCase):
 		for needle in (
 			'"erp_ai.ticket_panel.approve_steps"',
 			'TEXT_ORDER = () => __("Cho bot làm");',
-			'TEXT_RESULT_APPROVE = () => __("Xác nhận xong, đóng phiếu");',
+			'TEXT_RESULT_APPROVE = () => __("Xác nhận xong, chuyển Resolved");',
 			'TEXT_RESULT_REJECT = () => __("Chưa đạt");',
 			'TEXT_STEPS_TITLE = () => __("Các bước chờ duyệt:");',
 			"TEXT_ORDER_WHO =",

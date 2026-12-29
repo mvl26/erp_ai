@@ -153,7 +153,9 @@ class TestCreateKbDraft(KbDraftCase):
 	def test_open_ticket_refused(self):
 		ticket = self._ticket(resolved=False)
 
-		self.assertEqual(self._draft(ticket), {"ok": False, "reason": "phiếu chưa đóng"})
+		self.assertEqual(
+			self._draft(ticket), {"ok": False, "reason": "phiếu chưa xong (Resolved hoặc Closed)"}
+		)
 		self.assertEqual(self._articles(ticket), [])
 
 	def test_second_article_refused(self):

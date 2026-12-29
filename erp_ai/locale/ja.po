@@ -82,8 +82,8 @@ msgid "Bot chưa có kết quả nào để duyệt trên phiếu này."
 msgstr "このチケットには、まだ承認できるボットの結果がありません。"
 
 #: erp_ai/public/js/agent_status_indicator.js:20
-msgid "Bot có thể không trả lời khi đang tắt, đang ở chế độ chỉ ghi nhận, phiếu không dùng AI hoặc thuộc nhóm loại trừ, đã hết lượt hôm nay, hoặc đang trả lời tin trước của phiếu này (khi đó hãy gửi lại sau). Nhận định và hướng xử lý của bot là tin trong ngăn này. Bot còn bước tự làm được thì dưới tin mới nhất có danh sách các bước và nút \"Cho bot làm\" cho người có vai trò ERP AI Instructor hoặc người được giao phiếu; bot làm xong thì có nút \"Xác nhận xong, đóng phiếu\". Khi bot làm chưa đúng, người có vai trò ERP AI Instructor hoặc người được giao phiếu bấm \"Gỡ\" để gỡ việc bot đã làm và cho bot đề xuất hướng khác."
-msgstr "ボットがオフのとき、記録のみのモードのとき、チケットが AI を使わない設定または除外チームに属するとき、本日の実行回数を使い切ったとき、またはこのチケットの前のメッセージに返信中のとき (その場合は後で再送してください)、ボットは返信しないことがあります。ボットの見立てと対応方針は、このパネル内のメッセージです。ボットが自分で実行できる手順が残っている場合、最新のメッセージの下に手順の一覧と、ERP AI Instructor ロールを持つ人またはチケットの担当者向けの「ボットに実行させる」ボタンが表示されます。ボットの作業が終わると「完了を確認してチケットを閉じる」ボタンが表示されます。ボットの作業が正しくない場合は、ERP AI Instructor ロールを持つ人またはチケットの担当者が「取り消し」を押して、ボットの作業を取り消し、ボットに別の方法を提案させます。"
+msgid "Bot có thể không trả lời khi đang tắt, đang ở chế độ chỉ ghi nhận, phiếu không dùng AI hoặc thuộc nhóm loại trừ, đã hết lượt hôm nay, hoặc đang trả lời tin trước của phiếu này (khi đó hãy gửi lại sau). Nhận định và hướng xử lý của bot là tin trong ngăn này. Bot còn bước tự làm được thì dưới tin mới nhất có danh sách các bước và nút \"Cho bot làm\" cho người có vai trò ERP AI Instructor hoặc người được giao phiếu; bot làm xong thì có nút \"Xác nhận xong, chuyển Resolved\". Khi bot làm chưa đúng, người có vai trò ERP AI Instructor hoặc người được giao phiếu bấm \"Gỡ\" để gỡ việc bot đã làm và cho bot đề xuất hướng khác."
+msgstr "ボットがオフのとき、記録のみのモードのとき、チケットが AI を使わない設定または除外チームに属するとき、本日の実行回数を使い切ったとき、またはこのチケットの前のメッセージに返信中のとき (その場合は後で再送してください)、ボットは返信しないことがあります。ボットの見立てと対応方針は、このパネル内のメッセージです。ボットが自分で実行できる手順が残っている場合、最新のメッセージの下に手順の一覧と、ERP AI Instructor ロールを持つ人またはチケットの担当者向けの「ボットに実行させる」ボタンが表示されます。ボットの作業が終わると「完了を確認して Resolved にする」ボタンが表示されます。ボットの作業が正しくない場合は、ERP AI Instructor ロールを持つ人またはチケットの担当者が「取り消し」を押して、ボットの作業を取り消し、ボットに別の方法を提案させます。"
 
 #: erp_ai/erp_ai_agent/report/erp_ai_accuracy/erp_ai_accuracy.py:271
 msgid "Bot nói"
@@ -1419,14 +1419,14 @@ msgstr "KPI 2。週の終了時点でオープンのチケットのうち、カ�
 
 #. Description of the 'Mẫu KPI 3' (Int) field in DocType 'ERP AI KPI Week'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
-msgid "KPI 3. Số phiếu đóng trong tuần."
-msgstr "KPI 3。週内にクローズされたチケット数です。"
+msgid "KPI 3. Số phiếu xong trong tuần (Resolved hoặc Closed)."
+msgstr "KPI 3。週内に完了した (Resolved または Closed) チケットの数です。"
 
 #. Description of the 'Đóng không cần người (%)' (Percent) field in DocType
 #. 'ERP AI KPI Week'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
-msgid "KPI 3. Tỷ lệ phiếu đóng trong tuần mà mọi hành động phía agent (comment, email gửi, giao việc) là của bot và bot đặt trạng thái Resolved hoặc Closed. Rỗng khi mẫu 0."
-msgstr "KPI 3。週内にクローズされたチケットのうち、エージェント側のすべての操作（コメント、送信メール、割り当て）がボットによるもので、ボットがステータスを Resolved または Closed にしたものの割合です。サンプルが 0 の場合は空欄です。"
+msgid "KPI 3. Tỷ lệ phiếu xong trong tuần (Resolved hoặc Closed) mà mọi hành động phía agent (comment, email gửi, giao việc) là của bot và bot đặt trạng thái Resolved hoặc Closed. Rỗng khi mẫu 0."
+msgstr "KPI 3。週内に完了した (Resolved または Closed) チケットのうち、エージェント側のすべての操作（コメント、送信メール、割り当て）がボットによるもので、ボットがステータスを Resolved または Closed にしたものの割合です。サンプルが 0 の場合は空欄です。"
 
 #. Description of the 'Mẫu KPI 4' (Int) field in DocType 'ERP AI KPI Week'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
@@ -2380,8 +2380,8 @@ msgid "Người tạo"
 msgstr "作成者"
 
 #: erp_ai/public/js/agent_status_indicator.js:35
-msgid "Người tạo phiếu hoặc người có vai trò ERP AI Instructor xác nhận đóng phiếu."
-msgstr "チケット作成者または ERP AI Instructor ロールを持つ人が、チケットのクローズを確認します。"
+msgid "Người tạo phiếu hoặc người có vai trò ERP AI Instructor xác nhận xong để phiếu chuyển sang Resolved."
+msgstr "チケット作成者または ERP AI Instructor ロールを持つ人が、完了を確認し、チケットを Resolved にします。"
 
 #. Label of the section_actor (Section Break) field in DocType 'ERP AI Lesson
 #. Event'
@@ -3619,8 +3619,8 @@ msgid "Xin chào! Hãy hỏi tôi cách dùng helpdesk hoặc ERP."
 msgstr "こんにちは。helpdesk や ERP の使い方を質問してください。"
 
 #: erp_ai/public/js/agent_status_indicator.js:32
-msgid "Xác nhận xong, đóng phiếu"
-msgstr "完了を確認してチケットを閉じる"
+msgid "Xác nhận xong, chuyển Resolved"
+msgstr "完了を確認して Resolved にする"
 
 #. Option for the 'Loại mục' (Select) field in DocType 'ERP AI Change
 #. Operation'

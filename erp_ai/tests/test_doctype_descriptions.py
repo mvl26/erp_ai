@@ -697,7 +697,7 @@ DOCTYPE_CONFIG = {
 			"complete_fields_pct": ("KPI 2", "đang mở", "ưu tiên", "Rỗng khi mẫu 0"),
 			"complete_fields_sample": ("KPI 2", "đang mở"),
 			"closed_without_human_pct": ("KPI 3", "của bot", "Rỗng khi mẫu 0"),
-			"closed_sample": ("KPI 3", "đóng trong tuần"),
+			"closed_sample": ("KPI 3", "xong trong tuần (Resolved hoặc Closed)"),
 			"b_resolution_avg_hours": ("KPI 4", "đầu mục B", "giờ lịch", "Rỗng khi mẫu 0"),
 			"b_resolution_sample": ("KPI 4", "đầu mục B"),
 			"c_task_in_3_days_pct": ("KPI 5", "đầu mục C", "72 giờ", "Rỗng khi mẫu 0"),

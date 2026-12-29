@@ -506,7 +506,8 @@ class TestDecideResultBlocked(ResultCase):
 			with self.subTest(action=action), self.assertRaises(frappe.ValidationError) as blocked:
 				self._decide(action)
 			self.assertIn(
-				"Chưa đóng phiếu được: còn 1 Task đang mở, 0 đề xuất chưa xong.", str(blocked.exception)
+				"Chưa chuyển phiếu sang Resolved được: còn 1 Task đang mở, 0 đề xuất chưa xong.",
+				str(blocked.exception),
 			)
 		self.assertEqual(self._status(), before)
 		self.assertEqual(len(messages.thread(self.ticket)), 1)

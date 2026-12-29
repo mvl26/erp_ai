@@ -24,7 +24,7 @@ ARTICLE_DOCTYPE = "HD Article"
 SOURCE_TICKET_FIELD = "ai_source_ticket"
 DRAFT_STATUS = "Draft"
 RESOLVED_CATEGORY = "Resolved"
-REASON_NOT_CLOSED = "phiếu chưa đóng"
+REASON_NOT_CLOSED = "phiếu chưa xong (Resolved hoặc Closed)"
 REASON_HAS_ARTICLE = "phiếu đã có bài CSKT"
 
 
@@ -87,7 +87,7 @@ TOOLS = [
 		"kb_draft",
 		_schema(
 			"create_kb_draft",
-			"Soạn một bài CSKT nháp (HD Article, trạng thái Draft) từ phiếu đã đóng đang xử lý: tiêu đề, vấn đề "
+			"Soạn một bài CSKT nháp (HD Article, trạng thái Draft) từ phiếu đã xong (Resolved hoặc Closed) đang xử lý: tiêu đề, vấn đề "
 			"và các bước đã giải quyết. Mỗi phiếu chỉ một bài; bot không xuất bản được bài.",
 			{
 				"title": {"type": "string", "minLength": TITLE_MIN_CHARS, "maxLength": KB_TITLE_MAX},

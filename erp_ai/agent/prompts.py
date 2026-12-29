@@ -145,7 +145,7 @@ APPROVE_STEPS_TEXT = "Cho bot làm các bước sau, đúng phạm vi đã nêu:
 UNDO_REDO_TEXT = "Gỡ và làm lại: tôi đã gỡ việc bot làm, bot đề xuất hướng khác."
 # CHG-017: the two buttons under a finished plan. The reject click sends the first text as a message (it calls the
 # bot); the approve click writes the second as the closing line of the conversation, which calls nothing.
-# CHG-019: the buttons are "Xác nhận xong, đóng phiếu" and "Chưa đạt" now; each reader also knows the text written
+# CHG-019: the buttons are "Xác nhận xong, chuyển Resolved" and "Chưa đạt" now; each reader also knows the text written
 # before (the second of each *_TEXTS pair).
 RESULT_REJECTED_TEXT = "Chưa đạt: bot hỏi tôi chưa đạt ở điểm nào."
 RESULT_APPROVED_TEXT = "Đã xác nhận xong: phiếu chuyển sang Resolved."
@@ -447,7 +447,7 @@ TASK_REQUESTER_REPLY = (
 	"của bạn. Trả lời người tạo bằng reply_to_requester nếu được cấp, hoặc ghi comment cho người phụ trách."
 )
 TASK_KB_DRAFT = (
-	"Phiếu đã đóng. Soạn đúng một bài CSKT nháp bằng create_kb_draft: vấn đề và các bước đã giải quyết, lấy từ "
+	"Phiếu đã xong (Resolved hoặc Closed). Soạn đúng một bài CSKT nháp bằng create_kb_draft: vấn đề và các bước đã giải quyết, lấy từ "
 	"chi tiết giải quyết và comment của người phụ trách; không chép tên người, email, số điện thoại, mật khẩu."
 )
 # Any other trigger (ticket_insert, change_action) gets TASK_NEW_TICKET.

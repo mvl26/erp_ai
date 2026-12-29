@@ -94,13 +94,13 @@
    "label": "Mẫu KPI 2"
   },
   {
-   "description": "KPI 3. Tỷ lệ phiếu đóng trong tuần mà mọi hành động phía agent (comment, email gửi, giao việc) là của bot và bot đặt trạng thái Resolved hoặc Closed. Rỗng khi mẫu 0.",
+   "description": "KPI 3. Tỷ lệ phiếu xong trong tuần (Resolved hoặc Closed) mà mọi hành động phía agent (comment, email gửi, giao việc) là của bot và bot đặt trạng thái Resolved hoặc Closed. Rỗng khi mẫu 0.",
    "fieldname": "closed_without_human_pct",
    "fieldtype": "Percent",
    "label": "Đóng không cần người (%)"
   },
   {
-   "description": "KPI 3. Số phiếu đóng trong tuần.",
+   "description": "KPI 3. Số phiếu xong trong tuần (Resolved hoặc Closed).",
    "fieldname": "closed_sample",
    "fieldtype": "Int",
    "label": "Mẫu KPI 3"

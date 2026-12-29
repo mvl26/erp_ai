@@ -5,6 +5,7 @@ from erp_ai.agent import authority, policy, prompts, site_facts
 from erp_ai.agent.labels import parse_tags
 from erp_ai.agent.redact import MASK
 from erp_ai.agent.server_script_read import SERVER_SCRIPT_DOCTYPE
+from erp_ai.agent.tools import sensitive
 from erp_ai.agent.tools.registry import ToolContext, ToolSpec
 from erp_ai.constants import AGENT_USER, SETTING_DOCTYPE
 
@@ -184,7 +185,8 @@ def search_resolved_tickets(args: dict, ctx: ToolContext) -> dict:
 
 
 def denied_doctypes() -> set:
-	return set(DENIED_DOCTYPES) | set(frappe.get_all("DocType", {"module": AI_MODULE}, pluck="name"))
+	app_doctypes = frappe.get_all("DocType", {"module": AI_MODULE}, pluck="name")
+	return set(DENIED_DOCTYPES) | set(app_doctypes) | sensitive.pay_doctypes()
 
 
 def _password_fieldnames(doctype: str) -> set:

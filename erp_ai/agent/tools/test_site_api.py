@@ -258,7 +258,7 @@ class TestSiteApi(FrappeTestCase):
 				result = self.run_tool(name, arguments)
 				self.assertFalse(result["ok"], (name, doctype))
 				self.assertIn("không được phép", result["reason"])
-		for doctype in ("Custom DocPerm", "Custom Role", "Salary Slip", "Employee", "GL Entry"):
+		for doctype in ("Custom DocPerm", "Custom Role", "Salary Slip", "Salary Structure Assignment"):
 			self.assertTrue(frappe.db.exists("DocType", doctype), doctype)
 			result = self.create(doctype, {"role": ALLOWED_ROLE})
 			self.assertFalse(result["ok"], doctype)
@@ -2263,9 +2263,7 @@ class TestExcludedTicketReads(_ExcludedTicketCase):
 						patch.object(site_api, "_write") as write,
 					):
 						result = handler(arguments, _context(unrestricted=unrestricted))
-						self.assertEqual(
-							result, {"ok": False, "reason": PERMISSION_REFUSAL, "doctype": doctype}
-						)
+						self.assertEqual(result, {"ok": False, "reason": HISTORY_REFUSAL, "doctype": doctype})
 						write.assert_not_called()
 
 	def test_record_tools_granted_when_switch_on(self):
@@ -2443,7 +2441,14 @@ class TestExcludedTicketWrites(_ExcludedTicketCase):
 				)
 
 
-PERMISSION_REFUSAL = "DocType này không được phép dùng qua công cụ"
+# CHG-028: each closed DocType names the rule that closed it.
+PERMISSION_REFUSAL = (
+	"DocType này không được phép dùng qua công cụ: phân quyền hoặc cấu trúc DocType. "
+	"Đây là luật của app, không phải thiếu quyền; người làm tay"
+)
+HISTORY_REFUSAL = PERMISSION_REFUSAL.replace(
+	"phân quyền hoặc cấu trúc DocType", "bản ghi đã xóa hoặc lịch sử thay đổi"
+)
 # Written out by hand so a change of the constant's text fails here (C-6).
 PERMLEVEL_REFUSAL = "Property Setter đổi permlevel là sửa phân quyền, không làm qua công cụ"
 TICKET_LINK_SCHEMA_REFUSAL = "Custom Field / Property Setter đổi trường liên kết tới phiếu là gỡ chặn phiếu loại trừ, không làm qua công cụ"

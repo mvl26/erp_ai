@@ -297,7 +297,7 @@ msgstr ""
 #. Description of the 'Công cụ bản ghi chung' (Check) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Cho bot ghi thẳng bản ghi ERP, ngoài danh mục trắng. Bật thì ở L3 và khi có người ra lệnh, bot liệt kê, đọc, tạo, sửa bản ghi của DocType không bị cấm, không qua duyệt (không xóa, không submit, không gán 6 vai trò quản trị). Mọi lần ghi có trong Log. Tắt thì bot không có các công cụ này. Sau cập nhật ô này tắt, kể cả khi ô sửa code đang bật."
+msgid "Cho bot ghi thẳng bản ghi ERP, ngoài danh mục trắng. Bật thì ở L3 và khi có người ra lệnh, bot đọc, tạo, sửa bản ghi, không qua duyệt (không xóa, không submit, không gán 6 vai trò quản trị). Dữ liệu nhạy cảm (nhân viên, hóa đơn mua, thanh toán) chờ bấm Cho bot làm; sổ cái chỉ đọc; lương đóng. Mọi lần ghi có trong Log. Tắt thì bot không có các công cụ này. Sau cập nhật ô này tắt."
 msgstr ""
 
 #. Description of the 'Giải quyết phiếu khi xong Task' (Check) field in DocType

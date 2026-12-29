@@ -299,8 +299,8 @@ msgstr "Cost of the call in USD, computed from the token counts and the unit pri
 #. Description of the 'Công cụ bản ghi chung' (Check) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Cho bot ghi thẳng bản ghi ERP, ngoài danh mục trắng. Bật thì ở L3 và khi có người ra lệnh, bot liệt kê, đọc, tạo, sửa bản ghi của DocType không bị cấm, không qua duyệt (không xóa, không submit, không gán 6 vai trò quản trị). Mọi lần ghi có trong Log. Tắt thì bot không có các công cụ này. Sau cập nhật ô này tắt, kể cả khi ô sửa code đang bật."
-msgstr "Lets the bot write ERP records directly, outside the whitelist. When on, at L3 and when a person gives the order, the bot lists, reads, creates and edits records of DocTypes that are not forbidden, without approval (no delete, no submit, no assigning the 6 admin roles). Every write is in the Log. When off, the bot does not have these tools. After an update this box is off, even if the code change box is on."
+msgid "Cho bot ghi thẳng bản ghi ERP, ngoài danh mục trắng. Bật thì ở L3 và khi có người ra lệnh, bot đọc, tạo, sửa bản ghi, không qua duyệt (không xóa, không submit, không gán 6 vai trò quản trị). Dữ liệu nhạy cảm (nhân viên, hóa đơn mua, thanh toán) chờ bấm Cho bot làm; sổ cái chỉ đọc; lương đóng. Mọi lần ghi có trong Log. Tắt thì bot không có các công cụ này. Sau cập nhật ô này tắt."
+msgstr "Lets the bot write ERP records directly, outside the whitelist. When on, at L3 and when a person gives the order, the bot reads, creates and edits records without approval (no delete, no submit, no assigning the 6 admin roles). Sensitive data (employees, purchase invoices, payments) waits for the Let the bot do it click; ledgers are read only; pay data is closed. Every write is in the Log. When off, the bot does not have these tools. After an update this box is off."
 
 #. Description of the 'Giải quyết phiếu khi xong Task' (Check) field in DocType
 #. 'ERP AI Setting'

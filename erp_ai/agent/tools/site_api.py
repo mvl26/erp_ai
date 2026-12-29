@@ -14,7 +14,7 @@ from frappe.model.base_document import BaseDocument
 from frappe.utils import cint, strip_html
 
 from erp_ai.agent import policy
-from erp_ai.agent.tools import read
+from erp_ai.agent.tools import read, sensitive
 from erp_ai.agent.tools.registry import ToolContext, ToolSpec, release_savepoint, rollback_to_savepoint
 from erp_ai.agent.tools.write_ticket import TASK_DOCTYPE
 from erp_ai.constants import AGENT_USER, ROLE_AGENT, ROLE_INSTRUCTOR
@@ -49,6 +49,13 @@ RECORD_DENIED_DOCTYPES = frozenset({"Deleted Document", "Version"})
 PROPERTY_SETTER_DOCTYPE = "Property Setter"
 CUSTOM_FIELD_DOCTYPE = "Custom Field"
 PERMLEVEL_PROPERTY = "permlevel"
+# CHG-028: every closed DocType says which rule closed it, and that granting rights would not open it.
+CLOSED_REASON = "DocType này không được phép dùng qua công cụ: {why}. Đây là luật của app, không phải thiếu quyền; người làm tay"
+WHY_OWN_DATA = "cấu hình, khóa hoặc nhật ký của chính bot"
+WHY_RECORD_HISTORY = "bản ghi đã xóa hoặc lịch sử thay đổi"
+WHY_PERMISSIONS = "phân quyền hoặc cấu trúc DocType"
+WHY_PAY = "dữ liệu lương"
+WHY_DENIED = "nằm trong danh sách cấm"
 PERMLEVEL_REASON = "Property Setter đổi permlevel là sửa phân quyền, không làm qua công cụ"
 # Setting a field's permlevel changes permissions too (AC-5, C-6): refused unless the unrestricted switch is on.
 PERMLEVEL_DOCTYPES = (PROPERTY_SETTER_DOCTYPE, CUSTOM_FIELD_DOCTYPE)
@@ -160,8 +167,22 @@ def always_denied_doctypes() -> frozenset:
 def _denied_doctypes(ctx: ToolContext) -> frozenset:
 	if ctx.unrestricted:
 		return always_denied_doctypes() | RECORD_DENIED_DOCTYPES
-	# The read tool hides User from the model; these tools manage users, so only User is taken off that list.
-	return frozenset(read.denied_doctypes() - {USER_DOCTYPE}) | PERMISSION_DOCTYPES | RECORD_DENIED_DOCTYPES
+	# The read tool hides these from the model; here users are managed, and sensitive records and ledgers have rules
+	# of their own (sensitive.py, CHG-028).
+	opened = {USER_DOCTYPE} | sensitive.SENSITIVE_DOCTYPES | sensitive.LEDGER_DOCTYPES
+	return frozenset(read.denied_doctypes() - opened) | PERMISSION_DOCTYPES | RECORD_DENIED_DOCTYPES
+
+
+def _closed_reason(doctype: str) -> str:
+	for names, why in (
+		(always_denied_doctypes(), WHY_OWN_DATA),
+		(RECORD_DENIED_DOCTYPES, WHY_RECORD_HISTORY),
+		(PERMISSION_DOCTYPES, WHY_PERMISSIONS),
+		(sensitive.pay_doctypes(), WHY_PAY),
+	):
+		if _named_in(doctype, names):
+			return CLOSED_REASON.format(why=why)
+	return CLOSED_REASON.format(why=WHY_DENIED)
 
 
 def _stored_name(doctype: str, name):
@@ -178,7 +199,7 @@ def _named_in(name, names) -> bool:
 
 def _doctype_refusal(doctype: str, ctx: ToolContext) -> dict | None:
 	if _named_in(doctype, _denied_doctypes(ctx)):
-		return _fail("DocType này không được phép dùng qua công cụ", doctype)
+		return _fail(_closed_reason(doctype), doctype)
 	if not frappe.db.exists("DocType", doctype):
 		return _fail("không tìm thấy DocType", doctype)
 	if frappe.get_meta(doctype).istable:
@@ -189,6 +210,20 @@ def _doctype_refusal(doctype: str, ctx: ToolContext) -> dict | None:
 def _is_secret(meta, fieldname: str) -> bool:
 	field = meta.get_field(fieldname)
 	return fieldname in SECRET_FIELDS or bool(field and field.fieldtype == "Password")
+
+
+def _is_closed_field(meta, fieldname: str, ctx: ToolContext) -> bool:
+	"""A secret in every mode, or a hidden field of a sensitive record unless the unrestricted switch is on."""
+	return _is_secret(meta, fieldname) or (not ctx.unrestricted and sensitive.is_hidden(meta, fieldname))
+
+
+def _sensitive_refusal(
+	doctype: str, values: dict, ctx: ToolContext, *, creating: bool = False
+) -> dict | None:
+	if ctx.unrestricted:
+		return None
+	reason = sensitive.write_refusal(doctype, values, creating=creating, approved=ctx.approval_run)
+	return _fail(reason, doctype) if reason else None
 
 
 def _forced_values(doctype: str, ctx: ToolContext) -> dict:
@@ -226,7 +261,7 @@ def _wanted_roles(doctype: str, values: dict) -> list | None:
 def _values_refusal(doctype: str, values: dict, ctx: ToolContext) -> dict | None:
 	meta = frappe.get_meta(doctype)
 	for key in values:
-		if key in SYSTEM_FIELDS or _is_secret(meta, key):
+		if key in SYSTEM_FIELDS or _is_closed_field(meta, key, ctx):
 			return _fail(f"trường không được ghi qua công cụ: {key}", doctype)
 		if key != "name" and not meta.has_field(key):
 			return _fail(f"DocType không có trường: {key}", doctype)
@@ -499,6 +534,7 @@ def create_record(args: dict, ctx: ToolContext) -> dict:
 		return _fail(TASK_CREATE_REASON, doctype)
 	if refusal := (
 		_doctype_refusal(doctype, ctx)
+		or _sensitive_refusal(doctype, values, ctx, creating=True)
 		or _values_refusal(doctype, values, ctx)
 		or _schema_refusal(doctype, None, values, ctx)
 		or _link_refusal(doctype, values)
@@ -518,6 +554,7 @@ def update_record(args: dict, ctx: ToolContext) -> dict:
 	doctype, name, values = _stored_name(DOCTYPE_DOCTYPE, args["doctype"]), args["name"], args["values"]
 	if refusal := (
 		_doctype_refusal(doctype, ctx)
+		or _sensitive_refusal(doctype, values, ctx)
 		or _values_refusal(doctype, values, ctx)
 		or _schema_refusal(doctype, name, values, ctx)
 	):
@@ -718,7 +755,7 @@ def get_record(args: dict, ctx: ToolContext) -> dict:
 	if not doc.has_permission("read"):
 		return _fail("thiếu quyền đọc bản ghi này", doctype)
 	doc.apply_fieldlevel_read_permissions()
-	record = {key: value for key, value in doc.as_dict().items() if not _is_secret(meta, key)}
+	record = {key: value for key, value in doc.as_dict().items() if not _is_closed_field(meta, key, ctx)}
 	return {"ok": True, "doctype": doctype, "record": record}
 
 
@@ -744,7 +781,7 @@ def list_records(args: dict, ctx: ToolContext) -> dict:
 	meta = frappe.get_meta(doctype)
 	if meta.issingle:
 		return _fail("DocType đơn, hãy dùng api_get_record", doctype)
-	columns = {column for column in meta.get_valid_columns() if not _is_secret(meta, column)}
+	columns = {column for column in meta.get_valid_columns() if not _is_closed_field(meta, column, ctx)}
 	fields = args.get("fields") or ["name"]
 	filters = args.get("filters") or []
 	bad_field = next((field for field in fields if field not in columns), None)

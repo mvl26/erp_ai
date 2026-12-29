@@ -1,0 +1,254 @@
+"""CHG-028: what the record tools do with staff, purchase, payment, ledger and pay records."""
+
+from dataclasses import replace
+from unittest.mock import patch
+
+import frappe
+from frappe.tests.utils import FrappeTestCase
+
+from erp_ai.agent import prompts
+from erp_ai.agent.tools import read
+from erp_ai.agent.tools.registry import ToolContext, execute_tool
+from erp_ai.constants import ROLE_AGENT, ROLE_INSTRUCTOR
+from erp_ai.test_utils import keep_agent_settings
+
+AGENT = "sensitive.agent@example.com"
+BOSS = "sensitive.boss@example.com"
+STAFF_USER = "sensitive.staff@example.com"
+CITIZEN_ID = "SENSITIVE-ID-079"
+ACCOUNT_NO = "SENSITIVE-ACC-0451"
+CLOSED = "không được phép dùng qua công cụ"
+NOT_A_MISSING_RIGHT = "không phải thiếu quyền"
+CLICK = "Cho bot làm"
+# Read tools of every pay record a person's pay can be read from, besides the Payroll module itself.
+PAY_DOCTYPES = (
+	"Salary Slip",
+	"Salary Structure Assignment",
+	"Additional Salary",
+	"Payroll Entry",
+	"Full and Final Statement",
+	"Leave Encashment",
+)
+LEDGERS = ("GL Entry", "Payment Ledger Entry", "Stock Ledger Entry")
+
+
+def _make_user(email, *roles):
+	if not frappe.db.exists("User", email):
+		frappe.get_doc(
+			{"doctype": "User", "email": email, "first_name": "SENSITIVE", "send_welcome_email": 0}
+		).insert()
+	if roles:
+		frappe.get_doc("User", email).add_roles(*roles)
+
+
+class TestSensitiveRecords(FrappeTestCase):
+	def setUp(self):
+		commit_guard = patch.object(frappe.db, "commit", side_effect=AssertionError("commit in test"))
+		commit_guard.start()
+		self.addCleanup(commit_guard.stop)
+		self.addCleanup(frappe.db.rollback)
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user("Administrator")
+		keep_agent_settings(self)
+		_make_user(AGENT, ROLE_AGENT, "System Manager", "HR Manager", "Accounts Manager")
+		_make_user(BOSS, ROLE_INSTRUCTOR)
+		_make_user(STAFF_USER)
+		self.normal = ToolContext(
+			ticket_name="TKT-SENSITIVE",
+			effective_level="L3",
+			instructor=BOSS,
+			run_id="run-sensitive",
+			category_mapping={},
+			agent_user=AGENT,
+			record_tools=True,
+		)
+		self.clicked = replace(self.normal, approval_run=True)
+		self.full_power = replace(self.normal, unrestricted=True)
+
+	def employee(self):
+		doc = frappe.get_doc(
+			{
+				"doctype": "Employee",
+				"first_name": "SENSITIVE Nhân viên",
+				"gender": frappe.get_all("Gender", pluck="name", limit=1)[0],
+				"date_of_birth": "1990-01-01",
+				"date_of_joining": "2020-01-01",
+				"status": "Active",
+				"company": frappe.get_all("Company", pluck="name", limit=1)[0],
+				"user_id": STAFF_USER,
+				"passport_number": CITIZEN_ID,
+				"bank_ac_no": ACCOUNT_NO,
+				"ctc": 98765432,
+			}
+		).insert(ignore_permissions=True)
+		frappe.set_user(AGENT)
+		return doc.name
+
+	def run_tool(self, tool, arguments, context=None):
+		return execute_tool(tool, arguments, context or self.normal)
+
+	def update(self, doctype, name, values, context=None):
+		arguments = {"doctype": doctype, "name": name, "values": values}
+		return self.run_tool("api_update_record", arguments, context)
+
+	# --- Employee ---
+
+	def test_employee_read_shows_work_fields_only(self):
+		name = self.employee()
+		result = self.run_tool("api_get_record", {"doctype": "Employee", "name": name})
+		self.assertTrue(result["ok"], result)
+		record = result["record"]
+		self.assertEqual((record["status"], record["user_id"], record["name"]), ("Active", STAFF_USER, name))
+		self.assertIn("relieving_date", record)
+		self.assertIn("reports_to", record)
+		for text in (CITIZEN_ID, ACCOUNT_NO, "98765432", "1990-01-01"):
+			self.assertNotIn(text, frappe.as_json(record))
+		self.assertFalse({"ctc", "passport_number", "bank_ac_no", "health_details"} & record.keys())
+
+	def test_employee_list_refuses_hidden_field_and_hidden_filter(self):
+		name = self.employee()
+		listed = {"doctype": "Employee", "fields": ["name", "status"], "filters": [["name", "=", name]]}
+		result = self.run_tool("api_list_records", listed)
+		self.assertEqual(result["records"], [{"name": name, "status": "Active"}])
+		hidden = self.run_tool("api_list_records", {"doctype": "Employee", "fields": ["ctc"]})
+		self.assertFalse(hidden["ok"])
+		guess = {"doctype": "Employee", "filters": [["ctc", ">", 1000]]}
+		self.assertFalse(self.run_tool("api_list_records", guess)["ok"])
+
+	def test_employee_marked_left_only_after_the_click(self):
+		name = self.employee()
+		values = {"status": "Left", "relieving_date": "2026-12-28"}
+		refused = self.update("Employee", name, values)
+		self.assertFalse(refused["ok"])
+		self.assertIn(CLICK, refused["reason"])
+		self.assertEqual(frappe.db.get_value("Employee", name, "status"), "Active")
+
+		done = self.update("Employee", name, values, self.clicked)
+		self.assertTrue(done["ok"], done)
+		self.assertEqual(done["value_before"]["status"], "Active")
+		self.assertEqual(frappe.db.get_value("Employee", name, "status"), "Left")
+		self.assertEqual(frappe.db.get_value("User", STAFF_USER, "enabled"), 0)
+
+	def test_employee_other_fields_and_creation_stay_closed_after_the_click(self):
+		name = self.employee()
+		for values in ({"ctc": 1}, {"status": "Left", "reports_to": name}, {"passport_number": "x"}):
+			with self.subTest(values=values):
+				result = self.update("Employee", name, values, self.clicked)
+				self.assertFalse(result["ok"])
+				self.assertIn("status, relieving_date", result["reason"])
+		created = self.run_tool(
+			"api_create_record", {"doctype": "Employee", "values": {"status": "Active"}}, self.clicked
+		)
+		self.assertFalse(created["ok"])
+		self.assertIn("không tạo", created["reason"])
+
+	# --- purchase and payment ---
+
+	def test_purchase_and_payment_open_to_read_and_gated_to_write(self):
+		frappe.set_user(AGENT)
+		for doctype in ("Purchase Invoice", "Payment Entry", "Bank Account"):
+			with self.subTest(doctype=doctype):
+				self.assertTrue(self.run_tool("api_list_records", {"doctype": doctype})["ok"])
+				arguments = {"doctype": doctype, "values": {"company": "SENSITIVE không có"}}
+				refused = self.run_tool("api_create_record", arguments)
+				self.assertIn(CLICK, refused["reason"])
+				# Past the gate the record itself is judged: the company does not exist.
+				judged = self.run_tool("api_create_record", arguments, self.clicked)
+				self.assertFalse(judged["ok"])
+				self.assertNotIn(CLICK, judged["reason"])
+
+	def test_account_numbers_hidden_and_not_written(self):
+		bank = frappe.get_doc({"doctype": "Bank", "bank_name": "SENSITIVE Bank"}).insert()
+		account = frappe.get_doc(
+			{
+				"doctype": "Bank Account",
+				"account_name": "SENSITIVE",
+				"bank": bank.name,
+				"bank_account_no": ACCOUNT_NO,
+			}
+		).insert()
+		frappe.set_user(AGENT)
+		result = self.run_tool("api_get_record", {"doctype": "Bank Account", "name": account.name})
+		self.assertTrue(result["ok"], result)
+		self.assertNotIn(ACCOUNT_NO, frappe.as_json(result))
+		fields = {"doctype": "Bank Account", "fields": ["bank_account_no"]}
+		self.assertFalse(self.run_tool("api_list_records", fields)["ok"])
+		written = self.update("Bank Account", account.name, {"bank_account_no": "1"}, self.clicked)
+		self.assertFalse(written["ok"])
+		self.assertEqual(frappe.db.get_value("Bank Account", account.name, "bank_account_no"), ACCOUNT_NO)
+
+	# --- ledgers and pay ---
+
+	def test_ledgers_read_only_even_after_the_click(self):
+		frappe.set_user(AGENT)
+		for doctype in LEDGERS:
+			with self.subTest(doctype=doctype):
+				self.assertTrue(self.run_tool("api_list_records", {"doctype": doctype})["ok"])
+				created = self.run_tool(
+					"api_create_record", {"doctype": doctype, "values": {"company": "x"}}, self.clicked
+				)
+				self.assertFalse(created["ok"])
+				self.assertIn("sổ cái", created["reason"])
+
+	def test_pay_records_closed_to_read_and_write(self):
+		frappe.set_user(AGENT)
+		for doctype in PAY_DOCTYPES:
+			with self.subTest(doctype=doctype):
+				self.assertTrue(frappe.db.exists("DocType", doctype))
+				listed = self.run_tool("api_list_records", {"doctype": doctype}, self.clicked)
+				self.assertFalse(listed["ok"])
+				self.assertIn("lương", listed["reason"])
+				self.assertIn(NOT_A_MISSING_RIGHT, listed["reason"])
+				self.assertIn(doctype, read.denied_doctypes())
+				created = self.run_tool("api_create_record", {"doctype": doctype, "values": {}}, self.clicked)
+				self.assertIn("lương", created["reason"])
+
+	def test_pay_amounts_hidden_on_records_that_stay_open(self):
+		frappe.set_user(AGENT)
+		for doctype, field in (
+			("Employee Promotion", "current_ctc"),
+			("Employee Grade", "default_base_pay"),
+			("Job Offer", "ctc"),
+		):
+			with self.subTest(doctype=doctype):
+				self.assertTrue(self.run_tool("api_list_records", {"doctype": doctype})["ok"])
+				if frappe.get_meta(doctype).has_field(field):
+					arguments = {"doctype": doctype, "fields": [field]}
+					self.assertFalse(self.run_tool("api_list_records", arguments)["ok"])
+
+	def test_payroll_setup_without_anyones_pay_stays_open(self):
+		frappe.set_user(AGENT)
+		for doctype in ("Payroll Period", "Salary Component"):
+			with self.subTest(doctype=doctype):
+				result = self.run_tool("api_list_records", {"doctype": doctype})
+				self.assertNotIn(CLOSED, result.get("reason", ""))
+				self.assertNotIn(doctype, read.denied_doctypes())
+
+	# --- reasons, full power, prompt ---
+
+	def test_each_refusal_says_why(self):
+		frappe.set_user(AGENT)
+		for doctype, why in (
+			("ERP AI Setting", "của chính bot"),
+			("Role", "phân quyền"),
+			("Version", "lịch sử"),
+			("Salary Slip", "lương"),
+		):
+			with self.subTest(doctype=doctype):
+				reason = self.run_tool("api_list_records", {"doctype": doctype})["reason"]
+				self.assertIn(CLOSED, reason)
+				self.assertIn(why, reason)
+				self.assertIn(NOT_A_MISSING_RIGHT, reason)
+
+	def test_full_power_keeps_lifting_the_limits(self):
+		name = self.employee()
+		result = self.run_tool("api_get_record", {"doctype": "Employee", "name": name}, self.full_power)
+		self.assertEqual(result["record"]["passport_number"], CITIZEN_ID)
+		self.assertTrue(self.update("Employee", name, {"bio": "x"}, self.full_power)["ok"])
+		self.assertTrue(self.run_tool("api_list_records", {"doctype": "Salary Slip"}, self.full_power)["ok"])
+
+	def test_prompt_tells_the_rules(self):
+		self.assertIn("không đề nghị cấp quyền", prompts.CORE_PROMPT)
+		block = prompts.SITE_ADMIN_TOOLS_BLOCK
+		for text in ("Employee", "status", "relieving_date", "Purchase Invoice", "approval_steps", "lương"):
+			self.assertIn(text, block)

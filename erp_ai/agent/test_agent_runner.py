@@ -1405,6 +1405,10 @@ class TestRunnerReasoning(RunnerTestBase):
 SITE_ADMIN_TOOL_NAMES = ["api_list_records", "api_get_record", "api_create_record", "api_update_record"]
 # Not Administrator: the session user in these tests is Administrator, so the action entry must name this user.
 INSTRUCTOR = "runner.instructor@example.com"
+OWN_DATA_REFUSAL = (
+	"DocType này không được phép dùng qua công cụ: cấu hình, khóa hoặc nhật ký của chính bot. "
+	"Đây là luật của app, không phải thiếu quyền; người làm tay"
+)
 
 
 def make_instructor(testcase):
@@ -1628,7 +1632,7 @@ class TestRunnerSiteAdminTools(RunnerTestBase):
 					"ERP AI Setting",
 					None,
 					False,
-					reason="DocType này không được phép dùng qua công cụ",
+					reason=OWN_DATA_REFUSAL,
 					instructor=INSTRUCTOR,
 				),
 			],
@@ -2035,7 +2039,7 @@ class TestRunnerRecordToolValues(RunnerTestBase):
 					"ERP AI Setting",
 					None,
 					False,
-					reason="DocType này không được phép dùng qua công cụ",
+					reason=OWN_DATA_REFUSAL,
 					**refused,
 				),
 				action_entry(

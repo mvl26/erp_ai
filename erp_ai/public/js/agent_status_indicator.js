@@ -313,6 +313,8 @@ function setupForm({ doc, call, router }) {
 			// FEAT-008 batch 2: the grade being given, {ticket, grade, note}; grade "" shows the three buttons again.
 			gradeDraft: undefined,
 			decisionButtons: [],
+			// BUG-012: the thread's buttons that share `deciding`; a click locks them all.
+			actionButtons: [],
 			errorEl: null,
 			inputEl: null,
 			sendEl: null,
@@ -1585,6 +1587,41 @@ function setupForm({ doc, call, router }) {
 			return note;
 		};
 
+		// BUG-012: a button under a message; drawn again while a call waits, it is still locked.
+		const actionButton = (label, colour, onClick) => {
+			const button = document.createElement("button");
+			button.type = "button";
+			button.className = BUTTON_CLASS + colour;
+			button.textContent = label;
+			button.disabled = state.panel.deciding;
+			button.addEventListener("click", () => {
+				try {
+					onClick(button);
+				} catch (e) {
+					// A panel handler must never break the ticket page (ADR-009 decision 4).
+				}
+			});
+			state.panel.actionButtons = [...(state.panel.actionButtons ?? []), button];
+			return button;
+		};
+
+		// BUG-012: the click shows at once, however long the server takes: every button under the messages locks and
+		// the clicked one says it is waiting. Returns what unlocks them.
+		const lockActions = (button, waiting) => {
+			const label = button.textContent;
+			const lock = (locked) => {
+				for (const el of state.panel.actionButtons ?? []) {
+					el.disabled = locked;
+				}
+			};
+			lock(true);
+			button.textContent = waiting;
+			return () => {
+				lock(false);
+				button.textContent = label;
+			};
+		};
+
 		// One message of the thread, with the steps it stored (CHG-019); `withButtons` gives the one message the
 		// server put buttons on (its `actions`), shown only to who may click (`viewer`), else a line saying who may.
 		const messageRow = (message, withButtons, viewer) => {
@@ -1630,22 +1667,15 @@ function setupForm({ doc, call, router }) {
 			actions.className = "erp-ai-actions";
 			if (message?.actions === "order") {
 				if (viewer?.can_order) {
-					const orderEl = document.createElement("button");
-					orderEl.type = "button";
-					orderEl.className = BUTTON_CLASS + "blue";
-					orderEl.textContent = TEXT_ORDER();
-					orderEl.addEventListener("click", () => {
-						try {
-							orderSteps(message, (error) => {
+					actions.append(
+						actionButton(TEXT_ORDER(), "blue", (button) =>
+							orderSteps(message, button, (error) => {
 								const panel = state.panel;
 								panel.keptError = refusalText(error, TEXT_ORDER_FAILED());
 								panel.errorEl.textContent = panel.keptError;
-							});
-						} catch (e) {
-							// A panel handler must never break the ticket page (ADR-009 decision 4).
-						}
-					});
-					actions.append(orderEl);
+							})
+						)
+					);
 				} else {
 					row.append(noteLine(TEXT_ORDER_WHO()));
 				}
@@ -1875,6 +1905,7 @@ function setupForm({ doc, call, router }) {
 			if (!Array.isArray(messages)) {
 				throw new Error("messages is not a list");
 			}
+			panel.actionButtons = [];
 			const lines = data?.bot_status?.lines;
 			// Each line goes under its message: no anchor first, an unknown anchor last.
 			const first = [];
@@ -2107,14 +2138,8 @@ function setupForm({ doc, call, router }) {
 
 		// "Xác nhận xong, chuyển Resolved" / "Chưa đạt" under the bot's newest reply: one server call, locked while it
 		// runs (CHG-017, CHG-019).
-		const resultButton = (label, action) => {
-			const button = document.createElement("button");
-			button.type = "button";
-			button.className = BUTTON_CLASS + (action === "approve" ? "green" : "danger");
-			button.textContent = label;
-			// Drawn again while a call waits: still locked (BUG-012).
-			button.disabled = state.panel.deciding;
-			button.addEventListener("click", () => {
+		const resultButton = (label, action) =>
+			actionButton(label, action === "approve" ? "green" : "danger", (button) => {
 				try {
 					const panel = state.panel;
 					const ticket = state.ticket;
@@ -2123,22 +2148,14 @@ function setupForm({ doc, call, router }) {
 					}
 					panel.deciding = true;
 					panel.errorEl.textContent = "";
-					// BUG-012: the click shows at once, however long the server takes.
-					const row = [...(button.parentElement?.children ?? [button])];
-					const lock = (locked) => {
-						for (const el of row) {
-							el.disabled = locked;
-						}
-						button.textContent = locked ? TEXT_SENDING() : label;
-					};
-					lock(true);
+					const release = lockActions(button, TEXT_SENDING());
 					const done = (error) => {
 						try {
 							panel.deciding = false;
-							lock(false);
 							if (ticket !== state.ticket) {
 								return;
 							}
+							release();
 							// CHG-019: a refusal names its reason (open Tasks, who may click).
 							panel.keptError =
 								error === undefined
@@ -2158,12 +2175,10 @@ function setupForm({ doc, call, router }) {
 					state.panel.deciding = false;
 				}
 			});
-			return button;
-		};
 
 		// CHG-019: "Cho bot làm" sends the steps stored on the bot's newest message (ticket_panel.approve_steps checks
 		// who may and that the message is still the newest); one call at a time, then the thread is read again.
-		const orderSteps = (message, onFailed) => {
+		const orderSteps = (message, button, onFailed) => {
 			try {
 				const panel = state.panel;
 				const ticket = state.ticket;
@@ -2172,12 +2187,14 @@ function setupForm({ doc, call, router }) {
 				}
 				panel.deciding = true;
 				panel.errorEl.textContent = "";
+				const release = lockActions(button, TEXT_SENDING());
 				const done = (error) => {
 					try {
 						panel.deciding = false;
 						if (ticket !== state.ticket) {
 							return;
 						}
+						release();
 						if (error !== undefined) {
 							onFailed(error);
 						}
@@ -2199,7 +2216,7 @@ function setupForm({ doc, call, router }) {
 
 		// CHG-022: "Gỡ" asks the server what it would undo and keep (ticket_panel.undo_preview writes nothing); the
 		// answer is kept for this ticket and message, and the message's row is drawn again with it.
-		const previewUndo = (message, row, viewer) => {
+		const previewUndo = (message, row, viewer, button) => {
 			try {
 				const panel = state.panel;
 				const ticket = state.ticket;
@@ -2208,12 +2225,14 @@ function setupForm({ doc, call, router }) {
 				}
 				panel.deciding = true;
 				panel.errorEl.textContent = "";
+				const release = lockActions(button, TEXT_LOADING());
 				const done = (data, error) => {
 					try {
 						panel.deciding = false;
 						if (ticket !== state.ticket) {
 							return;
 						}
+						release();
 						if (error !== undefined) {
 							// A refusal names its reason (nothing left, who may click); the thread is read again.
 							panel.undoPreview = undefined;
@@ -2248,7 +2267,7 @@ function setupForm({ doc, call, router }) {
 		// CHG-022: "Gỡ và làm lại" undoes what the preview listed: the server refuses a token a newer bot write or an
 		// earlier click has made stale, then posts the person's message that calls the bot. One call at a time, then
 		// the preview is gone and the thread is read again.
-		const runUndo = (token) => {
+		const runUndo = (token, button) => {
 			try {
 				const panel = state.panel;
 				const ticket = state.ticket;
@@ -2257,12 +2276,14 @@ function setupForm({ doc, call, router }) {
 				}
 				panel.deciding = true;
 				panel.errorEl.textContent = "";
+				const release = lockActions(button, TEXT_SENDING());
 				const done = (error) => {
 					try {
 						panel.deciding = false;
 						if (ticket !== state.ticket) {
 							return;
 						}
+						release();
 						panel.undoPreview = undefined;
 						panel.keptError =
 							error === undefined
@@ -2283,20 +2304,10 @@ function setupForm({ doc, call, router }) {
 			}
 		};
 
-		const undoButton = (message, row, viewer) => {
-			const button = document.createElement("button");
-			button.type = "button";
-			button.className = BUTTON_CLASS + "danger";
-			button.textContent = TEXT_UNDO();
-			button.addEventListener("click", () => {
-				try {
-					previewUndo(message, row, viewer);
-				} catch (e) {
-					// A panel handler must never break the ticket page (ADR-009 decision 4).
-				}
-			});
-			return button;
-		};
+		const undoButton = (message, row, viewer) =>
+			actionButton(TEXT_UNDO(), "danger", (button) =>
+				previewUndo(message, row, viewer, button)
+			);
 
 		// CHG-022: the preview kept for this ticket and message, as text: what "Gỡ và làm lại" undoes, what it keeps
 		// and why, the Deleted Document note when it deletes; a preview of another ticket or message draws nothing.
@@ -2343,31 +2354,15 @@ function setupForm({ doc, call, router }) {
 			}
 			const buttons = document.createElement("div");
 			buttons.className = "erp-ai-actions";
-			const redoEl = document.createElement("button");
-			redoEl.type = "button";
-			redoEl.className = BUTTON_CLASS + "danger";
-			redoEl.textContent = TEXT_UNDO_REDO();
-			redoEl.addEventListener("click", () => {
-				try {
-					runUndo(preview.data?.token);
-				} catch (e) {
-					// A panel handler must never break the ticket page (ADR-009 decision 4).
+			const redoEl = actionButton(TEXT_UNDO_REDO(), "danger", (button) =>
+				runUndo(preview.data?.token, button)
+			);
+			const cancelEl = actionButton(TEXT_UNDO_CANCEL(), "subtle", () => {
+				if (state.panel.deciding) {
+					return;
 				}
-			});
-			const cancelEl = document.createElement("button");
-			cancelEl.type = "button";
-			cancelEl.className = BUTTON_CLASS + "subtle";
-			cancelEl.textContent = TEXT_UNDO_CANCEL();
-			cancelEl.addEventListener("click", () => {
-				try {
-					if (state.panel.deciding) {
-						return;
-					}
-					state.panel.undoPreview = undefined;
-					row.replaceWith(messageRow(message, true, viewer));
-				} catch (e) {
-					// A panel handler must never break the ticket page (ADR-009 decision 4).
-				}
+				state.panel.undoPreview = undefined;
+				row.replaceWith(messageRow(message, true, viewer));
 			});
 			buttons.append(redoEl, cancelEl);
 			box.append(buttons);

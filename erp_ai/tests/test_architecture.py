@@ -5805,16 +5805,24 @@ class TestArchitecture(unittest.TestCase):
 		self.assertEqual(check_status_script_window_state(script), [])
 
 	def test_status_script_close_buttons_answer_every_click(self):
-		"""BUG-012: a click on "Xác nhận xong, chuyển Resolved" / "Chưa đạt" is never silent: the buttons lock while the
-		call runs, and a refusal is scrolled into view, above the send box, in the element that really scrolls."""
+		"""BUG-012: a click on "Xác nhận xong, chuyển Resolved", "Chưa đạt", "Cho bot làm" or "Gỡ" is never silent: the
+		buttons lock while the call runs, and a refusal is scrolled into view, above the send box, in the element that really scrolls."""
 		script = self.status_script()
 
 		def body(name):
 			return re.search(rf"\n\t\tconst {name} = \(.*?\n\t\t\}};", script, re.DOTALL).group(0)
 
-		button = body("resultButton")
-		self.assertIn("button.disabled = state.panel.deciding;", button)
-		self.assertIn("TEXT_SENDING()", button)
+		self.assertIn("button.disabled = state.panel.deciding;", body("actionButton"))
+		# The one guarded click listener of these buttons (ADR-009 decision 4).
+		self.assertRegex(
+			body("actionButton"),
+			r'addEventListener\("click", \(\) => \{\s*try \{\s*onClick\(button\);\s*\} catch',
+		)
+		for name in ("resultButton", "orderSteps", "previewUndo", "runUndo"):
+			self.assertRegex(body(name), r"release = lockActions\(", name)
+			self.assertIn("release();", body(name), name)
+		for name in ("resultButton", "undoButton", "undoBox", "messageRow"):
+			self.assertIn("actionButton(", body(name), name)
 		# In the bot's card the panel does not scroll: the card's part around it does.
 		self.assertIn("host()?.slot?.parentElement", body("scroller"))
 		for name in ("isAtBottom", "scrollToBottom"):
@@ -6440,8 +6448,8 @@ class TestArchitecture(unittest.TestCase):
 			r"const previewUndo = [^;]*;\s*const ticket = state\.ticket;\s*if \(panel\.deciding \|\|",
 			r"const runUndo = [^;]*;\s*const ticket = state\.ticket;\s*if \(panel\.deciding \|\|",
 			# a click handler never throws into the ticket page (ADR-009 decision 4)
-			r'addEventListener\("click", \(\) => \{\s*try \{\s*previewUndo\(',
-			r'addEventListener\("click", \(\) => \{\s*try \{\s*runUndo\(',
+			r'actionButton\(TEXT_UNDO\(\), "danger", \(button\) =>\s*previewUndo\(',
+			r'actionButton\(TEXT_UNDO_REDO\(\), "danger", \(button\) =>\s*runUndo\(',
 			# a left ticket forgets the preview
 			r"panel\.keptError = undefined;\s*panel\.undoPreview = undefined;",
 			# the list is drawn under the buttons, often below what the panel shows: it is scrolled into view, clear of

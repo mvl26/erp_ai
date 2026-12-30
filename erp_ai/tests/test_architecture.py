@@ -2020,7 +2020,7 @@ SLA_WRITE_CALLS = ("setattr", "set", "set_value", "db_set", "update")
 DEFAULT_PEOPLE = ("Việt", "Tiến", "Hiếu", "Lan", "Hà", "Thư", "Chi")
 PERSON_NAME = re.compile(r"(?<!\w)(?:" + "|".join(DEFAULT_PEOPLE) + r")(?!\w)")
 # Same letters, other meaning: "Việt Nam" (prompts.py), "Tiếng Việt" (prompts.py), "Thư mục" (tools/source.py).
-NAME_COINCIDENCES = re.compile(r"(?<!\w)(?:Việt Nam|Tiếng Việt|Thư mục)(?!\w)")
+NAME_COINCIDENCES = re.compile(r"(?<!\w)(?:Việt Nam|[Tt]iếng Việt|Thư mục)(?!\w)")
 # The bot's own account as a string literal; `erp_ai.agent...` module paths do not match (`_` is a word char).
 AGENT_ACCOUNT = re.compile(r"(?<![\w.])ai\.agent(?!\w)")
 

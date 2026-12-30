@@ -299,8 +299,8 @@ msgstr "呼び出しのコスト（USD）で、トークン数と設定の単価
 #. Description of the 'Công cụ bản ghi chung' (Check) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Cho bot ghi thẳng bản ghi ERP, ngoài danh mục trắng. Bật thì ở L3 và khi có người ra lệnh, bot đọc, tạo, sửa bản ghi, không qua duyệt (không xóa, không submit, không gán 6 vai trò quản trị). Dữ liệu nhạy cảm (nhân viên, hóa đơn mua, thanh toán) chờ bấm Cho bot làm; sổ cái chỉ đọc; lương đóng. Mọi lần ghi có trong Log. Tắt thì bot không có các công cụ này. Sau cập nhật ô này tắt."
-msgstr "ホワイトリスト以外で、ボットが ERP のレコードに直接書き込めるようにします。オンにすると、L3 で誰かが指示した場合、ボットは承認なしでレコードを読み取り・作成・編集します (削除、提出 (submit)、6 つの管理ロールの付与は行いません)。機密データ (従業員、仕入請求書、支払) は「ボットに実行させる」が押されるまで書き込みません。元帳は読み取りのみ、給与データは対象外です。すべての書き込みは Log に記録されます。オフにすると、ボットはこれらのツールを持ちません。アップデート後、このチェックボックスはオフになります。"
+msgid "Cho bot ghi thẳng bản ghi ERP. Bật thì ở L3 và khi có người ra lệnh, bot đọc, tạo, sửa bản ghi (không xóa, không submit, không gán 6 vai trò quản trị). Dữ liệu nhạy cảm (nhân viên, hóa đơn mua, thanh toán), cấu hình site, khóa mở tài khoản chờ bấm Cho bot làm; script luôn lưu ở trạng thái tắt; sổ cái chỉ đọc; lương đóng. Mọi lần ghi có trong Log. Sau cập nhật ô này tắt."
+msgstr "ボットが ERP のレコードに直接書き込めるようにします。オンにすると、L3 で誰かが指示した場合、ボットはレコードを読み取り・作成・編集します (削除、提出 (submit)、6 つの管理ロールの付与は行いません)。機密データ (従業員、仕入請求書、支払)、サイト設定、アカウントの有効化・無効化は「ボットに実行させる」が押されるまで書き込みません。スクリプトは常に無効の状態で保存されます。元帳は読み取りのみ、給与データは対象外です。すべての書き込みは Log に記録されます。アップデート後、このチェックボックスはオフになります。"
 
 #. Description of the 'Giải quyết phiếu khi xong Task' (Check) field in DocType
 #. 'ERP AI Setting'
@@ -1631,8 +1631,8 @@ msgstr "L0"
 
 #. Description of the 'Mức quyền' (Select) field in DocType 'ERP AI Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "L0: chỉ phân loại phiếu mới vào Log, không ghi gì lên phiếu. L1: đọc dữ liệu, ghi phân loại, gợi ý lên phiếu, bình luận. Từ L2: ghi ERP ngoài phiếu qua đề xuất hoặc dòng Tự làm. L3: mức của công cụ bản ghi chung, sửa code. Mức thực tế của từng phiếu trên đường danh mục trắng không vượt Mức tối đa của đầu mục; các quyền mở rộng tính theo ô này. Vượt ngân sách tháng thì tự hạ về L1 (L0 giữ nguyên)."
-msgstr "L0: 新しいチケットを分類して Log に記録するのみで、チケットには何も書き込みません。L1: データの読み取り、分類と助言のチケットへの書き込み、コメント。L2 以上: 提案または「自動」行を通じて、チケット以外の ERP に書き込みます。L3: 汎用レコードツールとコード変更のレベルです。ホワイトリスト経路での各チケットの実際のレベルは、カテゴリの最大レベルを超えません。拡張権限はこの欄に従います。月次予算を超えると自動的に L1 に下がります (L0 はそのまま)。"
+msgid "L0: chỉ phân loại phiếu mới vào Log, không ghi gì lên phiếu. L1: đọc dữ liệu, ghi phân loại, gợi ý lên phiếu, bình luận. L2: hiện như L1. L3: mức của công cụ bản ghi chung, sửa code. Mức dùng cho Task và BA note của từng phiếu không vượt Mức tối đa của đầu mục; các quyền mở rộng tính theo ô này. Vượt ngân sách tháng thì tự hạ về L1 (L0 giữ nguyên)."
+msgstr "L0: 新しいチケットを分類して Log に記録するのみで、チケットには何も書き込みません。L1: データの読み取り、分類と助言のチケットへの書き込み、コメント。L2: 現在は L1 と同じです。L3: 汎用レコードツールとコード変更のレベルです。各チケットのタスクと BA ノートに使うレベルは、カテゴリの最大レベルを超えません。拡張権限はこの欄に従います。月次予算を超えると自動的に L1 に下がります (L0 はそのまま)。"
 
 #. Option for the 'Mức quyền' (Select) field in DocType 'ERP AI Setting'
 #. Option for the 'Mức tối đa đầu mục A' (Select) field in DocType 'ERP AI
@@ -2101,38 +2101,38 @@ msgstr "用途"
 #. Description of the 'Mức tối đa đầu mục A' (Select) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Mức cao nhất của bot cho phiếu đầu mục A trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
-msgstr "ホワイトリスト経路、タスク、提案における、カテゴリ A のチケットに対するボットの最高レベルです。実際のレベルは、この欄と「権限レベル」のうち低い方です。拡張権限には適用されません。不明なカテゴリは L1 として扱います。"
+msgid "Mức cao nhất của bot cho phiếu đầu mục A khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+msgstr "タスクの作成と BA ノートの作成における、カテゴリ A のチケットに対するボットの最高レベルです。実際のレベルは、この欄と「権限レベル」のうち低い方です。拡張権限には適用されません。不明なカテゴリは L1 として扱います。"
 
 #. Description of the 'Mức tối đa đầu mục B' (Select) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Mức cao nhất của bot cho phiếu đầu mục B trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
-msgstr "ホワイトリスト経路、タスク、提案における、カテゴリ B のチケットに対するボットの最高レベルです。実際のレベルは、この欄と「権限レベル」のうち低い方です。拡張権限には適用されません。不明なカテゴリは L1 として扱います。"
+msgid "Mức cao nhất của bot cho phiếu đầu mục B khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+msgstr "タスクの作成と BA ノートの作成における、カテゴリ B のチケットに対するボットの最高レベルです。実際のレベルは、この欄と「権限レベル」のうち低い方です。拡張権限には適用されません。不明なカテゴリは L1 として扱います。"
 
 #. Description of the 'Mức tối đa đầu mục C' (Select) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Mức cao nhất của bot cho phiếu đầu mục C trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
-msgstr "ホワイトリスト経路、タスク、提案における、カテゴリ C のチケットに対するボットの最高レベルです。実際のレベルは、この欄と「権限レベル」のうち低い方です。拡張権限には適用されません。不明なカテゴリは L1 として扱います。"
+msgid "Mức cao nhất của bot cho phiếu đầu mục C khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+msgstr "タスクの作成と BA ノートの作成における、カテゴリ C のチケットに対するボットの最高レベルです。実際のレベルは、この欄と「権限レベル」のうち低い方です。拡張権限には適用されません。不明なカテゴリは L1 として扱います。"
 
 #. Description of the 'Mức tối đa đầu mục D' (Select) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Mức cao nhất của bot cho phiếu đầu mục D trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
-msgstr "ホワイトリスト経路、タスク、提案における、カテゴリ D のチケットに対するボットの最高レベルです。実際のレベルは、この欄と「権限レベル」のうち低い方です。拡張権限には適用されません。不明なカテゴリは L1 として扱います。"
+msgid "Mức cao nhất của bot cho phiếu đầu mục D khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+msgstr "タスクの作成と BA ノートの作成における、カテゴリ D のチケットに対するボットの最高レベルです。実際のレベルは、この欄と「権限レベル」のうち低い方です。拡張権限には適用されません。不明なカテゴリは L1 として扱います。"
 
 #. Description of the 'Mức tối đa đầu mục E' (Select) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Mức cao nhất của bot cho phiếu đầu mục E trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
-msgstr "ホワイトリスト経路、タスク、提案における、カテゴリ E のチケットに対するボットの最高レベルです。実際のレベルは、この欄と「権限レベル」のうち低い方です。拡張権限には適用されません。不明なカテゴリは L1 として扱います。"
+msgid "Mức cao nhất của bot cho phiếu đầu mục E khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+msgstr "タスクの作成と BA ノートの作成における、カテゴリ E のチケットに対するボットの最高レベルです。実際のレベルは、この欄と「権限レベル」のうち低い方です。拡張権限には適用されません。不明なカテゴリは L1 として扱います。"
 
 #. Description of the 'Mức tối đa đầu mục F' (Select) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Mức cao nhất của bot cho phiếu đầu mục F trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
-msgstr "ホワイトリスト経路、タスク、提案における、カテゴリ F のチケットに対するボットの最高レベルです。実際のレベルは、この欄と「権限レベル」のうち低い方です。拡張権限には適用されません。不明なカテゴリは L1 として扱います。"
+msgid "Mức cao nhất của bot cho phiếu đầu mục F khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+msgstr "タスクの作成と BA ノートの作成における、カテゴリ F のチケットに対するボットの最高レベルです。実際のレベルは、この欄と「権限レベル」のうち低い方です。拡張権限には適用されません。不明なカテゴリは L1 として扱います。"
 
 #. Label of the permission_level (Select) field in DocType 'ERP AI Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
@@ -2402,8 +2402,8 @@ msgstr "信頼度のしきい値 (%)"
 #. Label of the section_confidence (Section Break) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Ngưỡng độ tin cậy và Tự làm"
-msgstr "信頼度のしきい値と自動実行"
+msgid "Ngưỡng độ tin cậy"
+msgstr "信頼度のしきい値"
 
 #. Label of the provider (Select) field in DocType 'ERP AI Credential'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_credential/erp_ai_credential.json
@@ -2748,8 +2748,8 @@ msgstr "実行されるスクリプト (Administrator 権限):"
 #. Description of the 'Môi trường site' (Select) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Site này là production hay site test. Ở production bot từ chối Custom Field, Server Script, Client Script, Property Setter, Workflow, Data Import trên đường danh mục trắng và đề nghị làm trên site test. Các quyền mở rộng không bị chặn theo môi trường; giá trị ghi vào cảnh báo và Log."
-msgstr "このサイトが本番 (production) かテストサイト (test) かを指定します。本番では、ボットはホワイトリスト経路での Custom Field、Server Script、Client Script、Property Setter、Workflow、Data Import を拒否し、テストサイトで行うよう勧めます。拡張権限は環境によってブロックされません。この値はアラートと Log に記録されます。"
+msgid "Site này là production hay site test. Giá trị này chỉ ghi vào cảnh báo và Log, không chặn việc gì: các quyền mở rộng không bị chặn theo môi trường."
+msgstr "このサイトが本番 (production) かテストサイト (test) かを指定します。この値はアラートと Log に記録されるだけで、何もブロックしません。拡張権限は環境によってブロックされません。"
 
 #. Label of the kb_draft_enabled (Check) field in DocType 'ERP AI Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json

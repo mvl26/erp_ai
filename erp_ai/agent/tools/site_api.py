@@ -117,8 +117,6 @@ SCRUBBED_VALUE = "[đã ẩn]"
 SYSTEM_FIELDS = frozenset(
 	{"doctype", "docstatus", "owner", "creation", "modified", "modified_by", "idx", "parent", "parenttype"}
 )
-# Records that run code or call out are always saved switched off; a person switches them on.
-FORCED_VALUES = {"Server Script": {"disabled": 1}, "Webhook": {"enabled": 0}}
 FILTER_OPERATORS = frozenset({"=", "!=", "like", "not like", "in", "not in", ">", "<", ">=", "<=", "is"})
 REASON_MAX = 300
 TITLE_WRITE_FAILED = "erp_ai: công cụ bản ghi lưu lỗi"
@@ -217,17 +215,16 @@ def _is_closed_field(meta, fieldname: str, ctx: ToolContext) -> bool:
 	return _is_secret(meta, fieldname) or (not ctx.unrestricted and sensitive.is_hidden(meta, fieldname))
 
 
-def _sensitive_refusal(
-	doctype: str, values: dict, ctx: ToolContext, *, creating: bool = False
-) -> dict | None:
+def _kind_refusal(doctype: str, name, values: dict, ctx: ToolContext) -> dict | None:
 	if ctx.unrestricted:
 		return None
-	reason = sensitive.write_refusal(doctype, values, creating=creating, approved=ctx.approval_run)
+	reason = sensitive.write_refusal(doctype, name, values, approved=ctx.approval_run)
 	return _fail(reason, doctype) if reason else None
 
 
 def _forced_values(doctype: str, ctx: ToolContext) -> dict:
-	return {} if ctx.unrestricted else FORCED_VALUES.get(doctype, {})
+	"""Records that run code or call out are always saved switched off; a person switches them on."""
+	return {} if ctx.unrestricted else sensitive.SCRIPT_OFF_VALUES.get(doctype, {})
 
 
 def _is_draft(doc) -> bool:
@@ -534,7 +531,7 @@ def create_record(args: dict, ctx: ToolContext) -> dict:
 		return _fail(TASK_CREATE_REASON, doctype)
 	if refusal := (
 		_doctype_refusal(doctype, ctx)
-		or _sensitive_refusal(doctype, values, ctx, creating=True)
+		or _kind_refusal(doctype, None, values, ctx)
 		or _values_refusal(doctype, values, ctx)
 		or _schema_refusal(doctype, None, values, ctx)
 		or _link_refusal(doctype, values)
@@ -554,7 +551,7 @@ def update_record(args: dict, ctx: ToolContext) -> dict:
 	doctype, name, values = _stored_name(DOCTYPE_DOCTYPE, args["doctype"]), args["name"], args["values"]
 	if refusal := (
 		_doctype_refusal(doctype, ctx)
-		or _sensitive_refusal(doctype, values, ctx)
+		or _kind_refusal(doctype, name, values, ctx)
 		or _values_refusal(doctype, values, ctx)
 		or _schema_refusal(doctype, name, values, ctx)
 	):
@@ -817,7 +814,7 @@ _NAME = {"type": "string", "minLength": 1, "maxLength": NAME_MAX}
 _VALUES_NOTE = (
 	"values là object {tên trường: giá trị}; bảng con là mảng các object và thay toàn bộ các dòng cũ. "
 	"Không nhận mật khẩu, khóa API, docstatus. Không gán được System Manager, Administrator, "
-	"ERP AI Instructor, ERP AI Agent. Server Script và Webhook luôn được lưu ở trạng thái tắt."
+	"ERP AI Instructor, ERP AI Agent. Server Script, Client Script và Webhook luôn được lưu ở trạng thái tắt; bản đang chạy thì không sửa được."
 )
 
 TOOLS: list[ToolSpec] = [

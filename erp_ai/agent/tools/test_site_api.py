@@ -99,6 +99,7 @@ def _make_user(email, *roles):
 def _context(
 	level="L3", instructor=BOSS, change_enabled=True, agent_user=AGENT, unrestricted=False, record_tools=True
 ):
+	"""A run started by the "Cho bot làm" click: what waits for it is tested in test_sensitive_records.py."""
 	return ToolContext(
 		ticket_name="TKT-SITEAPI",
 		effective_level=level,
@@ -109,6 +110,7 @@ def _context(
 		change_enabled=change_enabled,
 		unrestricted=unrestricted,
 		record_tools=record_tools,
+		approval_run=True,
 	)
 
 

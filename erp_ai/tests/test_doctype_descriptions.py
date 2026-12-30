@@ -26,8 +26,8 @@ DOCTYPE_CONFIG = {
 		# FEAT-008 batch 2: lesson_draft_enabled (+1); 2026-11-27 server_script_read_enabled (+1);
 		# CHG-015: default_assignee (+1); CHG-011: tag_assignees (+1); CHG-010: console_enabled (+1); FEAT-008: lessons_enabled,
 		# lessons_max_per_request, lessons_max_chars, lesson_teach_marker (+4); base 77
-		# CHG-029: document_enabled (+1)
-		"field_count": 87,
+		# CHG-028 hides three catalog fields (-3), CHG-029 adds document_enabled (+1)
+		"field_count": 84,
 		"phrases": {
 			"enabled": ("Tắt", "4 đơn giá", "từ khóa kích hoạt"),
 			# FEAT-007 spec-addendum-3.md:88 (T64): from L2 up, ERP writes go through a proposal or a `Tự làm` row.
@@ -39,14 +39,12 @@ DOCTYPE_CONFIG = {
 				"L2",
 				"L3",
 				"ngân sách",
-				"đề xuất",
-				"Tự làm",
 				"L3: mức của công cụ bản ghi chung",
 				"tự hạ về L1",
-				"Mức thực tế của từng phiếu",
+				"Mức dùng cho Task và BA note",
 				"đọc dữ liệu",
 				"không ghi gì lên phiếu",
-				"Từ L2: ghi ERP ngoài phiếu",
+				"L2: hiện như L1",
 				"(L0 giữ nguyên)",
 			),
 			# FEAT-007 design.md:182: the AC-16 watermark of section_activation.
@@ -68,8 +66,9 @@ DOCTYPE_CONFIG = {
 			"record_tools_enabled": (
 				"L3",
 				"người ra lệnh",
-				"không qua duyệt",
-				"danh mục trắng",
+				"chờ bấm Cho bot làm",
+				"trạng thái tắt",
+				"lương đóng",
 				"Log",
 				"Sau cập nhật",
 			),
@@ -89,26 +88,11 @@ DOCTYPE_CONFIG = {
 				"một giao dịch",
 				"không hoàn tác được",
 			),
-			"site_environment": ("production", "site test", "không bị chặn"),
+			"site_environment": ("production", "site test", "không chặn việc gì"),
 			# 2026-11-27: the caps still never apply to the permission switches; there are seven switches now, so
 			# the phrase drops the count "năm" (FORBIDDEN_PHRASES keeps the old count out).
 			**{f"level_cap_{category}": ("Mức quyền", "quyền mở rộng", "chưa biết") for category in "abcdef"},
 			"confidence_threshold": ("từ 0 đến 100", "chỉ đăng một comment hỏi", "Làm luôn"),
-			"auto_approve_streak": ("từ 1 đến 100", "Tự làm", "đếm lại từ 0"),
-			# FEAT-007 spec-addendum-4.md AC-29 (T64): no row = proposal awaiting approval; "Đổi trường" and
-			# the excluded-team group need a row; a child table is never a target.
-			"catalog_rules": (
-				"Không có dòng nào",
-				"Cấm",
-				"Cần duyệt",
-				"Tự làm",
-				"bị chặn khi lưu",
-				"chờ Duyệt",
-				"Đổi trường",
-				"bị từ chối",
-				"bảng con",
-			),
-			"user_templates": ("tạo tài khoản theo mẫu", "System Manager", "Guest"),
 			"max_turns_per_run": ("từ 1 đến 20", "dừng"),
 			"max_runs_per_ticket_per_day": ("từ 1 đến 50", "00:00"),
 			"max_keys_per_call": ("từ 1 đến 10", "báo lỗi"),
@@ -263,7 +247,7 @@ DOCTYPE_CONFIG = {
 			("section_activation", "Bật agent và mức quyền", "enabled"),
 			("section_permissions", "Quyền mở rộng (mặc định tắt)", "unrestricted_enabled"),
 			("section_autonomy", "Mức tối đa theo đầu mục", "level_cap_a"),
-			("section_confidence", "Ngưỡng độ tin cậy và Tự làm", "confidence_threshold"),
+			("section_confidence", "Ngưỡng độ tin cậy", "confidence_threshold"),
 			("section_catalog", "Danh mục trắng và mẫu tài khoản", "catalog_rules"),
 			("section_model", "Model, từ khóa và chỉ báo trả lời", "model_classify_default"),
 			("section_credentials", "Khóa API", "credentials"),
@@ -1228,8 +1212,6 @@ FORBIDDEN_PHRASES = {
 				"prompt_override_category_guide",
 			)
 		},
-		# FEAT-007 spec-addendum-4.md AC-29 (T64): an empty catalog no longer means "no ERP writes".
-		"catalog_rules": ("bot không ghi ERP ngoài phiếu",),
 		"code_change_enabled": ("tạo và sửa bản ghi trực tiếp",),
 		# FEAT-008: a taught rule never waits for approval; resolved tickets are a batch-2 source.
 		"lesson_teach_marker": ("chờ duyệt",),
@@ -1326,6 +1308,17 @@ class TestDoctypeDescriptions(FrappeTestCase):
 		for path in sorted(DOCTYPE_DIR.glob("*/*.json")):
 			with self.subTest(doctype=path.parent.name):
 				self.assertNotIn("Duyệt hướng xử lý", path.read_text(encoding="utf-8"))
+
+	def test_catalog_nothing_runs_is_hidden_and_not_mentioned(self):
+		# CHG-028: no code acts on the whitelist catalog, so the form neither shows it nor promises what it does
+		# (Frappe hides a section with no visible field).
+		setting = load_doctype(DOCTYPE_CONFIG["ERP AI Setting"])
+		by_name = {field["fieldname"]: field for field in setting["fields"]}
+		for fieldname in ("catalog_rules", "user_templates", "auto_approve_streak"):
+			self.assertEqual(by_name[fieldname].get("hidden"), 1, fieldname)
+		for field in visible_fields(setting):
+			for phrase in ("danh mục trắng", "Tự làm"):
+				self.assertNotIn(phrase, field.get("description") or "", field["fieldname"])
 
 	def test_every_visible_field_has_description(self):
 		for doctype, config, doctype_json in self.each_doctype():

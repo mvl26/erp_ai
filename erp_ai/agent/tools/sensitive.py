@@ -1,12 +1,16 @@
-"""CHG-028: staff, purchase, payment, ledger and pay records in the record tools (site_api.py).
+"""CHG-028: what the record tools (site_api.py) may do with each kind of record.
 
-Three rules, lifted only by the unrestricted switch:
+Lifted only by the unrestricted switch; a record of no kind below is ordinary data, written when ordered:
 - sensitive records are read without their hidden fields and written only in the run of the "Cho bot làm" click;
 - ledgers are read, never written;
-- pay is neither read nor written, whichever DocType holds it (`pay_doctypes`).
+- pay is neither read nor written, whichever DocType holds it (`pay_doctypes`);
+- site settings, and switching a user account on or off, wait for the same click;
+- a script is code: the bot writes it switched off and a person reviews it and switches it on, so one that runs is
+  never edited; the bot may only switch it off, after the click.
 """
 
 import frappe
+from frappe.utils import cint
 
 EMPLOYEE_DOCTYPE = "Employee"
 # Employee lists what is shown, not what is hidden: a private field added later (a customization) starts hidden.
@@ -51,6 +55,37 @@ HIDDEN_FIELDS = {
 	"Employee Grade": frozenset({"default_base_pay"}),
 	"Job Offer": frozenset({"base", "variable", "ctc", "gross"}),
 }
+# Settings besides the single DocTypes, which all are.
+SETTING_DOCTYPES = frozenset(
+	{
+		"Custom Field",
+		"Property Setter",
+		"Workflow",
+		"Workflow State",
+		"Workflow Action Master",
+		"Print Format",
+		"Letter Head",
+		"Report",
+		"Notification",
+		"Assignment Rule",
+		"Auto Email Report",
+		"Email Account",
+		"Email Domain",
+		"Document Naming Rule",
+		"Role Profile",
+		"Module Profile",
+		"Workspace",
+		"Web Form",
+	}
+)
+USER_DOCTYPE = "User"
+USER_SWITCH = "enabled"
+# DocTypes that run code or call out: the field that switches a record on and its value when off.
+SCRIPT_OFF_VALUES = {
+	"Server Script": {"disabled": 1},
+	"Client Script": {"enabled": 0},
+	"Webhook": {"enabled": 0},
+}
 PAYROLL_MODULE = "Payroll"
 # DocTypes of the Payroll module that hold rules, no person's pay.
 PAYROLL_SETUP_DOCTYPES = frozenset(
@@ -67,7 +102,17 @@ PAYROLL_SETUP_DOCTYPES = frozenset(
 # Pay kept outside the Payroll module.
 OTHER_PAY_DOCTYPES = frozenset({"Salary Slip", "Full and Final Statement", "Leave Encashment"})
 
-CLICK_REASON = "dữ liệu nhạy cảm, chỉ ghi sau khi người ra lệnh bấm Cho bot làm: ghi bước này vào approval_steps của post_comment"
+CLICK_REASON = (
+	"{kind}, chỉ ghi sau khi người ra lệnh bấm Cho bot làm: ghi bước này vào approval_steps của post_comment"
+)
+KIND_SENSITIVE = "dữ liệu nhạy cảm"
+KIND_SETTING = "cấu hình site"
+KIND_ACCOUNT = "khóa hoặc mở tài khoản"
+KIND_SCRIPT_OFF = "tắt script đang chạy"
+RUNNING_SCRIPT_REASON = (
+	"script đang chạy, bot không sửa: tạo một bản mới (luôn ở trạng thái tắt) với nội dung đã sửa để người xem, "
+	"bật bản mới và tắt bản cũ"
+)
 LEDGER_REASON = "sổ cái do hệ thống tự ghi, bot chỉ đọc"
 EMPLOYEE_CREATE_REASON = "bot không tạo hồ sơ Employee, người làm tay"
 EMPLOYEE_FIELDS_REASON = (
@@ -90,9 +135,26 @@ def is_hidden(meta, fieldname: str) -> bool:
 	)
 
 
-def write_refusal(doctype: str, values: dict, *, creating: bool, approved: bool) -> str | None:
-	"""Why the record may not be written, or None. What the click cannot open is said first, so the bot does not
-	offer it as a step."""
+def _is_running(doctype: str, name) -> bool:
+	((switch, off),) = SCRIPT_OFF_VALUES[doctype].items()
+	stored = frappe.db.get_value(doctype, name, switch)
+	return stored is not None and cint(stored) != off
+
+
+def _kind_waiting_for_click(doctype: str, values: dict, creating: bool) -> str | None:
+	if doctype in SENSITIVE_DOCTYPES:
+		return KIND_SENSITIVE
+	if doctype in SETTING_DOCTYPES or frappe.get_meta(doctype).issingle:
+		return KIND_SETTING
+	if doctype == USER_DOCTYPE and not creating and USER_SWITCH in values:
+		return KIND_ACCOUNT
+	return None
+
+
+def write_refusal(doctype: str, name, values: dict, *, approved: bool) -> str | None:
+	"""Why the record may not be written, or None; `name` None creates one. What the click cannot open is said
+	first, so the bot does not offer it as a step."""
+	creating = name is None
 	if doctype in LEDGER_DOCTYPES:
 		return LEDGER_REASON
 	if doctype == EMPLOYEE_DOCTYPE:
@@ -100,6 +162,9 @@ def write_refusal(doctype: str, values: dict, *, creating: bool, approved: bool)
 			return EMPLOYEE_CREATE_REASON
 		if not set(values) <= set(EMPLOYEE_WRITE_FIELDS):
 			return EMPLOYEE_FIELDS_REASON
-	if doctype in SENSITIVE_DOCTYPES and not approved:
-		return CLICK_REASON
-	return None
+	kind = _kind_waiting_for_click(doctype, values, creating)
+	if doctype in SCRIPT_OFF_VALUES and not creating and _is_running(doctype, name):
+		if values != SCRIPT_OFF_VALUES[doctype]:
+			return RUNNING_SCRIPT_REASON
+		kind = KIND_SCRIPT_OFF
+	return CLICK_REASON.format(kind=kind) if kind and not approved else None

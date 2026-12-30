@@ -45,7 +45,8 @@ def masked_sheets(sheets: list[dict]) -> list[dict]:
 				"name": redact_secrets(sheet["name"]),
 				"columns": [redact_secrets(column) for column in sheet["columns"]],
 				"rows": [
-					[cell(value, hide) for value, hide in zip(row, secret, strict=False)] for row in sheet["rows"]
+					[cell(value, hide) for value, hide in zip(row, secret, strict=False)]
+					for row in sheet["rows"]
 				],
 			}
 		)
@@ -98,7 +99,9 @@ def create(ticket: str, run_id: str, title: str, file_format: str, content: str,
 
 def by_message(ticket: str) -> dict[str, dict]:
 	"""{message name: {file_name, url}} of the ticket's documents, for the panel (its gate has passed)."""
-	rows = frappe.get_all(DOCUMENT_DOCTYPE, filters={"ticket": ticket}, fields=["name", "message", "file_name"])
+	rows = frappe.get_all(
+		DOCUMENT_DOCTYPE, filters={"ticket": ticket}, fields=["name", "message", "file_name"]
+	)
 	return {row.message: {"file_name": row.file_name, "url": f"{DOWNLOAD_URL}{row.name}"} for row in rows}
 
 
@@ -119,4 +122,6 @@ def read_file(name: str) -> tuple[str, bytes]:
 def forget_ticket(ticket: str) -> None:
 	"""The documents of a deleted ticket go with it, each with its file on disk."""
 	for name in frappe.get_all(DOCUMENT_DOCTYPE, filters={"ticket": ticket}, pluck="name"):
-		frappe.delete_doc(DOCUMENT_DOCTYPE, name, ignore_permissions=True, force=True, delete_permanently=True)
+		frappe.delete_doc(
+			DOCUMENT_DOCTYPE, name, ignore_permissions=True, force=True, delete_permanently=True
+		)

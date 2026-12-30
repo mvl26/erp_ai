@@ -23,7 +23,12 @@ ARGS = {"title": "ERPAI-TEST Hướng dẫn", "format": "docx", "content": "## B
 
 
 def _granted(**fields) -> bool:
-	inputs = {"effective_level": "L1", "main_path_level": "L1", "has_instructor": False, "document_enabled": True}
+	inputs = {
+		"effective_level": "L1",
+		"main_path_level": "L1",
+		"has_instructor": False,
+		"document_enabled": True,
+	}
 	grant = registry.grant(GrantInputs(**{**inputs, "switches": PermissionSwitches(), **fields}))
 	has_tool = "create_document" in grant.names()
 	assert grant.document_block == has_tool
@@ -80,6 +85,11 @@ class TestGrant(FrappeTestCase):
 		):
 			with self.subTest(off=off):
 				self.assertFalse(_granted(**off))
+
+	def test_title_is_asked_for_with_its_accents(self):
+		# The first run on the real model named its files "Huong dan doi kho giay…".
+		spec = next(spec for spec in registry._all_specs() if spec.name == "create_document")
+		self.assertIn("tiếng Việt có dấu", spec.schema["input_schema"]["properties"]["title"]["description"])
 
 	def test_context_passes_the_switch(self):
 		self.assertIs(ToolContext.__dataclass_fields__["document_enabled"].default, False)
@@ -207,7 +217,13 @@ class TestDownload(DocumentCase):
 	def test_requester_cannot_read_the_file_itself(self):
 		user = f"erpai-test-{frappe.generate_hash(length=8)}@miyano.invalid"
 		frappe.get_doc(
-			{"doctype": "User", "email": user, "first_name": "T", "send_welcome_email": 0, "user_type": "Website User"}
+			{
+				"doctype": "User",
+				"email": user,
+				"first_name": "T",
+				"send_welcome_email": 0,
+				"user_type": "Website User",
+			}
 		).insert(ignore_permissions=True)
 		frappe.db.set_value("HD Ticket", self.ticket, "raised_by", user)
 		self.assertFalse(self._file(self.document).has_permission("read", user=user))

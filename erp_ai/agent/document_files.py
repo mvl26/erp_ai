@@ -183,7 +183,9 @@ def build_xlsx(sheets: list[dict]) -> bytes:
 			cell = _write_cell(sheet, 1, column, label)
 			cell.font = Font(name=FONT, bold=True, color="FFFFFF")
 			cell.fill = PatternFill("solid", fgColor=HEADING_COLOR)
-			longest = max(len(str(v)) for v in (label, *(r[column - 1] for r in data["rows"] if len(r) >= column)))
+			longest = max(
+				len(str(v)) for v in (label, *(r[column - 1] for r in data["rows"] if len(r) >= column))
+			)
 			sheet.column_dimensions[get_column_letter(column)].width = min(
 				max(longest + 2, COLUMN_WIDTH_MIN), COLUMN_WIDTH_MAX
 			)

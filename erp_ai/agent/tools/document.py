@@ -78,7 +78,7 @@ TOOLS = [
 					"type": "string",
 					"minLength": TITLE_MIN_CHARS,
 					"maxLength": documents.TITLE_MAX_CHARS,
-					"description": "Tên tài liệu, cũng là tên file; không kèm đuôi file.",
+					"description": "Tên tài liệu, cũng là tên file: tiếng Việt có dấu, không kèm đuôi file.",
 				},
 				"format": {"type": "string", "enum": list(documents.FORMATS)},
 				"content": {"type": "string", "maxLength": CONTENT_MAX_CHARS},
@@ -89,7 +89,11 @@ TOOLS = [
 						"type": "object",
 						"properties": {
 							"name": {"type": "string"},
-							"columns": {"type": "array", "items": {"type": "string"}, "maxItems": COLUMNS_MAX},
+							"columns": {
+								"type": "array",
+								"items": {"type": "string"},
+								"maxItems": COLUMNS_MAX,
+							},
 							"rows": {
 								"type": "array",
 								"maxItems": ROWS_MAX,

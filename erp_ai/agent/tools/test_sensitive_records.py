@@ -50,7 +50,7 @@ class TestSensitiveRecords(FrappeTestCase):
 		self.addCleanup(frappe.set_user, "Administrator")
 		frappe.set_user("Administrator")
 		keep_agent_settings(self)
-		_make_user(AGENT, ROLE_AGENT, "System Manager", "HR Manager", "Accounts Manager")
+		_make_user(AGENT, ROLE_AGENT, "System Manager", "HR Manager", "Accounts Manager", "Script Manager")
 		_make_user(BOSS, ROLE_INSTRUCTOR)
 		_make_user(STAFF_USER)
 		self.normal = ToolContext(
@@ -223,6 +223,112 @@ class TestSensitiveRecords(FrappeTestCase):
 				result = self.run_tool("api_list_records", {"doctype": doctype})
 				self.assertNotIn(CLOSED, result.get("reason", ""))
 				self.assertNotIn(doctype, read.denied_doctypes())
+
+	# --- site settings, accounts, scripts (part 2) ---
+
+	def test_site_settings_wait_for_the_click(self):
+		frappe.set_user(AGENT)
+		title = "SENSITIVE nhãn"
+		setter = {
+			"doctype_or_field": "DocField",
+			"doc_type": "Note",
+			"field_name": "content",
+			"property": "label",
+			"value": title,
+			"property_type": "Data",
+		}
+		self.addCleanup(frappe.clear_cache, doctype="Note")
+		arguments = {"doctype": "Property Setter", "values": setter}
+		refused = self.run_tool("api_create_record", arguments)
+		self.assertFalse(refused["ok"])
+		self.assertIn("cấu hình site", refused["reason"])
+		self.assertIn(CLICK, refused["reason"])
+		self.assertFalse(frappe.db.exists("Property Setter", {"value": title}))
+		self.assertTrue(self.run_tool("api_create_record", arguments, self.clicked)["ok"])
+
+	def test_every_single_doctype_is_a_setting(self):
+		frappe.set_user(AGENT)
+		for doctype in ("System Settings", "Accounts Settings", "HR Settings"):
+			with self.subTest(doctype=doctype):
+				refused = self.update(doctype, doctype, {})
+				self.assertIn("cấu hình site", refused["reason"])
+				self.assertTrue(self.run_tool("api_get_record", {"doctype": doctype, "name": doctype})["ok"])
+
+	def test_ordinary_records_need_no_click(self):
+		frappe.set_user(AGENT)
+		note = {"doctype": "Note", "values": {"title": "SENSITIVE ghi chú", "public": 1}}
+		self.assertTrue(self.run_tool("api_create_record", note)["ok"])
+
+	def test_account_switched_only_after_the_click(self):
+		frappe.set_user(AGENT)
+		refused = self.update("User", STAFF_USER, {"enabled": 0})
+		self.assertIn(CLICK, refused["reason"])
+		self.assertEqual(frappe.db.get_value("User", STAFF_USER, "enabled"), 1)
+		self.assertTrue(self.update("User", STAFF_USER, {"bio": "x"})["ok"])
+		self.assertTrue(self.update("User", STAFF_USER, {"enabled": 0}, self.clicked)["ok"])
+		self.assertEqual(frappe.db.get_value("User", STAFF_USER, "enabled"), 0)
+
+	def script(self, doctype, on):
+		"""A stored script, written without hooks so no other process ever loads it."""
+		values = {
+			"Server Script": {"script_type": "API", "api_method": "sensitive_probe", "disabled": int(not on)},
+			"Client Script": {"dt": "Note", "view": "Form", "enabled": int(on)},
+		}[doctype]
+		doc = frappe.get_doc(
+			{"doctype": doctype, "name": f"SENSITIVE {doctype} {on}", "script": "x = 1", **values}
+		)
+		doc.db_insert()
+		return doc.name
+
+	def script_state(self, doctype, name):
+		switch = "disabled" if doctype == "Server Script" else "enabled"
+		return frappe.db.get_value(doctype, name, ["script", switch])
+
+	def test_running_script_is_neither_edited_nor_stopped_by_an_edit(self):
+		for doctype in ("Server Script", "Client Script"):
+			name = self.script(doctype, on=True)
+			before = self.script_state(doctype, name)
+			for context in (self.normal, self.clicked):
+				with self.subTest(doctype=doctype, approved=context.approval_run):
+					frappe.set_user(AGENT)
+					result = self.update(doctype, name, {"script": "x = 2"}, context)
+					self.assertFalse(result["ok"])
+					self.assertIn("đang chạy", result["reason"])
+					self.assertEqual(self.script_state(doctype, name), before)
+			frappe.set_user("Administrator")
+
+	def test_running_script_is_switched_off_after_the_click(self):
+		for doctype, off in (("Server Script", {"disabled": 1}), ("Client Script", {"enabled": 0})):
+			with self.subTest(doctype=doctype):
+				frappe.set_user("Administrator")
+				name = self.script(doctype, on=True)
+				frappe.set_user(AGENT)
+				self.assertIn(CLICK, self.update(doctype, name, off)["reason"])
+				self.assertTrue(self.update(doctype, name, off, self.clicked)["ok"])
+				self.assertEqual(self.script_state(doctype, name)[1], next(iter(off.values())))
+
+	def test_script_that_is_off_is_edited_and_stays_off(self):
+		for doctype, switch_on in (("Server Script", {"disabled": 0}), ("Client Script", {"enabled": 1})):
+			with self.subTest(doctype=doctype):
+				frappe.set_user("Administrator")
+				name = self.script(doctype, on=False)
+				before = self.script_state(doctype, name)
+				frappe.set_user(AGENT)
+				result = self.update(doctype, name, {"script": "x = 2", **switch_on}, self.clicked)
+				self.assertTrue(result["ok"], result)
+				self.assertEqual(self.script_state(doctype, name), ("x = 2", before[1]))
+
+	def test_client_script_is_created_off(self):
+		frappe.set_user(AGENT)
+		values = {"name": "SENSITIVE mới", "dt": "Note", "view": "Form", "script": "//", "enabled": 1}
+		result = self.run_tool("api_create_record", {"doctype": "Client Script", "values": values})
+		self.assertTrue(result["ok"], result)
+		self.assertEqual(frappe.db.get_value("Client Script", result["name"], "enabled"), 0)
+
+	def test_prompt_tells_the_setting_and_script_rules(self):
+		block = prompts.SITE_ADMIN_TOOLS_BLOCK
+		for text in ("Cấu hình site", "Client Script", "đang chạy", "khóa, mở tài khoản"):
+			self.assertIn(text, block)
 
 	# --- reasons, full power, prompt ---
 

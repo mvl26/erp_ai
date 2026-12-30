@@ -165,7 +165,9 @@ LIMIT_APPS_PROPOSE_ONLY = "- Không tự sửa file trong apps/; chỉ tạo đ�
 LIMIT_NO_PERMISSIONS = "- Không chạm phân quyền: Role Permission, Custom DocPerm, Has Role."
 LIMIT_NO_PERMISSION_RULES = "- Không chạm Role Permission, Custom DocPerm."
 LIMIT_NO_DELETE = "- Không xóa bản ghi. Không sửa chứng từ đã submit."
-LIMIT_SCRIPTS_OFF = "- Server Script và Webhook bạn viết được nhưng luôn ở trạng thái tắt; người bật."
+LIMIT_SCRIPTS_OFF = (
+	"- Server Script, Client Script và Webhook bạn viết được nhưng luôn ở trạng thái tắt; người bật."
+)
 _LIMITS_TAIL = """- Nếu thiếu quyền đọc một DocType, hãy NÓI ra trong comment và đề nghị cấp quyền.
   Đừng tìm đường khác.
 - Tool trả "không được phép dùng qua công cụ" là luật của app, không phải thiếu quyền: nêu lý do tool trả và
@@ -315,8 +317,12 @@ và thay cho dòng "Không chạm phân quyền … Has Role" trong phạm vi n�
 - Không gán được System Manager, Administrator, ERP AI Instructor, ERP AI Agent.
   Không sửa được tài khoản Administrator, Guest và tài khoản của chính bạn. Vẫn
   không chạm Role Permission và Custom DocPerm.
-- Không xóa, không submit, không hủy bản ghi. Server Script và Webhook luôn được
-  lưu ở trạng thái tắt; người bật.
+- Không xóa, không submit, không hủy bản ghi.
+- Cấu hình site (DocType đơn, Custom Field, Property Setter, Workflow, Print Format, Report, Notification…) và việc
+  khóa, mở tài khoản cũng chỉ ghi sau khi bấm "Cho bot làm": lượt khác thì ghi từng bước vào approval_steps.
+- Server Script, Client Script và Webhook là code: bản bạn tạo luôn ở trạng thái tắt, người xem rồi bật. Bản đang
+  chạy thì không sửa được: tạo bản mới với nội dung đã sửa và nói rõ nó thay bản nào. Chỉ tắt được bản đang chạy,
+  sau khi bấm "Cho bot làm".
 - Dữ liệu nhạy cảm (Employee, Purchase Invoice, Payment Entry, Bank Account): đọc được, trừ các trường bị ẩn;
   chỉ ghi trong lượt chạy sau khi người ra lệnh bấm "Cho bot làm". Lượt khác thì ghi từng bước vào approval_steps,
   không đẩy cho người làm tay. Employee chỉ sửa được status và relieving_date; chuyển Left cần relieving_date và

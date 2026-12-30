@@ -297,7 +297,7 @@ msgstr ""
 #. Description of the 'Công cụ bản ghi chung' (Check) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Cho bot ghi thẳng bản ghi ERP, ngoài danh mục trắng. Bật thì ở L3 và khi có người ra lệnh, bot đọc, tạo, sửa bản ghi, không qua duyệt (không xóa, không submit, không gán 6 vai trò quản trị). Dữ liệu nhạy cảm (nhân viên, hóa đơn mua, thanh toán) chờ bấm Cho bot làm; sổ cái chỉ đọc; lương đóng. Mọi lần ghi có trong Log. Tắt thì bot không có các công cụ này. Sau cập nhật ô này tắt."
+msgid "Cho bot ghi thẳng bản ghi ERP. Bật thì ở L3 và khi có người ra lệnh, bot đọc, tạo, sửa bản ghi (không xóa, không submit, không gán 6 vai trò quản trị). Dữ liệu nhạy cảm (nhân viên, hóa đơn mua, thanh toán), cấu hình site, khóa mở tài khoản chờ bấm Cho bot làm; script luôn lưu ở trạng thái tắt; sổ cái chỉ đọc; lương đóng. Mọi lần ghi có trong Log. Sau cập nhật ô này tắt."
 msgstr ""
 
 #. Description of the 'Giải quyết phiếu khi xong Task' (Check) field in DocType
@@ -1634,7 +1634,7 @@ msgstr ""
 
 #. Description of the 'Mức quyền' (Select) field in DocType 'ERP AI Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "L0: chỉ phân loại phiếu mới vào Log, không ghi gì lên phiếu. L1: đọc dữ liệu, ghi phân loại, gợi ý lên phiếu, bình luận. Từ L2: ghi ERP ngoài phiếu qua đề xuất hoặc dòng Tự làm. L3: mức của công cụ bản ghi chung, sửa code. Mức thực tế của từng phiếu trên đường danh mục trắng không vượt Mức tối đa của đầu mục; các quyền mở rộng tính theo ô này. Vượt ngân sách tháng thì tự hạ về L1 (L0 giữ nguyên)."
+msgid "L0: chỉ phân loại phiếu mới vào Log, không ghi gì lên phiếu. L1: đọc dữ liệu, ghi phân loại, gợi ý lên phiếu, bình luận. L2: hiện như L1. L3: mức của công cụ bản ghi chung, sửa code. Mức dùng cho Task và BA note của từng phiếu không vượt Mức tối đa của đầu mục; các quyền mở rộng tính theo ô này. Vượt ngân sách tháng thì tự hạ về L1 (L0 giữ nguyên)."
 msgstr ""
 
 #. Option for the 'Mức quyền' (Select) field in DocType 'ERP AI Setting'
@@ -2120,37 +2120,37 @@ msgstr ""
 #. Description of the 'Mức tối đa đầu mục A' (Select) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Mức cao nhất của bot cho phiếu đầu mục A trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+msgid "Mức cao nhất của bot cho phiếu đầu mục A khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
 msgstr ""
 
 #. Description of the 'Mức tối đa đầu mục B' (Select) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Mức cao nhất của bot cho phiếu đầu mục B trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+msgid "Mức cao nhất của bot cho phiếu đầu mục B khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
 msgstr ""
 
 #. Description of the 'Mức tối đa đầu mục C' (Select) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Mức cao nhất của bot cho phiếu đầu mục C trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+msgid "Mức cao nhất của bot cho phiếu đầu mục C khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
 msgstr ""
 
 #. Description of the 'Mức tối đa đầu mục D' (Select) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Mức cao nhất của bot cho phiếu đầu mục D trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+msgid "Mức cao nhất của bot cho phiếu đầu mục D khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
 msgstr ""
 
 #. Description of the 'Mức tối đa đầu mục E' (Select) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Mức cao nhất của bot cho phiếu đầu mục E trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+msgid "Mức cao nhất của bot cho phiếu đầu mục E khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
 msgstr ""
 
 #. Description of the 'Mức tối đa đầu mục F' (Select) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Mức cao nhất của bot cho phiếu đầu mục F trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+msgid "Mức cao nhất của bot cho phiếu đầu mục F khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
 msgstr ""
 
 #. Label of the permission_level (Select) field in DocType 'ERP AI Setting'
@@ -2421,7 +2421,7 @@ msgstr ""
 #. Label of the section_confidence (Section Break) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Ngưỡng độ tin cậy và Tự làm"
+msgid "Ngưỡng độ tin cậy"
 msgstr ""
 
 #. Label of the provider (Select) field in DocType 'ERP AI Credential'
@@ -2767,7 +2767,7 @@ msgstr ""
 #. Description of the 'Môi trường site' (Select) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Site này là production hay site test. Ở production bot từ chối Custom Field, Server Script, Client Script, Property Setter, Workflow, Data Import trên đường danh mục trắng và đề nghị làm trên site test. Các quyền mở rộng không bị chặn theo môi trường; giá trị ghi vào cảnh báo và Log."
+msgid "Site này là production hay site test. Giá trị này chỉ ghi vào cảnh báo và Log, không chặn việc gì: các quyền mở rộng không bị chặn theo môi trường."
 msgstr ""
 
 #. Label of the kb_draft_enabled (Check) field in DocType 'ERP AI Setting'

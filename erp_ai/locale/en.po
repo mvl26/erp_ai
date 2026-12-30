@@ -299,8 +299,8 @@ msgstr "Cost of the call in USD, computed from the token counts and the unit pri
 #. Description of the 'Công cụ bản ghi chung' (Check) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Cho bot ghi thẳng bản ghi ERP, ngoài danh mục trắng. Bật thì ở L3 và khi có người ra lệnh, bot đọc, tạo, sửa bản ghi, không qua duyệt (không xóa, không submit, không gán 6 vai trò quản trị). Dữ liệu nhạy cảm (nhân viên, hóa đơn mua, thanh toán) chờ bấm Cho bot làm; sổ cái chỉ đọc; lương đóng. Mọi lần ghi có trong Log. Tắt thì bot không có các công cụ này. Sau cập nhật ô này tắt."
-msgstr "Lets the bot write ERP records directly, outside the whitelist. When on, at L3 and when a person gives the order, the bot reads, creates and edits records without approval (no delete, no submit, no assigning the 6 admin roles). Sensitive data (employees, purchase invoices, payments) waits for the Let the bot do it click; ledgers are read only; pay data is closed. Every write is in the Log. When off, the bot does not have these tools. After an update this box is off."
+msgid "Cho bot ghi thẳng bản ghi ERP. Bật thì ở L3 và khi có người ra lệnh, bot đọc, tạo, sửa bản ghi (không xóa, không submit, không gán 6 vai trò quản trị). Dữ liệu nhạy cảm (nhân viên, hóa đơn mua, thanh toán), cấu hình site, khóa mở tài khoản chờ bấm Cho bot làm; script luôn lưu ở trạng thái tắt; sổ cái chỉ đọc; lương đóng. Mọi lần ghi có trong Log. Sau cập nhật ô này tắt."
+msgstr "Lets the bot write ERP records directly. When on, at L3 and when a person gives the order, the bot reads, creates and edits records (no delete, no submit, no assigning the 6 admin roles). Sensitive data (employees, purchase invoices, payments), site settings and switching accounts on or off wait for the Let the bot do it click; scripts are always saved switched off; ledgers are read only; pay data is closed. Every write is in the Log. After an update this box is off."
 
 #. Description of the 'Giải quyết phiếu khi xong Task' (Check) field in DocType
 #. 'ERP AI Setting'
@@ -1631,8 +1631,8 @@ msgstr "L0"
 
 #. Description of the 'Mức quyền' (Select) field in DocType 'ERP AI Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "L0: chỉ phân loại phiếu mới vào Log, không ghi gì lên phiếu. L1: đọc dữ liệu, ghi phân loại, gợi ý lên phiếu, bình luận. Từ L2: ghi ERP ngoài phiếu qua đề xuất hoặc dòng Tự làm. L3: mức của công cụ bản ghi chung, sửa code. Mức thực tế của từng phiếu trên đường danh mục trắng không vượt Mức tối đa của đầu mục; các quyền mở rộng tính theo ô này. Vượt ngân sách tháng thì tự hạ về L1 (L0 giữ nguyên)."
-msgstr "L0: only classifies new tickets into the Log, writes nothing on the ticket. L1: reads data, writes the classification and suggestions on the ticket, comments. From L2: writes to the ERP outside tickets through proposals or Auto rows. L3: the level for general record tools and code changes. The actual level of each ticket on the whitelist path does not exceed the category's Max level; extended permissions follow this box. Over the monthly budget it drops to L1 automatically (L0 stays as is)."
+msgid "L0: chỉ phân loại phiếu mới vào Log, không ghi gì lên phiếu. L1: đọc dữ liệu, ghi phân loại, gợi ý lên phiếu, bình luận. L2: hiện như L1. L3: mức của công cụ bản ghi chung, sửa code. Mức dùng cho Task và BA note của từng phiếu không vượt Mức tối đa của đầu mục; các quyền mở rộng tính theo ô này. Vượt ngân sách tháng thì tự hạ về L1 (L0 giữ nguyên)."
+msgstr "L0: only classifies new tickets into the Log, writes nothing on the ticket. L1: reads data, writes the classification and suggestions on the ticket, comments. L2: currently the same as L1. L3: the level for general record tools and code changes. The level used for Tasks and BA notes on each ticket does not exceed the category's Max level; extended permissions follow this box. Over the monthly budget it drops to L1 automatically (L0 stays as is)."
 
 #. Option for the 'Mức quyền' (Select) field in DocType 'ERP AI Setting'
 #. Option for the 'Mức tối đa đầu mục A' (Select) field in DocType 'ERP AI
@@ -2101,38 +2101,38 @@ msgstr "Purpose"
 #. Description of the 'Mức tối đa đầu mục A' (Select) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Mức cao nhất của bot cho phiếu đầu mục A trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
-msgstr "The bot's highest level for category A tickets on the whitelist path, Tasks and proposals. The actual level is the lower of this box and the Permission level. Does not apply to extended permissions. An unknown category counts as L1."
+msgid "Mức cao nhất của bot cho phiếu đầu mục A khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+msgstr "The bot's highest level for category A tickets when creating Tasks and writing BA notes. The actual level is the lower of this box and the Permission level. Does not apply to extended permissions. An unknown category counts as L1."
 
 #. Description of the 'Mức tối đa đầu mục B' (Select) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Mức cao nhất của bot cho phiếu đầu mục B trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
-msgstr "The bot's highest level for category B tickets on the whitelist path, Tasks and proposals. The actual level is the lower of this box and the Permission level. Does not apply to extended permissions. An unknown category counts as L1."
+msgid "Mức cao nhất của bot cho phiếu đầu mục B khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+msgstr "The bot's highest level for category B tickets when creating Tasks and writing BA notes. The actual level is the lower of this box and the Permission level. Does not apply to extended permissions. An unknown category counts as L1."
 
 #. Description of the 'Mức tối đa đầu mục C' (Select) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Mức cao nhất của bot cho phiếu đầu mục C trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
-msgstr "The bot's highest level for category C tickets on the whitelist path, Tasks and proposals. The actual level is the lower of this box and the Permission level. Does not apply to extended permissions. An unknown category counts as L1."
+msgid "Mức cao nhất của bot cho phiếu đầu mục C khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+msgstr "The bot's highest level for category C tickets when creating Tasks and writing BA notes. The actual level is the lower of this box and the Permission level. Does not apply to extended permissions. An unknown category counts as L1."
 
 #. Description of the 'Mức tối đa đầu mục D' (Select) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Mức cao nhất của bot cho phiếu đầu mục D trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
-msgstr "The bot's highest level for category D tickets on the whitelist path, Tasks and proposals. The actual level is the lower of this box and the Permission level. Does not apply to extended permissions. An unknown category counts as L1."
+msgid "Mức cao nhất của bot cho phiếu đầu mục D khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+msgstr "The bot's highest level for category D tickets when creating Tasks and writing BA notes. The actual level is the lower of this box and the Permission level. Does not apply to extended permissions. An unknown category counts as L1."
 
 #. Description of the 'Mức tối đa đầu mục E' (Select) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Mức cao nhất của bot cho phiếu đầu mục E trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
-msgstr "The bot's highest level for category E tickets on the whitelist path, Tasks and proposals. The actual level is the lower of this box and the Permission level. Does not apply to extended permissions. An unknown category counts as L1."
+msgid "Mức cao nhất của bot cho phiếu đầu mục E khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+msgstr "The bot's highest level for category E tickets when creating Tasks and writing BA notes. The actual level is the lower of this box and the Permission level. Does not apply to extended permissions. An unknown category counts as L1."
 
 #. Description of the 'Mức tối đa đầu mục F' (Select) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Mức cao nhất của bot cho phiếu đầu mục F trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
-msgstr "The bot's highest level for category F tickets on the whitelist path, Tasks and proposals. The actual level is the lower of this box and the Permission level. Does not apply to extended permissions. An unknown category counts as L1."
+msgid "Mức cao nhất của bot cho phiếu đầu mục F khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+msgstr "The bot's highest level for category F tickets when creating Tasks and writing BA notes. The actual level is the lower of this box and the Permission level. Does not apply to extended permissions. An unknown category counts as L1."
 
 #. Label of the permission_level (Select) field in DocType 'ERP AI Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
@@ -2402,8 +2402,8 @@ msgstr "Confidence threshold (%)"
 #. Label of the section_confidence (Section Break) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Ngưỡng độ tin cậy và Tự làm"
-msgstr "Confidence threshold and Auto"
+msgid "Ngưỡng độ tin cậy"
+msgstr "Confidence threshold"
 
 #. Label of the provider (Select) field in DocType 'ERP AI Credential'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_credential/erp_ai_credential.json
@@ -2748,8 +2748,8 @@ msgstr "Script to run (Administrator rights):"
 #. Description of the 'Môi trường site' (Select) field in DocType 'ERP AI
 #. Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Site này là production hay site test. Ở production bot từ chối Custom Field, Server Script, Client Script, Property Setter, Workflow, Data Import trên đường danh mục trắng và đề nghị làm trên site test. Các quyền mở rộng không bị chặn theo môi trường; giá trị ghi vào cảnh báo và Log."
-msgstr "Whether this site is production or a test site. On production the bot refuses Custom Field, Server Script, Client Script, Property Setter, Workflow and Data Import on the whitelist path and suggests doing it on the test site. Extended permissions are not blocked by environment; the value is written into alerts and the Log."
+msgid "Site này là production hay site test. Giá trị này chỉ ghi vào cảnh báo và Log, không chặn việc gì: các quyền mở rộng không bị chặn theo môi trường."
+msgstr "Whether this site is production or a test site. The value is only written into alerts and the Log and blocks nothing: extended permissions are not blocked by environment."
 
 #. Label of the kb_draft_enabled (Check) field in DocType 'ERP AI Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json

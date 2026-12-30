@@ -159,7 +159,7 @@
    "label": "Mức quyền",
    "options": "L0\nL1\nL2\nL3",
    "default": "L0",
-   "description": "L0: chỉ phân loại phiếu mới vào Log, không ghi gì lên phiếu. L1: đọc dữ liệu, ghi phân loại, gợi ý lên phiếu, bình luận. Từ L2: ghi ERP ngoài phiếu qua đề xuất hoặc dòng Tự làm. L3: mức của công cụ bản ghi chung, sửa code. Mức thực tế của từng phiếu trên đường danh mục trắng không vượt Mức tối đa của đầu mục; các quyền mở rộng tính theo ô này. Vượt ngân sách tháng thì tự hạ về L1 (L0 giữ nguyên)."
+   "description": "L0: chỉ phân loại phiếu mới vào Log, không ghi gì lên phiếu. L1: đọc dữ liệu, ghi phân loại, gợi ý lên phiếu, bình luận. L2: hiện như L1. L3: mức của công cụ bản ghi chung, sửa code. Mức dùng cho Task và BA note của từng phiếu không vượt Mức tối đa của đầu mục; các quyền mở rộng tính theo ô này. Vượt ngân sách tháng thì tự hạ về L1 (L0 giữ nguyên)."
   },
   {
    "fieldname": "column_break_activation",
@@ -189,7 +189,7 @@
    "fieldtype": "Check",
    "label": "Công cụ bản ghi chung",
    "default": "0",
-   "description": "Cho bot ghi thẳng bản ghi ERP, ngoài danh mục trắng. Bật thì ở L3 và khi có người ra lệnh, bot đọc, tạo, sửa bản ghi, không qua duyệt (không xóa, không submit, không gán 6 vai trò quản trị). Dữ liệu nhạy cảm (nhân viên, hóa đơn mua, thanh toán) chờ bấm Cho bot làm; sổ cái chỉ đọc; lương đóng. Mọi lần ghi có trong Log. Tắt thì bot không có các công cụ này. Sau cập nhật ô này tắt."
+   "description": "Cho bot ghi thẳng bản ghi ERP. Bật thì ở L3 và khi có người ra lệnh, bot đọc, tạo, sửa bản ghi (không xóa, không submit, không gán 6 vai trò quản trị). Dữ liệu nhạy cảm (nhân viên, hóa đơn mua, thanh toán), cấu hình site, khóa mở tài khoản chờ bấm Cho bot làm; script luôn lưu ở trạng thái tắt; sổ cái chỉ đọc; lương đóng. Mọi lần ghi có trong Log. Sau cập nhật ô này tắt."
   },
   {
    "fieldname": "act_now_enabled",
@@ -236,7 +236,7 @@
    "label": "Môi trường site",
    "options": "production\ntest",
    "default": "production",
-   "description": "Site này là production hay site test. Ở production bot từ chối Custom Field, Server Script, Client Script, Property Setter, Workflow, Data Import trên đường danh mục trắng và đề nghị làm trên site test. Các quyền mở rộng không bị chặn theo môi trường; giá trị ghi vào cảnh báo và Log."
+   "description": "Site này là production hay site test. Giá trị này chỉ ghi vào cảnh báo và Log, không chặn việc gì: các quyền mở rộng không bị chặn theo môi trường."
   },
   {
    "fieldname": "tab_autonomy",
@@ -254,7 +254,7 @@
    "label": "Mức tối đa đầu mục A",
    "options": "L0\nL1\nL2\nL3",
    "default": "L2",
-   "description": "Mức cao nhất của bot cho phiếu đầu mục A trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+   "description": "Mức cao nhất của bot cho phiếu đầu mục A khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
   },
   {
    "fieldname": "level_cap_b",
@@ -262,7 +262,7 @@
    "label": "Mức tối đa đầu mục B",
    "options": "L0\nL1\nL2\nL3",
    "default": "L3",
-   "description": "Mức cao nhất của bot cho phiếu đầu mục B trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+   "description": "Mức cao nhất của bot cho phiếu đầu mục B khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
   },
   {
    "fieldname": "level_cap_c",
@@ -270,7 +270,7 @@
    "label": "Mức tối đa đầu mục C",
    "options": "L0\nL1\nL2\nL3",
    "default": "L1",
-   "description": "Mức cao nhất của bot cho phiếu đầu mục C trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+   "description": "Mức cao nhất của bot cho phiếu đầu mục C khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
   },
   {
    "fieldname": "column_break_autonomy",
@@ -282,7 +282,7 @@
    "label": "Mức tối đa đầu mục D",
    "options": "L0\nL1\nL2\nL3",
    "default": "L2",
-   "description": "Mức cao nhất của bot cho phiếu đầu mục D trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+   "description": "Mức cao nhất của bot cho phiếu đầu mục D khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
   },
   {
    "fieldname": "level_cap_e",
@@ -290,7 +290,7 @@
    "label": "Mức tối đa đầu mục E",
    "options": "L0\nL1\nL2\nL3",
    "default": "L1",
-   "description": "Mức cao nhất của bot cho phiếu đầu mục E trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+   "description": "Mức cao nhất của bot cho phiếu đầu mục E khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
   },
   {
    "fieldname": "level_cap_f",
@@ -298,12 +298,12 @@
    "label": "Mức tối đa đầu mục F",
    "options": "L0\nL1\nL2\nL3",
    "default": "L3",
-   "description": "Mức cao nhất của bot cho phiếu đầu mục F trên đường danh mục trắng, Task, đề xuất. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
+   "description": "Mức cao nhất của bot cho phiếu đầu mục F khi tạo Task và viết BA note. Mức thực tế là mức nhỏ hơn giữa ô này và Mức quyền. Không áp cho các quyền mở rộng. Đầu mục chưa biết tính L1."
   },
   {
    "fieldname": "section_confidence",
    "fieldtype": "Section Break",
-   "label": "Ngưỡng độ tin cậy và Tự làm"
+   "label": "Ngưỡng độ tin cậy"
   },
   {
    "fieldname": "confidence_threshold",
@@ -321,7 +321,8 @@
    "fieldtype": "Int",
    "label": "Số lần duyệt liên tiếp để Tự làm",
    "default": "20",
-   "description": "Số lần duyệt liên tiếp để một dòng Tự làm chạy không cần duyệt: số đề xuất liên tiếp của một loại hành động được duyệt không sửa, từ 1 đến 100. Một lần từ chối, duyệt có sửa hoặc hoàn tác thì đếm lại từ 0."
+   "description": "Số lần duyệt liên tiếp để một dòng Tự làm chạy không cần duyệt: số đề xuất liên tiếp của một loại hành động được duyệt không sửa, từ 1 đến 100. Một lần từ chối, duyệt có sửa hoặc hoàn tác thì đếm lại từ 0.",
+   "hidden": 1
   },
   {
    "fieldname": "section_catalog",
@@ -333,14 +334,16 @@
    "fieldtype": "Table",
    "label": "Danh mục trắng",
    "options": "ERP AI Catalog Rule",
-   "description": "Bot được ghi gì trên ERP ngoài phiếu, ở chế độ nào. Mỗi dòng: hành động, DocType, trường, đầu mục, chế độ Cấm / Cần duyệt / Tự làm. Không có dòng nào: 6 hành động có tên thành đề xuất chờ Duyệt; riêng \"Đổi trường\" và thêm người vào nhóm loại trừ cần một dòng, không có thì bị từ chối. Bảng con không bao giờ là đích. Dòng trỏ vào dữ liệu app, phân quyền, tài khoản, chứng từ submit bị chặn khi lưu."
+   "description": "Bot được ghi gì trên ERP ngoài phiếu, ở chế độ nào. Mỗi dòng: hành động, DocType, trường, đầu mục, chế độ Cấm / Cần duyệt / Tự làm. Không có dòng nào: 6 hành động có tên thành đề xuất chờ Duyệt; riêng \"Đổi trường\" và thêm người vào nhóm loại trừ cần một dòng, không có thì bị từ chối. Bảng con không bao giờ là đích. Dòng trỏ vào dữ liệu app, phân quyền, tài khoản, chứng từ submit bị chặn khi lưu.",
+   "hidden": 1
   },
   {
    "fieldname": "user_templates",
    "fieldtype": "Table",
    "label": "Mẫu tài khoản",
    "options": "ERP AI User Template",
-   "description": "Mẫu cho hành động tạo tài khoản theo mẫu: tên mẫu và vai trò (mỗi dòng một vai trò). Không được chứa System Manager, Administrator, ERP AI Instructor, ERP AI Agent, Guest, All."
+   "description": "Mẫu cho hành động tạo tài khoản theo mẫu: tên mẫu và vai trò (mỗi dòng một vai trò). Không được chứa System Manager, Administrator, ERP AI Instructor, ERP AI Agent, Guest, All.",
+   "hidden": 1
   },
   {
    "fieldname": "tab_model",
@@ -952,7 +955,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-22 16:00:00.000000",
+ "modified": "2026-12-30 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "ERP AI agent",
  "name": "ERP AI Setting",

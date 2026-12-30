@@ -192,7 +192,7 @@ Trễ được tính từ lúc chỉ báo bắt đầu (thời gian model chạy
 
 Khu vực "Hướng giải quyết & trao đổi với bot" cho HD Agent đọc hướng giải quyết của AI, xem các lần hỏi–đáp với bot và hỏi bot ngay trên trang phiếu, không phải nhớ từ khóa. Chạy bằng cùng bản ghi HD Form Script `ERP AI Agent Status` ở mục trên (cùng cảnh báo: sửa `.js` xong phải `migrate`).
 
-**Mở khu vực.** Mở phiếu ở `/helpdesk/tickets/<id>` trên máy tính (cửa sổ rộng từ 640 px), bấm nút "Trao đổi với bot" ở đầu trang. Một ngăn hiện bên phải, bấm "Đóng" để đóng. Nút không có trên cửa sổ hẹp hoặc bản di động, và không có trên cổng khách (`/helpdesk/my-tickets/<id>`).
+**Mở khu vực.** Mở phiếu ở `/helpdesk/tickets/<id>` trên máy tính (cửa sổ rộng từ 640 px), bấm nút "Trao đổi với bot" ở đầu trang. Một ngăn hiện bên phải, bấm "Đóng khung chat" để đóng. Nút không có trên cửa sổ hẹp hoặc bản di động, và không có trên cổng khách (`/helpdesk/my-tickets/<id>`).
 
 **Trong khu vực có:**
 - 4 mục AI chỉ đọc: hướng giải quyết, độ tin cậy, phân loại bởi, AI cập nhật lúc. Mục chưa có giá trị hiện "Chưa có". Không sửa được ở đây.

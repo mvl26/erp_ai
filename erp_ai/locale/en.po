@@ -3957,8 +3957,8 @@ msgid "Đã áp dụng"
 msgstr "Applied"
 
 #: erp_ai/public/js/agent_status_indicator.js:9
-msgid "Đóng"
-msgstr "Close"
+msgid "Đóng khung chat"
+msgstr "Close chat"
 
 #. Label of the closed_without_human_pct (Percent) field in DocType 'ERP AI KPI
 #. Week'

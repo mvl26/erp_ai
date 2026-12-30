@@ -347,7 +347,8 @@ STATUS_SCRIPT_REQUIRED = (
 	r"renderThread",
 	r'TEXT_EMPTY_THREAD = \(\) =>\s+__\("Chưa có tin nào\."\)',
 	r'TEXT_BOT_LABEL = \(\) =>\s+__\("Bot"\)',
-	r'TEXT_CLOSE = \(\) =>\s+__\("Đóng"\)',
+	# Not "Đóng" alone: miyano_erp translates that word to "Closed", which reads as the ticket's status (BUG-012).
+	r'TEXT_CLOSE = \(\) =>\s+__\("Đóng khung chat"\)',
 	r"Bot có thể không trả lời khi đang tắt, đang ở chế độ chỉ ghi nhận, "
 	r"phiếu không dùng AI hoặc thuộc nhóm loại trừ, đã hết lượt hôm nay, "
 	r"hoặc đang trả lời tin trước của phiếu này \(khi đó hãy gửi lại sau\)\. "
@@ -5825,7 +5826,14 @@ class TestArchitecture(unittest.TestCase):
 		)
 		for name in ("resultButton", "orderSteps", "previewUndo", "runUndo"):
 			self.assertRegex(body(name), r"release = lockActions\(", name)
-			self.assertIn("release();", body(name), name)
+			# The answer alone does not unlock them: the old buttons stay locked until the reload has drawn anew.
+			self.assertRegex(body(name), r"panel\.unlockActions = release;\s*reload\(\);", name)
+		# Unlocked before the drawing (new buttons read `deciding`), also when the reload fails or the panel is closed.
+		self.assertRegex(
+			body("reload"), r"if \(!panel\.open \|\| !state\.ticket\) \{\s*unlockActions\(\);\s*return;"
+		)
+		self.assertRegex(body("reload"), r"try \{\s*unlock\(\);\s*if \(isStale\(\)\)")
+		self.assertRegex(body("reload"), r"showLoadFailed = \(\) => \{\s*unlock\(\);")
 		for name in ("resultButton", "undoButton", "undoBox", "messageRow"):
 			self.assertIn("actionButton(", body(name), name)
 		# In the bot's card the panel does not scroll: the card's part around it does.

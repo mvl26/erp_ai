@@ -6,7 +6,7 @@ function setupForm({ doc, call, router }) {
 		const EVENT = "erp_ai:agent_status";
 		const ACTION_LABEL = () => __("Trao đổi với bot");
 		const TEXT_PANEL_TITLE = () => __("Thông tin AI của phiếu & trao đổi với bot");
-		const TEXT_CLOSE = () => __("Đóng");
+		const TEXT_CLOSE = () => __("Đóng khung chat");
 		const TEXT_AI_SECTION = () => __("Thông tin AI của phiếu");
 		const TEXT_CHAT_SECTION = () => __("Trao đổi với bot");
 		const TEXT_EMPTY_FIELD = () => __("Chưa có");
@@ -318,6 +318,8 @@ function setupForm({ doc, call, router }) {
 			decisionButtons: [],
 			// BUG-012: the thread's buttons that share `deciding`; a click locks them all.
 			actionButtons: [],
+			// BUG-012: unlocks them once the reload that follows an answer is drawn.
+			unlockActions: undefined,
 			errorEl: null,
 			inputEl: null,
 			sendEl: null,
@@ -1609,7 +1611,8 @@ function setupForm({ doc, call, router }) {
 		};
 
 		// BUG-012: the click shows at once, however long the server takes: every button under the messages locks and
-		// the clicked one says it is waiting. Returns what unlocks them.
+		// the clicked one says it is waiting. Returns what ends the wait; after an answer the reload calls it
+		// (`panel.unlockActions`), so the old buttons take no click before the thread is drawn anew.
 		const lockActions = (button, waiting) => {
 			const label = button.textContent;
 			const lock = (locked) => {
@@ -1620,6 +1623,7 @@ function setupForm({ doc, call, router }) {
 			lock(true);
 			button.textContent = waiting;
 			return () => {
+				state.panel.deciding = false;
 				lock(false);
 				button.textContent = label;
 			};
@@ -1995,15 +1999,29 @@ function setupForm({ doc, call, router }) {
 			);
 		};
 
+		const unlockActions = () => {
+			const release = state.panel.unlockActions;
+			state.panel.unlockActions = undefined;
+			release?.();
+		};
+
 		const reload = () => {
 			const panel = state.panel;
 			if (!panel.open || !state.ticket) {
+				unlockActions();
 				return;
 			}
 			const seq = ++panel.seq;
 			const ticket = state.ticket;
 			const isStale = () => seq !== panel.seq || ticket !== state.ticket || !panel.open;
+			// A newer reload took over: the lock is its to end.
+			const unlock = () => {
+				if (seq === panel.seq) {
+					unlockActions();
+				}
+			};
 			const showLoadFailed = () => {
+				unlock();
 				if (!isStale()) {
 					panel.loadingEl?.remove();
 					panel.errorEl.textContent = TEXT_LOAD_FAILED();
@@ -2014,6 +2032,7 @@ function setupForm({ doc, call, router }) {
 					.call("erp_ai.ticket_panel.get_panel_data", { ticket })
 					.then((data) => {
 						try {
+							unlock();
 							if (isStale()) {
 								return;
 							}
@@ -2180,17 +2199,16 @@ function setupForm({ doc, call, router }) {
 					const release = lockActions(button, TEXT_SENDING());
 					const done = (error) => {
 						try {
-							panel.deciding = false;
 							if (ticket !== state.ticket) {
 								return;
 							}
-							release();
 							// CHG-019: a refusal names its reason (open Tasks, who may click).
 							panel.keptError =
 								error === undefined
 									? undefined
 									: refusalText(error, TEXT_RESULT_FAILED());
 							panel.errorEl.textContent = panel.keptError ?? "";
+							panel.unlockActions = release;
 							reload();
 						} catch (e) {
 							// A panel handler must never break the ticket page (ADR-009 decision 4).
@@ -2219,14 +2237,13 @@ function setupForm({ doc, call, router }) {
 				const release = lockActions(button, TEXT_SENDING());
 				const done = (error) => {
 					try {
-						panel.deciding = false;
 						if (ticket !== state.ticket) {
 							return;
 						}
-						release();
 						if (error !== undefined) {
 							onFailed(error);
 						}
+						panel.unlockActions = release;
 						reload();
 					} catch (e) {
 						// A panel handler must never break the ticket page (ADR-009 decision 4).
@@ -2257,27 +2274,28 @@ function setupForm({ doc, call, router }) {
 				const release = lockActions(button, TEXT_LOADING());
 				const done = (data, error) => {
 					try {
-						panel.deciding = false;
 						if (ticket !== state.ticket) {
 							return;
 						}
-						release();
 						if (error !== undefined) {
 							// A refusal names its reason (nothing left, who may click); the thread is read again.
 							panel.undoPreview = undefined;
 							panel.keptError = refusalText(error, TEXT_UNDO_FAILED());
 							panel.errorEl.textContent = panel.keptError;
+							panel.unlockActions = release;
 							reload();
 							return;
 						}
 						panel.undoPreview = { ticket, message: message.name, data };
 						// A reload while waiting has drawn the thread anew: read it again to show the preview.
 						if (row.isConnected) {
+							release();
 							const drawn = messageRow(message, true, viewer);
 							row.replaceWith(drawn);
 							// The list sits under the buttons, often below what the panel shows.
 							drawn.lastElementChild?.scrollIntoView({ block: "nearest" });
 						} else {
+							panel.unlockActions = release;
 							reload();
 						}
 					} catch (e) {
@@ -2308,17 +2326,16 @@ function setupForm({ doc, call, router }) {
 				const release = lockActions(button, TEXT_SENDING());
 				const done = (error) => {
 					try {
-						panel.deciding = false;
 						if (ticket !== state.ticket) {
 							return;
 						}
-						release();
 						panel.undoPreview = undefined;
 						panel.keptError =
 							error === undefined
 								? undefined
 								: refusalText(error, TEXT_UNDO_FAILED());
 						panel.errorEl.textContent = panel.keptError ?? "";
+						panel.unlockActions = release;
 						reload();
 					} catch (e) {
 						// A panel handler must never break the ticket page (ADR-009 decision 4).
@@ -2640,6 +2657,7 @@ function setupForm({ doc, call, router }) {
 				panel.statusTextEl.textContent = "";
 			}
 			panel.deciding = false;
+			panel.unlockActions = undefined;
 			panel.keptError = undefined;
 			panel.undoPreview = undefined;
 			panel.gradeDraft = undefined;

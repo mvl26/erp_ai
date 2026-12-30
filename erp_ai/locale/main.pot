@@ -4644,3 +4644,60 @@ msgstr ""
 
 msgid "Đề xuất này đã được quyết: {0}"
 msgstr ""
+
+msgid "Cho bot tạo file khi có người nhờ. Bật thì từ L1 bot soạn được file docx, md hoặc xlsx, tối đa 3 file mỗi lượt chạy; người xử lý phiếu tải trong ngăn trao đổi với bot, người tạo phiếu không thấy. Khóa và mật khẩu được che trước khi ghi vào file. Tắt thì bot không tạo file mới; file đã có vẫn tải được."
+msgstr ""
+
+msgid "Cho bot tạo tài liệu"
+msgstr ""
+
+msgid "Chỉ bot tạo được bản ghi này."
+msgstr ""
+
+msgid "ERP AI Document"
+msgstr ""
+
+msgid "Hệ thống tự ghi, không sửa được. Loại file bot tạo: docx, md hoặc xlsx."
+msgstr ""
+
+msgid "Hệ thống tự ghi, không sửa được. Mã lần chạy của bot đã tạo tài liệu, để tìm trong ERP AI Log."
+msgstr ""
+
+msgid "Hệ thống tự ghi, không sửa được. Phiếu mà bot soạn tài liệu này; xóa phiếu thì tài liệu và file bị xóa theo."
+msgstr ""
+
+msgid "Hệ thống tự ghi, không sửa được. Tin của bot trong ngăn trao đổi có nút tải tài liệu này."
+msgstr ""
+
+msgid "Hệ thống tự ghi, không sửa được. Tên bot đặt cho tài liệu, đã che khóa và mật khẩu."
+msgstr ""
+
+msgid "Hệ thống tự ghi, không sửa được. Tên file khi tải về từ ngăn trao đổi với bot."
+msgstr ""
+
+msgid "Loại file"
+msgstr ""
+
+msgid "Tài liệu của bot không sửa được."
+msgstr ""
+
+msgid "Tài liệu"
+msgstr ""
+
+msgid "Tên file"
+msgstr ""
+
+msgid "Tên tài liệu"
+msgstr ""
+
+msgid "Tải về"
+msgstr ""
+
+msgid "docx"
+msgstr ""
+
+msgid "md"
+msgstr ""
+
+msgid "xlsx"
+msgstr ""

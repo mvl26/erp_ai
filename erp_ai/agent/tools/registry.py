@@ -22,6 +22,7 @@ class GrantInputs:
 	kb_draft_run: bool = False
 	approval_run: bool = False  # CHG-020
 	redo_run: bool = False  # CHG-022
+	document_enabled: bool = False  # CHG-029
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,7 @@ class ToolContext:
 	redo_run: bool = False  # CHG-022: the run was started by the "Gỡ và làm lại" message
 	# CHG-023: the person settled the ticket's classification (policy.human_classified): never below the threshold
 	human_classified: bool = False
+	document_enabled: bool = False  # CHG-029: the switch of create_document
 
 	def grant_inputs(self) -> GrantInputs:
 		switches = PermissionSwitches(
@@ -75,6 +77,7 @@ class ToolContext:
 			kb_draft_run=self.kb_draft_run,
 			approval_run=self.approval_run,
 			redo_run=self.redo_run,
+			document_enabled=self.document_enabled,
 		)
 
 
@@ -92,6 +95,7 @@ class ToolSpec:
 		"kb_draft",
 		"console_propose",
 		"script_read",
+		"document_write",
 	]
 	schema: dict
 	handler: Callable[[dict, ToolContext], dict]
@@ -109,6 +113,7 @@ class Grant:
 	console_block: bool = False
 	task_approval_block: bool = False
 	ask_steps_block: bool = False  # CHG-019 Task 9
+	document_block: bool = False  # CHG-029
 
 	def schemas(self) -> list[dict]:
 		return [copy.deepcopy(spec.schema) for spec in self.specs]
@@ -127,6 +132,7 @@ TOOL_MODULES = (
 	"erp_ai.agent.tools.reply",
 	"erp_ai.agent.tools.kb_draft",
 	"erp_ai.agent.tools.script_read",
+	"erp_ai.agent.tools.document",
 )
 SAVEPOINT = "erp_ai_tool"
 # MariaDB ER_SP_DOES_NOT_EXIST: a COMMIT inside a tool (Frappe's own in `updatedb` when a Custom Field is saved, a
@@ -140,6 +146,7 @@ REPLY_GROUP = "requester_reply"
 KB_DRAFT_GROUP = "kb_draft"
 CONSOLE_GROUP = "console_propose"
 SCRIPT_READ_GROUP = "script_read"
+DOCUMENT_GROUP = "document_write"
 # The only tools left below the confidence threshold, each while its group is granted above it (U1.md:158,
 # U6b-fixes Sửa 12).
 ASK_TOOL_NAMES = frozenset({"post_comment", "reply_to_requester"})
@@ -227,6 +234,14 @@ GRANT_TABLE = (
 		and not inputs.below_threshold
 		and not inputs.kb_draft_run,
 	),
+	# CHG-029: its own switch; a file changes no ERP record, so it needs no instructor and stays over budget.
+	(
+		DOCUMENT_GROUP,
+		lambda inputs: inputs.document_enabled
+		and not inputs.below_threshold
+		and not inputs.kb_draft_run
+		and not inputs.redo_run,
+	),
 )
 
 
@@ -277,6 +292,7 @@ def grant(inputs: GrantInputs) -> Grant:
 		# CHG-019 Task 9: with act_now an instructor's message never runs below the threshold, so the ask-only
 		# question may carry the steps the "Cho bot làm" click would run.
 		ask_steps_block=inputs.below_threshold and not inputs.kb_draft_run and inputs.switches.act_now,
+		document_block=DOCUMENT_GROUP in groups,
 	)
 
 

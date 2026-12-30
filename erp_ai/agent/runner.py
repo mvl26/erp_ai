@@ -9,7 +9,17 @@ from frappe.desk.form.document_follow import follow_document
 from frappe.utils import escape_html, get_fullname, getdate, now_datetime, strip_html
 
 from erp_ai import gateway
-from erp_ai.agent import authority, lesson_draft, lesson_read, lessons, lifecycle, policy, queue, site_facts
+from erp_ai.agent import (
+	authority,
+	documents,
+	lesson_draft,
+	lesson_read,
+	lessons,
+	lifecycle,
+	policy,
+	queue,
+	site_facts,
+)
 from erp_ai.agent import labels as ticket_labels
 from erp_ai.agent.answer_delay import AnswerDelay
 from erp_ai.agent.authority import TITLE_WRONG_USER as TITLE_WRONG_USER  # re-export, U1.md:264
@@ -73,6 +83,7 @@ from erp_ai.constants import (
 	AGENT_USER,
 	CLASSIFICATION_FIELDS,
 	CLASSIFIED_BY_HUMAN,
+	DOCUMENT_DOCTYPE,
 	EVENT_RUN_DONE,
 	EVENT_RUN_FAILED,
 	JOB_SAFETY_MARGIN_S,
@@ -132,6 +143,7 @@ WRITE_TOOL_TARGETS = {
 	"api_call_method": ("Method", "method"),
 	"reply_to_requester": ("Communication", "communication"),
 	"create_kb_draft": (ARTICLE_DOCTYPE, "article"),
+	"create_document": (DOCUMENT_DOCTYPE, "document"),
 }
 # The answer tool wrote a message of the ticket's conversation instead (a run a message there started).
 ANSWER_MESSAGE_TARGET = (MESSAGE_DOCTYPE, "message")
@@ -146,7 +158,7 @@ ACTION_VALUE_KEYS = ("value_before", "value_after")
 # Tools that create a record without returning before/after: their entry carries the call arguments as `value_after`.
 # Key of the proposal status in a propose tool's entry values (the DocType field; this module never writes it).
 PROPOSAL_STATUS_KEY = "change_status"
-CREATING_TOOLS = ("post_comment", "create_task", "reply_to_requester", "create_kb_draft")
+CREATING_TOOLS = ("post_comment", "create_task", "reply_to_requester", "create_kb_draft", "create_document")
 PROPOSE_TOOLS = ("propose_file_change", "propose_new_file", "propose_bench_command")
 PROPOSE_STEP = "propose"
 UNPARSEABLE_ERROR = "UNPARSEABLE: không phân loại được"
@@ -475,6 +487,7 @@ def _run(ticket_name, trigger, message_name=None, communication_name=None, run_i
 				and _below_threshold(pct, threshold, instructor, switches.act_now, settled),
 				human_classified=settled,
 				reply_enabled=not kb_run and lifecycle.lifecycle_settings(settings).reply,
+				document_enabled=documents.enabled(settings),
 				kb_draft_run=kb_run,
 				in_conversation=trigger == TRIGGER_COMMENT_MENTION,
 				approval_run=not kb_run and _approval_run(ticket_name, trigger, message_name),
@@ -1729,6 +1742,7 @@ def _reason(
 		act_now=granted.act_now_block,
 		ask_only=granted.ask_only_block,
 		reply_tools=granted.reply_block,
+		document_tools=granted.document_block,
 		console_tools=granted.console_block,
 		task_approval=granted.task_approval_block,
 		ask_steps=granted.ask_steps_block,

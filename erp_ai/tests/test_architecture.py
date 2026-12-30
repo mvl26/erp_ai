@@ -197,14 +197,19 @@ TOOL_FORBIDDEN_CALL_SUFFIXES = ("db.set_value", "set_user", "db.multisql", "db_u
 SQL_READ_ONLY = re.compile(r"^\s*(select|show|describe)\b", re.IGNORECASE)
 
 # ADR-001: product code imports only the standard library, frappe, helpdesk and itself; `anthropic` (declared
-# in pyproject.toml `dependencies`) only in gateway/client.py (NFR-5); the one named exception is
+# in pyproject.toml `dependencies`) only in gateway/client.py (NFR-5); the named exceptions are
 # NAMED_LIBRARY_IMPORTS below. Anything else, any other app, is a violation.
 ALLOWED_TOP_LEVEL_MODULES = frozenset({PACKAGE, "frappe", "helpdesk", *sys.stdlib_module_names})
 ANTHROPIC_MODULE = "anthropic"
-# ADR-040 Phán quyết C-3: the one named exception to ADR-001, `{file: top-level libraries it may import}`
+# ADR-040 Phán quyết C-3: the named exceptions to ADR-001, `{file: top-level libraries it may import}`
 # (versions pinned by frappe, not by erp_ai); how restart_check uses them is check_restart_check_library_use's.
 RESTART_CHECK_FILE = "agent/changes/restart_check.py"
-NAMED_LIBRARY_IMPORTS = {RESTART_CHECK_FILE: frozenset({"psutil", "redis"})}
+# CHG-029: the one module that builds office files (python-docx is declared by erp_ai, openpyxl pinned by frappe).
+DOCUMENT_FILES_FILE = "agent/document_files.py"
+NAMED_LIBRARY_IMPORTS = {
+	RESTART_CHECK_FILE: frozenset({"psutil", "redis"}),
+	DOCUMENT_FILES_FILE: frozenset({"docx", "openpyxl"}),
+}
 RESTART_CHECK_LIBRARIES = tuple(sorted(NAMED_LIBRARY_IMPORTS[RESTART_CHECK_FILE]))
 RESTART_CHECK_ALLOWED_NAMES = frozenset(
 	{"psutil", "redis", "psutil.Process", "psutil.Error", "redis.exceptions", "redis.exceptions.RedisError"}
@@ -7465,7 +7470,10 @@ class TestScannersCatchViolations(unittest.TestCase):
 			self.assertCaught(
 				check_import_boundaries({restart: "import os\n"}), "agent/changes/gone.py", "dead exception"
 			)
-		self.assertEqual(NAMED_LIBRARY_IMPORTS, {restart: frozenset({"psutil", "redis"})})
+		self.assertEqual(
+			NAMED_LIBRARY_IMPORTS,
+			{restart: frozenset({"psutil", "redis"}), DOCUMENT_FILES_FILE: frozenset({"docx", "openpyxl"})},
+		)
 
 	def test_restart_check_library_use_catches_signals_and_clients(self):
 		restart = "agent/changes/restart_check.py"

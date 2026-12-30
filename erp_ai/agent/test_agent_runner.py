@@ -167,6 +167,7 @@ class RunnerTestBase(FrappeTestCase):
 			lessons_enabled=0,
 			# 2026-11-27: the Server Script read tools stay out of every offered tool list unless a test opens them
 			server_script_read_enabled=0,
+			document_enabled=0,  # CHG-029: the same for create_document
 		)
 		# No status signal reaches Redis and no run sleeps for real (the delay is 0 here; a test that sets one reads `sleeps`).
 		self.signals = record_status_signals(self)
@@ -3915,6 +3916,40 @@ class TestRunnerServerScriptRead(RunnerTestBase):
 		result = json.loads(self.gateway.calls[1]["messages"][2]["content"][0]["content"])
 		self.assertEqual(result, {"ok": False, "reason": "tool không được cấp ở mức/thẩm quyền hiện tại"})
 		self.assertNotIn(self.SECRET, json.dumps(self.gateway.calls[1]["messages"], ensure_ascii=False))
+
+
+class TestRunnerDocument(RunnerTestBase):
+	"""CHG-029: `document_enabled` of ERP AI Setting reaches the run: the tool, its prompt block and the logged record."""
+
+	def _document_turns(self):
+		call = tool_use(
+			"toolu_1", "create_document", title=f"{PREFIX}biên bản", format="md", content="Nội dung"
+		)
+		return [tool_turn(call), make_model_result()]
+
+	def test_switch_on_makes_the_document_and_logs_it(self):
+		set_agent_settings(permission_level="L1", document_enabled=1)
+		self.gateway.results = self._document_turns()
+		self._run("comment_mention")
+
+		self.assertIn("TẠO TÀI LIỆU", json.dumps(self.gateway.calls[0]["system"], ensure_ascii=False))
+		result = json.loads(self.gateway.calls[1]["messages"][2]["content"][0]["content"])
+		self.assertTrue(result["ok"], result)
+		first, _second = self._entries(entry_type="reason")
+		action = json.loads(first.actions)[0]
+		self.assertEqual(
+			(action["tool"], action["doctype"], action["name"], action["ok"]),
+			("create_document", "ERP AI Document", result["document"], True),
+		)
+
+	def test_switch_off_refuses_the_call(self):
+		set_agent_settings(permission_level="L1", document_enabled=0)
+		self.gateway.results = self._document_turns()
+		self._run("comment_mention")
+
+		self.assertNotIn("TẠO TÀI LIỆU", json.dumps(self.gateway.calls[0]["system"], ensure_ascii=False))
+		result = json.loads(self.gateway.calls[1]["messages"][2]["content"][0]["content"])
+		self.assertFalse(result["ok"])
 
 
 class TestClassifyLatency(RunnerTestBase):

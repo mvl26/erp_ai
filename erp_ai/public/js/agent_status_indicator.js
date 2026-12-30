@@ -35,6 +35,7 @@ function setupForm({ doc, call, router }) {
 			__(
 				"Người tạo phiếu hoặc người có vai trò ERP AI Instructor xác nhận xong để phiếu chuyển sang Resolved."
 			);
+		const TEXT_DOWNLOAD = () => __("Tải về");
 		const TEXT_RESULT_LINKS = () => __("Bot đã tạo hoặc sửa (bấm để mở):");
 		const TEXT_RESULT_FAILED = () => __("Không ghi được kết quả duyệt; hãy thử lại.");
 		// CHG-022: "Gỡ" next to "Chưa đạt" and under the open Tasks, for who may order the bot: what the server would
@@ -93,6 +94,8 @@ function setupForm({ doc, call, router }) {
 		const STATUS_PENDING = "Chờ duyệt";
 		const STATUS_APPLIED = "Đã áp dụng";
 		const PROPOSAL_FORM_PREFIX = "/app/erp-ai-change-proposal/";
+		// CHG-029: the server gives the link of a document; only this method is ever opened from it.
+		const DOCUMENT_PREFIX = "/api/method/erp_ai.ticket_documents.download?name=";
 		const MAX_MESSAGE_CHARS = 2000;
 		const NARROW_SCREEN_PX = 640;
 		// The click that follows a press on the header action, after that press closed the panel from outside.
@@ -1622,6 +1625,28 @@ function setupForm({ doc, call, router }) {
 			};
 		};
 
+		// CHG-029: the file the bot made, under its message; the server checks the reader again on the click.
+		const documentLink = (made) => {
+			if (typeof made?.url !== "string" || !made.url.startsWith(DOCUMENT_PREFIX)) {
+				return null;
+			}
+			const box = document.createElement("div");
+			box.className = "erp-ai-links";
+			const link = document.createElement("button");
+			link.type = "button";
+			link.className = "erp-ai-link";
+			link.textContent = TEXT_DOWNLOAD() + ": " + String(made.file_name ?? "");
+			link.addEventListener("click", () => {
+				try {
+					window.open(made.url, "_blank", "noopener");
+				} catch (e) {
+					// A panel handler must never break the ticket page (ADR-009 decision 4).
+				}
+			});
+			box.append(link);
+			return box;
+		};
+
 		// One message of the thread, with the steps it stored (CHG-019); `withButtons` gives the one message the
 		// server put buttons on (its `actions`), shown only to who may click (`viewer`), else a line saying who may.
 		const messageRow = (message, withButtons, viewer) => {
@@ -1643,6 +1668,10 @@ function setupForm({ doc, call, router }) {
 			body.className = "erp-ai-pre";
 			body.textContent = message?.text ?? "";
 			row.append(head, body);
+			const made = documentLink(message?.document);
+			if (made) {
+				row.append(made);
+			}
 			const steps = Array.isArray(message?.approval_steps) ? message.approval_steps : [];
 			if (steps.length > 0) {
 				const list = document.createElement("div");

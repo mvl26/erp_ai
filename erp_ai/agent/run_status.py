@@ -29,6 +29,7 @@ WORK_LABELS = {
 	"set_resolution_hint": "ghi hướng giải quyết",
 	"post_comment": "viết trả lời",
 	"create_task": "tạo task",
+	"create_document": "soạn tài liệu",
 	"search_knowledge_base": "tìm bài CSKT",
 	"search_manuals": "tìm trong HDSD",
 	"read_error_logs": "đọc nhật ký lỗi",

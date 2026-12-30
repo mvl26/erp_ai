@@ -4625,3 +4625,60 @@ msgstr "An improvement proposal can only be changed with the buttons on its form
 
 msgid "Đề xuất này đã được quyết: {0}"
 msgstr "This proposal has already been decided: {0}"
+
+msgid "Cho bot tạo file khi có người nhờ. Bật thì từ L1 bot soạn được file docx, md hoặc xlsx, tối đa 3 file mỗi lượt chạy; người xử lý phiếu tải trong ngăn trao đổi với bot, người tạo phiếu không thấy. Khóa và mật khẩu được che trước khi ghi vào file. Tắt thì bot không tạo file mới; file đã có vẫn tải được."
+msgstr "Lets the bot make a file when someone asks for one. When on, from L1 the bot can write a docx, md or xlsx file, at most 3 files per run; the people handling the ticket download it in the bot's panel, the ticket's creator does not see it. Keys and passwords are masked before they are written to the file. When off, the bot makes no new file; existing files can still be downloaded."
+
+msgid "Cho bot tạo tài liệu"
+msgstr "Let the bot make documents"
+
+msgid "Chỉ bot tạo được bản ghi này."
+msgstr "Only the bot can create this record."
+
+msgid "ERP AI Document"
+msgstr "ERP AI Document"
+
+msgid "Hệ thống tự ghi, không sửa được. Loại file bot tạo: docx, md hoặc xlsx."
+msgstr "Written by the system, cannot be edited. The type of file the bot made: docx, md or xlsx."
+
+msgid "Hệ thống tự ghi, không sửa được. Mã lần chạy của bot đã tạo tài liệu, để tìm trong ERP AI Log."
+msgstr "Written by the system, cannot be edited. The ID of the bot run that made the document, to find it in ERP AI Log."
+
+msgid "Hệ thống tự ghi, không sửa được. Phiếu mà bot soạn tài liệu này; xóa phiếu thì tài liệu và file bị xóa theo."
+msgstr "Written by the system, cannot be edited. The ticket the bot wrote this document for; deleting the ticket deletes the document and its file."
+
+msgid "Hệ thống tự ghi, không sửa được. Tin của bot trong ngăn trao đổi có nút tải tài liệu này."
+msgstr "Written by the system, cannot be edited. The bot's message in the panel that has the download button of this document."
+
+msgid "Hệ thống tự ghi, không sửa được. Tên bot đặt cho tài liệu, đã che khóa và mật khẩu."
+msgstr "Written by the system, cannot be edited. The name the bot gave the document, with keys and passwords masked."
+
+msgid "Hệ thống tự ghi, không sửa được. Tên file khi tải về từ ngăn trao đổi với bot."
+msgstr "Written by the system, cannot be edited. The file name when downloaded from the bot's panel."
+
+msgid "Loại file"
+msgstr "File type"
+
+msgid "Tài liệu của bot không sửa được."
+msgstr "A document of the bot cannot be edited."
+
+msgid "Tài liệu"
+msgstr "Document"
+
+msgid "Tên file"
+msgstr "File name"
+
+msgid "Tên tài liệu"
+msgstr "Document name"
+
+msgid "Tải về"
+msgstr "Download"
+
+msgid "docx"
+msgstr "docx"
+
+msgid "md"
+msgstr "md"
+
+msgid "xlsx"
+msgstr "xlsx"

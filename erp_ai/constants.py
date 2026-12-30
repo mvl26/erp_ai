@@ -129,6 +129,7 @@ RESTART_LAUNCH_TIMEOUT_S = 10
 # The conversation between people and the bot lives in this DocType, not in HD Ticket comments. What the bot
 # concluded and did on a ticket is ticket information (its fields), never a message here.
 MESSAGE_DOCTYPE = "ERP AI Message"
+DOCUMENT_DOCTYPE = "ERP AI Document"  # CHG-029: a file the bot made for a ticket
 # CHG-023: the bot's questions in a row on a ticket before post_comment refuses kind=hoi; the prompt says the number.
 MAX_ASK_STREAK = 2
 

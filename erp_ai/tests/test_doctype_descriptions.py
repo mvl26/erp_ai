@@ -26,7 +26,8 @@ DOCTYPE_CONFIG = {
 		# FEAT-008 batch 2: lesson_draft_enabled (+1); 2026-11-27 server_script_read_enabled (+1);
 		# CHG-015: default_assignee (+1); CHG-011: tag_assignees (+1); CHG-010: console_enabled (+1); FEAT-008: lessons_enabled,
 		# lessons_max_per_request, lessons_max_chars, lesson_teach_marker (+4); base 77
-		"field_count": 86,
+		# CHG-029: document_enabled (+1)
+		"field_count": 87,
 		"phrases": {
 			"enabled": ("Tắt", "4 đơn giá", "từ khóa kích hoạt"),
 			# FEAT-007 spec-addendum-3.md:88 (T64): from L2 up, ERP writes go through a proposal or a `Tự làm` row.
@@ -205,6 +206,7 @@ DOCTYPE_CONFIG = {
 				)
 			},
 			"close_silent_f_days": ("ngày", "từ 1 đến 30"),
+			"document_enabled": ("docx", "md", "xlsx", "tối đa 3 file", "người tạo phiếu không thấy", "che"),
 			"knowledge_search_limit": ("kết quả", "từ 1 đến 20"),
 			"report_row_limit": ("dòng", "từ 1 đến 100"),
 			"manuals_dir": ("apps/", "Để trống", "chưa có kho HDSD", "mã nguồn"),
@@ -480,6 +482,25 @@ DOCTYPE_CONFIG = {
 		"sections": (
 			("section_grade", "Kết quả chấm", "ticket"),
 			("section_grader", "Người chấm", "graded_by"),
+		),
+	},
+	# CHG-029: a file the bot made for a ticket, system-written.
+	"ERP AI Document": {
+		"folder": "erp_ai_document",
+		"field_count": 6,
+		"phrases": {
+			"ticket": ("phiếu", "xóa phiếu"),
+			"title": ("che khóa",),
+			"file_format": ("docx", "md", "xlsx"),
+			"file_name": ("ngăn trao đổi",),
+			"message": ("nút tải",),
+			"run_id": ("ERP AI Log",),
+		},
+		"section_count": 2,
+		"read_only_fields": ("ticket", "title", "file_format", "file_name", "message", "run_id"),
+		"sections": (
+			("section_document", "Tài liệu", "ticket"),
+			("section_source", "Nguồn gốc", "message"),
 		),
 	},
 	# FEAT-008: one step in the history of a lesson (child of ERP AI Lesson), system-written.
@@ -1122,7 +1143,7 @@ SETTING_LAYOUT = (
 						"close_silent_f_enabled",
 						"close_silent_f_days",
 					),
-					("kb_draft_enabled", "knowledge_search_limit", "manuals_dir"),
+					("kb_draft_enabled", "document_enabled", "knowledge_search_limit", "manuals_dir"),
 				),
 			),
 			("section_reports", (("allowed_reports", "report_row_limit"),)),
@@ -1541,6 +1562,7 @@ class TestDoctypeDescriptions(FrappeTestCase):
 				"close_silent_f_enabled",
 				"close_silent_f_days",
 				"kb_draft_enabled",
+				"document_enabled",  # CHG-029
 				"knowledge_search_limit",
 				"manuals_dir",
 				"section_reports",

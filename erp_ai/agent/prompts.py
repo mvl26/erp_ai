@@ -276,6 +276,14 @@ REPLY_BLOCK = (
 	"(kind=question)."
 )
 
+# CHG-029: appended only when the ticket grants create_document (Grant.document_block).
+DOCUMENT_BLOCK = """TẠO TÀI LIỆU
+- create_document tạo file .docx, .md hoặc .xlsx; người xử lý phiếu tải trong khung này, người tạo phiếu không thấy.
+- Chỉ tạo khi có người nhờ một file (hướng dẫn, biên bản, báo cáo, bảng số liệu). Câu trả lời thường thì viết trong khung.
+- Không nói rõ loại file: văn bản thì docx, bảng số liệu thì xlsx. Không tạo được pptx, pdf: nói rõ và đề nghị docx.
+- Số liệu, tên, mã chỉ lấy từ phiếu hoặc từ tool đã đọc trong lượt này. Phần thiếu ghi "chưa có số liệu", không tự điền.
+- Tạo xong vẫn trả lời bằng post_comment: tên file, số liệu lấy từ đâu, phần nào người phải bổ sung."""
+
 # FEAT-004 design 3.7 with CHG-002 design 3.7 (blocks), verbatim; appended only when the ticket grants the change tools.
 CHANGE_TOOLS_BLOCK = """SỬA CODE VÀ LỆNH BENCH — CHỈ ĐỀ XUẤT, NGƯỜI DUYỆT
 
@@ -799,6 +807,7 @@ def build_reason_system(
 	console_tools: bool = False,
 	task_approval: bool = False,
 	ask_steps: bool = False,
+	document_tools: bool = False,
 ) -> list[dict]:
 	parts = [
 		core_prompt(
@@ -819,6 +828,7 @@ def build_reason_system(
 		SITE_ADMIN_TOOLS_BLOCK if site_admin_tools else "",
 		UNRESTRICTED_TOOLS_BLOCK if unrestricted_tools else "",
 		REPLY_BLOCK if reply_tools else "",
+		DOCUMENT_BLOCK if document_tools else "",
 		ACT_NOW_BLOCK if act_now else "",
 		ASK_ONLY_BLOCK + "\n" + (ASK_STEPS_LINE if ask_steps else ASK_HOW_LINE) if ask_only else "",
 	]

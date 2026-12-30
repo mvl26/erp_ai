@@ -122,6 +122,7 @@ THREAD_KEYS = {
 	"blockers",
 	"result_links",
 	"undo_count",
+	"document",  # CHG-029: the file the message hands over
 }
 
 

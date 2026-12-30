@@ -28,6 +28,7 @@ LABEL_TABLE = {
 	"set_resolution_hint": "ghi hướng giải quyết",
 	"post_comment": "viết trả lời",
 	"create_task": "tạo task",
+	"create_document": "soạn tài liệu",
 	# FEAT-007 T155 (R22a): the knowledge read tools every grant above L0 now holds.
 	"search_knowledge_base": "tìm bài CSKT",
 	"search_manuals": "tìm trong HDSD",
@@ -56,6 +57,8 @@ class TestRunStatus(FrappeTestCase):
 					main_path_level=LEVELS[-1],
 					has_instructor=True,
 					switches=PermissionSwitches(),
+					approval_run=True,  # CHG-020: create_task only there
+					document_enabled=True,  # CHG-029
 				)
 			)
 		}

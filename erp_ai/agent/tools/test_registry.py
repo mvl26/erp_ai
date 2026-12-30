@@ -379,12 +379,13 @@ class TestRegistry(FrappeTestCase):
 				("approval_run", False),  # CHG-020
 				("redo_run", False),  # CHG-022
 				("human_classified", False),  # CHG-023
+				("document_enabled", False),  # CHG-029
 			],
 		)
 		self.assertEqual(
-			len(fields), 24
+			len(fields), 25
 		)  # CHG-010: + console; 2026-11-27: + server_script_read; CHG-020: + approval_run; CHG-022: + redo_run;
-		# CHG-023: + human_classified
+		# CHG-023: + human_classified; CHG-029: + document_enabled
 
 	def test_grant_functions_take_grant_inputs_without_default(self):
 		for function in (registry.grant, get_tool_schemas):
@@ -506,6 +507,8 @@ TOOLS_BY_MODULE = {
 	"erp_ai.agent.tools.kb_draft": ["create_kb_draft"],
 	# 2026-11-27: read-only Server Script tools, behind their own switch
 	"erp_ai.agent.tools.script_read": ["list_server_scripts", "get_server_script"],
+	# CHG-029: a file for the people handling the ticket, behind its own switch
+	"erp_ai.agent.tools.document": ["create_document"],
 }
 
 
@@ -539,7 +542,7 @@ class TestRealToolSet(FrappeTestCase):
 			self.assertEqual(self.names(level, False), granted + KNOWLEDGE_NAMES)
 			self.assertEqual(self.names(level, True), granted + TASK_WRITE_TOOL_NAMES + KNOWLEDGE_NAMES)
 		# CHG-010: + propose_console_script; 2026-11-27: + list_server_scripts, get_server_script
-		self.assertEqual(len(registry._all_specs()), 30)
+		self.assertEqual(len(registry._all_specs()), 31)  # CHG-029: + create_document
 
 	def test_tool_modules_register_exactly_the_21_tools(self):
 		# Spec Amendment 2, N-3 items 18-19: 11 base + 3 propose + 4 record + 3 full-power tools; FEAT-007 T155
@@ -551,7 +554,7 @@ class TestRealToolSet(FrappeTestCase):
 			self.assertEqual([spec.name for spec in module.TOOLS], names, module_name)
 		expected = [name for names in TOOLS_BY_MODULE.values() for name in names]
 		# CHG-010: + propose_console_script; 2026-11-27: + the two Server Script read tools
-		self.assertEqual(len(expected), 30)
+		self.assertEqual(len(expected), 31)  # CHG-029: + create_document
 		self.assertEqual([spec.name for spec in registry._all_specs()], expected)
 
 	def test_switch_on_adds_site_admin_tools_only_at_l3_with_instructor(self):
@@ -776,6 +779,11 @@ class TestRealToolsRunWithoutCommit(FrappeTestCase):
 			# 2026-11-27
 			"list_server_scripts": {"name_contains": "ERPAI-TEST-T27"},
 			"get_server_script": {"name": SEED_SCRIPT},
+			"create_document": {
+				"title": "ERPAI-TEST-T27 tài liệu",
+				"format": "md",
+				"content": "ERPAI-TEST-T27",
+			},
 		}
 
 	def test_every_real_handler_runs_without_committing(self):
@@ -792,6 +800,7 @@ class TestRealToolsRunWithoutCommit(FrappeTestCase):
 			console=True,  # CHG-010
 			server_script_read=True,  # 2026-11-27
 			approval_run=True,  # CHG-020: Task tools only in the approval run
+			document_enabled=True,  # CHG-029
 		)
 		# FEAT-007 T155: the reply tool runs with its switch on, the KB-draft tool in its fixed row (read + kb_draft
 		# only); the knowledge read tools need seeded site settings and run in test_knowledge_read, so the real
@@ -818,7 +827,8 @@ class TestRealToolsRunWithoutCommit(FrappeTestCase):
 					"HD Ticket", self.ticket, {"status": "Resolved", "status_category": "Resolved"}
 				)
 			# CHG-019: a message with a reply kind is the agent account's only, as in a real run
-			frappe.set_user(AGENT_USER if spec.name == "post_comment" else AGENT_EMAIL)
+			# CHG-029: so is a document
+			frappe.set_user(AGENT_USER if spec.name in ("post_comment", "create_document") else AGENT_EMAIL)
 			results[spec.name] = execute_tool(spec.name, call_arguments, contexts.get(spec.name, context))
 		# The note is deleted before the submit call, so that handler ends at its own "missing record" refusal.
 		self.assertEqual(results.pop("api_submit_record")["reason"], "không tìm thấy bản ghi")
@@ -1030,6 +1040,7 @@ class TestGrantTable(FrappeTestCase):
 				"requester_reply",
 				"kb_draft",
 				"script_read",  # 2026-11-27
+				"document_write",  # CHG-029
 			],
 		)
 

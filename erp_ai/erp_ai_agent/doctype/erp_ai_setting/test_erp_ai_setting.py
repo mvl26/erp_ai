@@ -1947,6 +1947,7 @@ KNOWLEDGE_SECTION = {
 	"close_silent_f_enabled": "Check",
 	"close_silent_f_days": "Int",
 	"kb_draft_enabled": "Check",
+	"document_enabled": "Check",  # CHG-029
 	"knowledge_search_limit": "Int",
 	"manuals_dir": "Data",
 	"allowed_reports": "Small Text",
@@ -1988,10 +1989,10 @@ class TestManualsDir(FrappeTestCase):
 		self.assertIn("section_knowledge", order, "ERP AI Setting has no section_knowledge")
 		start = order.index("section_knowledge")
 		self.assertEqual(order[start - 1], "field_serial_no")
-		block = order[start + 1 : start + 12]
+		block = order[start + 1 : start + 13]
 		self.assertEqual(
 			block,
-			[*list(KNOWLEDGE_SECTION)[:7], "section_reports", *list(KNOWLEDGE_SECTION)[7:], "section_digest"],
+			[*list(KNOWLEDGE_SECTION)[:8], "section_reports", *list(KNOWLEDGE_SECTION)[8:], "section_digest"],
 		)
 		self.assertEqual([name for name in block if name in KNOWLEDGE_SECTION], list(KNOWLEDGE_SECTION))
 		self.assertEqual(

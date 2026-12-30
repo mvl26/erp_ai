@@ -4625,3 +4625,60 @@ msgstr "改善提案はフォームのボタンからのみ変更できます"
 
 msgid "Đề xuất này đã được quyết: {0}"
 msgstr "この提案はすでに決定されています：{0}"
+
+msgid "Cho bot tạo file khi có người nhờ. Bật thì từ L1 bot soạn được file docx, md hoặc xlsx, tối đa 3 file mỗi lượt chạy; người xử lý phiếu tải trong ngăn trao đổi với bot, người tạo phiếu không thấy. Khóa và mật khẩu được che trước khi ghi vào file. Tắt thì bot không tạo file mới; file đã có vẫn tải được."
+msgstr "依頼があったときにボットがファイルを作成できるようにします。オンにすると L1 以上でボットは docx、md、xlsx ファイルを作成でき、1 回の実行につき最大 3 ファイルです。チケットの担当者はボットとのやり取りパネルでダウンロードし、チケットの作成者には表示されません。キーとパスワードはファイルに書き込む前に伏せられます。オフにするとボットは新しいファイルを作成しませんが、既存のファイルは引き続きダウンロードできます。"
+
+msgid "Cho bot tạo tài liệu"
+msgstr "ボットによる文書作成を許可"
+
+msgid "Chỉ bot tạo được bản ghi này."
+msgstr "このレコードはボットのみが作成できます。"
+
+msgid "ERP AI Document"
+msgstr "ERP AI 文書"
+
+msgid "Hệ thống tự ghi, không sửa được. Loại file bot tạo: docx, md hoặc xlsx."
+msgstr "システムが自動で記録し、変更できません。ボットが作成したファイルの種類: docx、md、xlsx。"
+
+msgid "Hệ thống tự ghi, không sửa được. Mã lần chạy của bot đã tạo tài liệu, để tìm trong ERP AI Log."
+msgstr "システムが自動で記録し、変更できません。文書を作成したボットの実行 ID。ERP AI Log での検索に使います。"
+
+msgid "Hệ thống tự ghi, không sửa được. Phiếu mà bot soạn tài liệu này; xóa phiếu thì tài liệu và file bị xóa theo."
+msgstr "システムが自動で記録し、変更できません。ボットがこの文書を作成した対象のチケット。チケットを削除すると文書とファイルも削除されます。"
+
+msgid "Hệ thống tự ghi, không sửa được. Tin của bot trong ngăn trao đổi có nút tải tài liệu này."
+msgstr "システムが自動で記録し、変更できません。この文書のダウンロードボタンがある、やり取りパネル内のボットのメッセージ。"
+
+msgid "Hệ thống tự ghi, không sửa được. Tên bot đặt cho tài liệu, đã che khóa và mật khẩu."
+msgstr "システムが自動で記録し、変更できません。ボットが文書に付けた名前。キーとパスワードは伏せられています。"
+
+msgid "Hệ thống tự ghi, không sửa được. Tên file khi tải về từ ngăn trao đổi với bot."
+msgstr "システムが自動で記録し、変更できません。ボットとのやり取りパネルからダウンロードするときのファイル名。"
+
+msgid "Loại file"
+msgstr "ファイルの種類"
+
+msgid "Tài liệu của bot không sửa được."
+msgstr "ボットの文書は変更できません。"
+
+msgid "Tài liệu"
+msgstr "文書"
+
+msgid "Tên file"
+msgstr "ファイル名"
+
+msgid "Tên tài liệu"
+msgstr "文書名"
+
+msgid "Tải về"
+msgstr "ダウンロード"
+
+msgid "docx"
+msgstr "docx"
+
+msgid "md"
+msgstr "md"
+
+msgid "xlsx"
+msgstr "xlsx"

@@ -21,6 +21,7 @@ from erp_ai.constants import (
 	CHANGE_STATUS_APPROVED,
 	CHANGE_STATUS_PENDING,
 	CHANGE_STATUS_UNDOING,
+	DOCUMENT_DOCTYPE,
 	LOG_DOCTYPE,
 	MAX_ASK_STREAK,
 	MESSAGE_DOCTYPE,
@@ -248,10 +249,11 @@ LINKED_WRITE_TOOLS = (
 	"api_submit_record",
 	"create_task",
 	"create_kb_draft",
+	"create_document",
 )
 RESULT_LINKS_MAX = 10
-# The ticket itself and the conversation are where the person already is.
-LINK_SKIP_DOCTYPES = ("HD Ticket", MESSAGE_DOCTYPE, "Comment", "Communication")
+# The ticket itself and the conversation (a document has its own button there) are where the person already is.
+LINK_SKIP_DOCTYPES = ("HD Ticket", MESSAGE_DOCTYPE, DOCUMENT_DOCTYPE, "Comment", "Communication")
 
 
 def _written_records(ticket: str) -> list[tuple[str, str]]:

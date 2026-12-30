@@ -1,0 +1,112 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-30 09:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_document",
+  "ticket",
+  "title",
+  "file_format",
+  "file_name",
+  "section_source",
+  "message",
+  "run_id"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_document",
+   "fieldtype": "Section Break",
+   "label": "Tài liệu"
+  },
+  {
+   "description": "Hệ thống tự ghi, không sửa được. Phiếu mà bot soạn tài liệu này; xóa phiếu thì tài liệu và file bị xóa theo.",
+   "fieldname": "ticket",
+   "fieldtype": "Link",
+   "label": "Phiếu",
+   "options": "HD Ticket",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Hệ thống tự ghi, không sửa được. Tên bot đặt cho tài liệu, đã che khóa và mật khẩu.",
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Tên tài liệu",
+   "in_list_view": 1,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Hệ thống tự ghi, không sửa được. Loại file bot tạo: docx, md hoặc xlsx.",
+   "fieldname": "file_format",
+   "fieldtype": "Select",
+   "label": "Loại file",
+   "options": "docx\nmd\nxlsx",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Hệ thống tự ghi, không sửa được. Tên file khi tải về từ ngăn trao đổi với bot.",
+   "fieldname": "file_name",
+   "fieldtype": "Data",
+   "label": "Tên file",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_source",
+   "fieldtype": "Section Break",
+   "label": "Nguồn gốc"
+  },
+  {
+   "description": "Hệ thống tự ghi, không sửa được. Tin của bot trong ngăn trao đổi có nút tải tài liệu này.",
+   "fieldname": "message",
+   "fieldtype": "Data",
+   "label": "Tin nhắn",
+   "read_only": 1
+  },
+  {
+   "description": "Hệ thống tự ghi, không sửa được. Mã lần chạy của bot đã tạo tài liệu, để tìm trong ERP AI Log.",
+   "fieldname": "run_id",
+   "fieldtype": "Data",
+   "label": "Mã lần chạy",
+   "read_only": 1,
+   "search_index": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-30 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ERP AI agent",
+ "name": "ERP AI Document",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "role": "ERP AI Agent"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "ERP AI Instructor"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "title",
+ "track_changes": 0
+}

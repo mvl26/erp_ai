@@ -89,6 +89,7 @@
   "close_silent_f_days",
   "column_break_knowledge",
   "kb_draft_enabled",
+  "document_enabled",
   "knowledge_search_limit",
   "manuals_dir",
   "section_reports",
@@ -672,6 +673,13 @@
    "description": "Cho bot soạn bài nháp cơ sở tri thức. Bật thì khi phiếu được giải quyết, bot soạn một bài nháp từ cách xử lý của phiếu; người duyệt mới xuất bản. Ô này mặc định tắt; chỉ bật sau khi đã đặt trường Nguồn phát sinh."
   },
   {
+   "fieldname": "document_enabled",
+   "fieldtype": "Check",
+   "label": "Cho bot tạo tài liệu",
+   "default": "0",
+   "description": "Cho bot tạo file khi có người nhờ. Bật thì từ L1 bot soạn được file docx, md hoặc xlsx, tối đa 3 file mỗi lượt chạy; người xử lý phiếu tải trong ngăn trao đổi với bot, người tạo phiếu không thấy. Khóa và mật khẩu được che trước khi ghi vào file. Tắt thì bot không tạo file mới; file đã có vẫn tải được."
+  },
+  {
    "fieldname": "knowledge_search_limit",
    "fieldtype": "Int",
    "label": "Số kết quả tìm tri thức tối đa",
@@ -952,7 +960,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-22 16:00:00.000000",
+ "modified": "2026-12-30 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "ERP AI agent",
  "name": "ERP AI Setting",

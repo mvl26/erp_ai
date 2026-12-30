@@ -13,7 +13,7 @@ from frappe.core.utils import html_to_plain_text
 from frappe.utils import cstr, format_datetime
 from helpdesk.utils import is_agent
 
-from erp_ai.agent import bot_status, change_link, lifecycle, messages, resolution_grades
+from erp_ai.agent import bot_status, change_link, documents, lifecycle, messages, resolution_grades
 from erp_ai.agent import undo_work as bot_undo
 from erp_ai.agent.prompts import RESULT_APPROVED_TEXT, RESULT_REJECTED_TEXT
 from erp_ai.constants import AGENT_USER, LOGGER_NAME, PANEL_MAX_MESSAGE_CHARS
@@ -145,7 +145,9 @@ def get_panel_data(ticket: str) -> dict:
 		frappe.throw(_("Thiếu mã phiếu."), frappe.ValidationError)
 	ticket = ticket.strip()
 	_require_panel_access(ticket, method="get")
-	thread = messages.thread(ticket)
+	made = documents.by_message(ticket)
+	# CHG-029: the file a message of the bot hands over, None on any other message
+	thread = [{**message, "document": made.get(message["name"])} for message in messages.thread(ticket)]
 	proposals = proposal_form.panel_cards(ticket)
 	status = bot_status.panel_status(ticket, [message["name"] for message in thread])
 	frappe.logger(LOGGER_NAME).debug(

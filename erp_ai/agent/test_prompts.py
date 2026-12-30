@@ -867,6 +867,24 @@ class TestKnowledgeSources(FrappeTestCase):
 				self.assertIn(prompts.CONVENTIONS + "\n\n" + block, text)
 
 
+class TestDocumentBlock(FrappeTestCase):
+	"""CHG-029: the document block is in the prompt exactly when create_document is granted, and leaves the act-now
+	and ask-only blocks last."""
+
+	def setUp(self):
+		keep_agent_settings(self)
+
+	def test_block_follows_document_tools_flag(self):
+		block = prompts.DOCUMENT_BLOCK
+		self.assertNotIn(block, prompts.build_reason_system("DIGEST-XYZ", "ROUTING-ABC")[0]["text"])
+		for flags in ALL_FLAGS:
+			with self.subTest(flags=flags):
+				text = prompts.build_reason_system("", "", document_tools=True, **flags)[0]["text"]
+				self.assertEqual(text.count(block), 1)
+				without = prompts.build_reason_system("", "", **flags)[0]["text"]
+				self.assertEqual(text.replace("\n\n" + block, ""), without)
+
+
 class TestReplyBlock(FrappeTestCase):
 	"""AC-40 (U6b.md:295; ADR-030 QĐ 3): the reply block is in the prompt exactly when the reply tool is granted."""
 

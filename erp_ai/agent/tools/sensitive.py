@@ -86,6 +86,11 @@ SCRIPT_OFF_VALUES = {
 	"Client Script": {"enabled": 0},
 	"Webhook": {"enabled": 0},
 }
+# A Report runs code when it is one of these types or holds text in one of these fields (CHG-030).
+REPORT_DOCTYPE = "Report"
+REPORT_OFF = {"disabled": 1}
+REPORT_CODE_TYPES = ("Query Report", "Script Report")
+REPORT_CODE_FIELDS = ("query", "report_script", "javascript")
 PAYROLL_MODULE = "Payroll"
 # DocTypes of the Payroll module that hold rules, no person's pay.
 PAYROLL_SETUP_DOCTYPES = frozenset(
@@ -135,8 +140,23 @@ def is_hidden(meta, fieldname: str) -> bool:
 	)
 
 
-def _is_running(doctype: str, name) -> bool:
-	((switch, off),) = SCRIPT_OFF_VALUES[doctype].items()
+def _report_has_code(values: dict) -> bool:
+	return values.get("report_type") in REPORT_CODE_TYPES or any(
+		values.get(field) for field in REPORT_CODE_FIELDS
+	)
+
+
+def off_values(doctype: str, name, values: dict) -> dict:
+	"""The values that keep the record switched off when it is code, stored or as written; else none."""
+	if doctype != REPORT_DOCTYPE:
+		return SCRIPT_OFF_VALUES.get(doctype, {})
+	code_fields = ["report_type", *REPORT_CODE_FIELDS]
+	stored = (name and frappe.db.get_value(REPORT_DOCTYPE, name, code_fields, as_dict=True)) or {}
+	return REPORT_OFF if _report_has_code(values) or _report_has_code(stored) else {}
+
+
+def _is_running(doctype: str, name, off_when: dict) -> bool:
+	((switch, off),) = off_when.items()
 	stored = frappe.db.get_value(doctype, name, switch)
 	return stored is not None and cint(stored) != off
 
@@ -163,8 +183,9 @@ def write_refusal(doctype: str, name, values: dict, *, approved: bool) -> str | 
 		if not set(values) <= set(EMPLOYEE_WRITE_FIELDS):
 			return EMPLOYEE_FIELDS_REASON
 	kind = _kind_waiting_for_click(doctype, values, creating)
-	if doctype in SCRIPT_OFF_VALUES and not creating and _is_running(doctype, name):
-		if values != SCRIPT_OFF_VALUES[doctype]:
+	off_when = off_values(doctype, name, values)
+	if off_when and not creating and _is_running(doctype, name, off_when):
+		if values != off_when:
 			return RUNNING_SCRIPT_REASON
 		kind = KIND_SCRIPT_OFF
 	return CLICK_REASON.format(kind=kind) if kind and not approved else None

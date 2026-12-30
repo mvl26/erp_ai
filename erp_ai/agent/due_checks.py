@@ -1,4 +1,4 @@
-"""Deadline reminders for D/E tickets and milestone reminders for C/D tickets (design-addendum-2-U5b 3.2, AC-57, AC-58).
+"""Deadline reminders for D/E tickets and milestone reminders for C tickets (design-addendum-2-U5b 3.2, AC-57, AC-58).
 
 The cycle key of a reminder is an ok entry of its tool in the ticket's `bot_action` rows (ADR-033 QĐ 6): a
 deadline reminder is keyed by (ticket, kind, deadline), so a moved deadline is a new cycle (A-U5b-2); a milestone
@@ -31,19 +31,17 @@ from erp_ai.constants import (
 DUE_REMINDER_TOOL = "due_reminder"
 MILESTONE_REMINDER_TOOL = "milestone_reminder"
 KIND_DUE_SOON, KIND_OVERDUE = "due_soon", "overdue"
-KIND_BA_NOTE_MISSING, KIND_TASK_MISSING = "ba_note_missing", "task_missing"
+KIND_BA_NOTE_MISSING = "ba_note_missing"
 CANDIDATE_LIMIT = 200  # per kind of candidate and run; the rest waits for the next run
 LOCK_NAME = "erp_ai_due_checks"
 DUE_SOON_TEXT = "Nhắc hạn: phiếu còn dưới {hours} giờ tới hạn {deadline}. Người phụ trách: {people}."
 OVERDUE_TEXT = "Nhắc hạn: phiếu đã quá hạn {deadline}. Người phụ trách: {people}."
 BA_NOTE_TEXT = "Nhắc mốc: phiếu đầu mục C đã quá {hours} giờ mà chưa có BA note. Người phụ trách: {people}."
-TASK_TEXT = "Nhắc mốc: phiếu đã quá {days} ngày mà chưa có Task liên kết. Người phụ trách: {people}."
 NO_ASSIGNEE_TEXT = "chưa có người phụ trách"
 # excluded-team tickets: the ticket number and the deadline only (A-12)
 CODE_SUBJECT = {
 	KIND_DUE_SOON: "Phiếu #{name}: còn dưới {hours} giờ tới hạn {deadline}",
 	KIND_OVERDUE: "Phiếu #{name}: đã quá hạn {deadline}",
-	KIND_TASK_MISSING: "Phiếu #{name}: quá {days} ngày chưa có Task liên kết",
 }
 REMINDER_TOOLS = (DUE_REMINDER_TOOL, MILESTONE_REMINDER_TOOL)
 
@@ -53,25 +51,22 @@ LOCK_TIMEOUT_S = 5
 SAVEPOINT = "erp_ai_due"
 DUE_CATEGORIES = ("D", "E")
 BA_NOTE_CATEGORIES = ("C",)
-TASK_CATEGORIES = ("C", "D")
 DUE_KINDS = (KIND_DUE_SOON, KIND_OVERDUE)
 TEXT_BY_KIND = {
 	KIND_DUE_SOON: DUE_SOON_TEXT,
 	KIND_OVERDUE: OVERDUE_TEXT,
 	KIND_BA_NOTE_MISSING: BA_NOTE_TEXT,
-	KIND_TASK_MISSING: TASK_TEXT,
 }
 TOOL_BY_KIND = {
 	KIND_DUE_SOON: DUE_REMINDER_TOOL,
 	KIND_OVERDUE: DUE_REMINDER_TOOL,
 	KIND_BA_NOTE_MISSING: MILESTONE_REMINDER_TOOL,
-	KIND_TASK_MISSING: MILESTONE_REMINDER_TOOL,
 }
 DEADLINE_FORMAT = "%d/%m/%Y %H:%M"
 DEADLINE_KEY_FORMAT = "%Y-%m-%d %H:%M:%S"
 ERRORS, NO_ASSIGNEE = "errors", "no_assignee"
-SUMMARY_COUNTS = (KIND_DUE_SOON, KIND_OVERDUE, KIND_BA_NOTE_MISSING, KIND_TASK_MISSING, ERRORS, NO_ASSIGNEE)
-SUMMARY = "due_checks: due_soon=%d overdue=%d ba_note=%d task=%d errors=%d no_assignee=%d capped=%s"
+SUMMARY_COUNTS = (KIND_DUE_SOON, KIND_OVERDUE, KIND_BA_NOTE_MISSING, ERRORS, NO_ASSIGNEE)
+SUMMARY = "due_checks: due_soon=%d overdue=%d ba_note=%d errors=%d no_assignee=%d capped=%s"
 
 
 def due_kind(deadline: datetime | None, now: datetime, hours: int) -> str | None:
@@ -183,8 +178,7 @@ def _run_locked(now: datetime, logger) -> None:
 		logger.info("due_checks: no due field configured, the deadline is resolution_by")
 	due_rows, due_capped = _candidates(DUE_CATEGORIES, reverse_map, due_field)
 	ba_note_rows, ba_note_capped = _candidates(BA_NOTE_CATEGORIES, reverse_map)
-	task_rows, task_capped = _candidates(TASK_CATEGORIES, reverse_map)
-	sent = sent_keys(sorted({row.name for row in (*due_rows, *ba_note_rows, *task_rows)}))
+	sent = sent_keys(sorted({row.name for row in (*due_rows, *ba_note_rows)}))
 	candidates = (
 		*_due_reminders(due_rows, due_field, now, settings.due_reminder_hours),
 		*_milestone_reminders(
@@ -193,9 +187,6 @@ def _run_locked(now: datetime, logger) -> None:
 			now,
 			settings.ba_note_due_hours,
 			ops_data.tickets_with_ba_note,
-		),
-		*_milestone_reminders(
-			task_rows, KIND_TASK_MISSING, now, settings.task_due_days * 24, ops_data.tickets_with_task
 		),
 	)
 	reminders = [reminder for reminder in candidates if reminder.key not in sent]
@@ -217,7 +208,7 @@ def _run_locked(now: datetime, logger) -> None:
 		if not frappe.flags.in_test:
 			# releases the ticket's row lock (a skipped or failed one too) and keeps its Error Log
 			frappe.db.commit()
-	capped = due_capped or ba_note_capped or task_capped
+	capped = due_capped or ba_note_capped
 	logger.info(SUMMARY, *(counts[name] for name in SUMMARY_COUNTS), capped)
 
 
@@ -304,7 +295,6 @@ def _text_values(reminder: _Reminder, settings) -> dict:
 	return {
 		"name": reminder.ticket,
 		"hours": hours,
-		"days": settings.task_due_days,
 		"deadline": f"{reminder.deadline:{DEADLINE_FORMAT}}" if reminder.deadline else "",
 	}
 

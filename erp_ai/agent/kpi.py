@@ -22,7 +22,6 @@ CLOSED_STATUSES = ("Resolved", "Closed")
 COMPLETE_FIELDS = ("ticket_type", "agent_group", "priority")
 FAST_RESPONSE_MINUTES = 15
 FASTEST_RESPONSE_MINUTES = 5
-TASK_DUE = timedelta(hours=72)
 STALE_DAYS = (5, 7)
 KPI_WEEK_DOCTYPE = "ERP AI KPI Week"
 LOCK_NAME = "erp_ai_weekly_kpi"
@@ -33,7 +32,8 @@ TITLE_KPI_FAILED = "erp_ai: KPI tuần lỗi"
 
 
 def compute_week(week_start: date, settings) -> dict:
-	"""KPI 1-6 of the week starting Monday `week_start`; keys are fields of `ERP AI KPI Week`."""
+	"""KPI 1-4 and 6 of the week starting Monday `week_start`; keys are fields of `ERP AI KPI Week`. KPI 5 (a Task
+	within 3 days) went with CHG-030."""
 	ws = datetime.combine(week_start, datetime.min.time())
 	we = ws + timedelta(days=7)
 	reverse_map = category_by_ticket_type(load_mapping(settings.category_mapping))
@@ -44,7 +44,6 @@ def compute_week(week_start: date, settings) -> dict:
 		**_complete_fields(we),
 		**_closed_without_human(ws, we),
 		**_b_resolution(ws, we, reverse_map),
-		**_c_task_in_3_days(ws, we, reverse_map),
 		**_stale(we),
 	}
 
@@ -155,33 +154,6 @@ def _b_resolution(ws: datetime, we: datetime, reverse_map: dict[str, str]) -> di
 		"b_resolution_avg_hours": sum(hours) / len(hours) if hours else None,
 		"b_resolution_sample": len(hours),
 	}
-
-
-def _c_task_in_3_days(ws: datetime, we: datetime, reverse_map: dict[str, str]) -> dict:
-	"""KPI 5 (A-D4): category C tickets created in [ws - 3 days, we - 3 days) with a linked Task created
-	at most 72 h after the ticket (exactly 72 h counts)."""
-	tickets = [
-		row
-		for row in frappe.get_all(
-			TICKET,
-			filters=[["creation", ">=", ws - TASK_DUE], ["creation", "<", we - TASK_DUE]],
-			fields=["name", "ticket_type", "creation"],
-		)
-		if ticket_category(row, reverse_map) == "C"
-	]
-	created = {row.name: row.creation for row in tickets}
-	in_time = (
-		{
-			task.ai_ticket
-			for task in frappe.get_all(
-				"Task", filters={"ai_ticket": ["in", list(created)]}, fields=["ai_ticket", "creation"]
-			)
-			if task.creation <= created[task.ai_ticket] + TASK_DUE
-		}
-		if created
-		else set()
-	)
-	return {"c_task_in_3_days_pct": _pct(len(in_time), len(tickets)), "c_task_sample": len(tickets)}
 
 
 def _stale(we: datetime) -> dict:

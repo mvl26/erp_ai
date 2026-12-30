@@ -325,9 +325,57 @@ class TestSensitiveRecords(FrappeTestCase):
 		self.assertTrue(result["ok"], result)
 		self.assertEqual(frappe.db.get_value("Client Script", result["name"], "enabled"), 0)
 
+	# CHG-030: a Report that holds a query or a script is code like a Server Script
+
+	def report(self, title, **values):
+		values = {"report_name": f"SENSITIVE {title}", "ref_doctype": "Note", "is_standard": "No", **values}
+		return self.run_tool("api_create_record", {"doctype": "Report", "values": values}, self.clicked)
+
+	def test_report_with_code_is_created_off(self):
+		frappe.set_user(AGENT)
+		for title, values in (
+			("script", {"report_type": "Script Report", "report_script": "data = []"}),
+			("query", {"report_type": "Query Report", "query": "select 1", "disabled": 0}),
+			("builder js", {"report_type": "Report Builder", "json": "{}", "javascript": "//"}),
+		):
+			with self.subTest(title=title):
+				result = self.report(title, **values)
+				self.assertTrue(result["ok"], result)
+				self.assertEqual(frappe.db.get_value("Report", result["name"], "disabled"), 1)
+
+	def test_report_builder_is_created_on_and_edited(self):
+		frappe.set_user(AGENT)
+		result = self.report("builder", report_type="Report Builder", json="{}")
+		self.assertTrue(result["ok"], result)
+		self.assertEqual(frappe.db.get_value("Report", result["name"], "disabled"), 0)
+		edited = self.update("Report", result["name"], {"add_total_row": 1}, self.clicked)
+		self.assertTrue(edited["ok"], edited)
+		self.assertEqual(frappe.db.get_value("Report", result["name"], "disabled"), 0)
+		# turning a running one into code is refused
+		turned = {"report_type": "Script Report", "report_script": "data = []"}
+		self.assertIn("đang chạy", self.update("Report", result["name"], turned, self.clicked)["reason"])
+
+	def test_running_report_with_code_is_only_switched_off(self):
+		frappe.set_user(AGENT)
+		name = self.report("running", report_type="Script Report", report_script="data = []")["name"]
+		edited = self.update("Report", name, {"report_script": "data = [1]", "disabled": 0}, self.clicked)
+		self.assertTrue(edited["ok"], edited)
+		self.assertEqual(frappe.db.get_value("Report", name, "disabled"), 1)
+		frappe.db.set_value("Report", name, "disabled", 0)
+		self.assertIn("đang chạy", self.update("Report", name, {"report_script": ""}, self.clicked)["reason"])
+		self.assertIn(CLICK, self.update("Report", name, {"disabled": 1})["reason"])
+		self.assertTrue(self.update("Report", name, {"disabled": 1}, self.clicked)["ok"])
+		self.assertEqual(frappe.db.get_value("Report", name, "disabled"), 1)
+
 	def test_prompt_tells_the_setting_and_script_rules(self):
 		block = prompts.SITE_ADMIN_TOOLS_BLOCK
-		for text in ("Cấu hình site", "Client Script", "đang chạy", "khóa, mở tài khoản"):
+		for text in (
+			"Cấu hình site",
+			"Client Script",
+			"Report có câu truy vấn",
+			"đang chạy",
+			"khóa, mở tài khoản",
+		):
 			self.assertIn(text, block)
 
 	# --- reasons, full power, prompt ---

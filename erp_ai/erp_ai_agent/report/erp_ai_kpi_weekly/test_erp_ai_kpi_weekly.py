@@ -24,7 +24,6 @@ TARGETS = (
 	'"complete_fields_pct": {"gd2": 100, "gd4": 100}, '
 	'"closed_without_human_pct": {"gd2": 10, "gd4": 30}, '
 	'"b_resolution_hours": {"gd2": 4, "gd4": 1.5}, '
-	'"c_task_in_3_days_pct": {"gd2": 80, "gd4": 100}, '
 	'"stale_over_5_days": {"gd2": 10, "gd4": 4}'
 	"}"
 )
@@ -75,18 +74,16 @@ class TestReport(FrappeTestCase):
 				"closed_sample": 4,
 				"b_resolution_avg_hours": 3.5,
 				"b_resolution_sample": 2,
-				"c_task_in_3_days_pct": None,
-				"c_task_sample": 0,
 				"stale_over_5_days": 0,
 			}
 		).insert()
 
-	def test_six_rows_columns(self):
+	def test_five_rows_columns(self):
 		self._rows()
 		columns, data = execute({"week_start": THIS_WEEK})[:2]
 		self.assertEqual([column["fieldname"] for column in columns], COLUMNS)
 		self.assertTrue(all(column["fieldtype"] == "Data" for column in columns))
-		self.assertEqual(len(data), 6)
+		self.assertEqual(len(data), 5)
 		self.assertEqual(
 			[(row["this_week"], row["last_week"]) for row in data],
 			[
@@ -94,15 +91,14 @@ class TestReport(FrappeTestCase):
 				("100", "80"),
 				("12.5", NO_DATA_LABEL),
 				("3.5", NO_DATA_LABEL),
-				(NO_DATA_LABEL, NO_DATA_LABEL),
 				("0", "7"),
 			],
 		)
 		self.assertEqual(
 			[(row["target_gd2"], row["target_gd4"]) for row in data],
-			[("15", "5"), ("100", "100"), ("10", "30"), ("4", "1.5"), ("80", "100"), ("10", "4")],
+			[("15", "5"), ("100", "100"), ("10", "30"), ("4", "1.5"), ("10", "4")],
 		)
-		self.assertEqual([row["unit"] for row in data], ["phút", "%", "%", "giờ", "%", "phiếu"])
+		self.assertEqual([row["unit"] for row in data], ["phút", "%", "%", "giờ", "phiếu"])
 		self.assertEqual(len({row["kpi"] for row in data}), len(KPI_IDS))
 
 	def test_tickets_but_none_answered_reads_no_data(self):
@@ -126,7 +122,7 @@ class TestReport(FrappeTestCase):
 
 	def test_no_row_means_no_data_everywhere(self):
 		data = execute({"week_start": THIS_WEEK})[1]
-		self.assertEqual(len(data), 6)
+		self.assertEqual(len(data), 5)
 		self.assertEqual({(row["this_week"], row["last_week"]) for row in data}, {(NO_DATA_LABEL,) * 2})
 		self.assertEqual(execute({})[1], data)
 
@@ -142,7 +138,7 @@ class TestReport(FrappeTestCase):
 
 		frappe.set_user(_make_user(INSTRUCTOR_USER, ROLE_INSTRUCTOR))
 		self.assertNotIn("System Manager", frappe.get_roles())
-		self.assertEqual(len(run_report(REPORT, filters=filters)["result"]), 6)
+		self.assertEqual(len(run_report(REPORT, filters=filters)["result"]), 5)
 
 		frappe.set_user(_make_user(AGENT_ONLY_USER, ROLE_AGENT))
 		with self.assertRaises(frappe.PermissionError):
@@ -152,4 +148,4 @@ class TestReport(FrappeTestCase):
 
 		frappe.set_user(_make_user(SYSTEM_MANAGER_USER, "System Manager"))
 		self.assertNotIn(ROLE_INSTRUCTOR, frappe.get_roles())
-		self.assertEqual(len(run_report(REPORT, filters=filters)["result"]), 6)
+		self.assertEqual(len(run_report(REPORT, filters=filters)["result"]), 5)

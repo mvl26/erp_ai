@@ -116,7 +116,6 @@
   "due_reminder_hours",
   "ba_note_due_hours",
   "column_break_reminders",
-  "task_due_days",
   "max_tasks_per_run",
   "section_kpi",
   "kpi_targets",
@@ -840,13 +839,6 @@
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "task_due_days",
-   "fieldtype": "Int",
-   "label": "Số ngày chờ Task",
-   "default": "3",
-   "description": "Số ngày từ lúc tạo phiếu đầu mục C hoặc D mà chưa có Task liên kết thì phiếu được nêu trong báo cáo 08:00 và được nhắc, từ 1 đến 30 ngày."
-  },
-  {
    "fieldname": "max_tasks_per_run",
    "fieldtype": "Int",
    "label": "Số Task tối đa mỗi lần chạy",
@@ -863,8 +855,8 @@
    "fieldtype": "Code",
    "label": "Mục tiêu KPI",
    "options": "JSON",
-   "default": "{\n  \"first_response_minutes\": {\"gd2\": 15, \"gd4\": 5},\n  \"complete_fields_pct\": {\"gd2\": 100, \"gd4\": 100},\n  \"closed_without_human_pct\": {\"gd2\": 10, \"gd4\": 30},\n  \"b_resolution_hours\": {\"gd2\": 4, \"gd4\": 1},\n  \"c_task_in_3_days_pct\": {\"gd2\": 80, \"gd4\": 100},\n  \"stale_over_5_days\": {\"gd2\": 10, \"gd4\": 4}\n}",
-   "description": "JSON mục tiêu 6 KPI theo giai đoạn: mỗi KPI có gd2 và gd4 là số không âm. Sai cú pháp hoặc thiếu KPI thì không lưu được."
+   "default": "{\n  \"first_response_minutes\": {\"gd2\": 15, \"gd4\": 5},\n  \"complete_fields_pct\": {\"gd2\": 100, \"gd4\": 100},\n  \"closed_without_human_pct\": {\"gd2\": 10, \"gd4\": 30},\n  \"b_resolution_hours\": {\"gd2\": 4, \"gd4\": 1},\n  \"stale_over_5_days\": {\"gd2\": 10, \"gd4\": 4}\n}",
+   "description": "JSON mục tiêu 5 KPI theo giai đoạn: mỗi KPI có gd2 và gd4 là số không âm. Sai cú pháp hoặc thiếu KPI thì không lưu được."
   },
   {
    "fieldname": "section_report_marks",
@@ -963,7 +955,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-30 11:00:00.000000",
+ "modified": "2026-12-30 17:00:00.000000",
  "modified_by": "Administrator",
  "module": "ERP AI agent",
  "name": "ERP AI Setting",

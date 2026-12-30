@@ -72,7 +72,6 @@ INT_LIMITS = {
 	"review_sample_size": ("Số phiếu rà soát mỗi tháng", 1, 50),
 	"due_reminder_hours": ("Số giờ báo trước hạn", 1, 168),
 	"ba_note_due_hours": ("Số giờ chờ BA note", 1, 168),
-	"task_due_days": ("Số ngày chờ Task", 1, 30),
 	"max_tasks_per_run": ("Số Task tối đa mỗi lần chạy", 1, 20),
 }
 THINKING_TEXT_MAX_CHARS = 5000

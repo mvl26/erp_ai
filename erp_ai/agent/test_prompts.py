@@ -934,9 +934,10 @@ class TestCategoryC(FrappeTestCase):
 			prompts.TASK_CATEGORY_C,
 			"Phiếu đầu mục C: tìm tính năng sẵn có bằng search_source trước, rồi đăng BA note bằng post_comment kind "
 			"= ba_note (một lần mỗi phiếu, tối đa 1500 ký tự) gồm Mục tiêu, Tính năng sẵn có, Phương án (bot tự chọn "
-			"mọi điểm còn mở) và Chia việc (mỗi việc có ước lượng giờ). Các việc trong Chia việc là Task chờ duyệt: chỉ "
-			"tạo bằng create_task khi lượt này có tool đó; không có thì chỉ liệt kê, không viết thêm câu nhờ người tạo "
-			"tay.",  # CHG-020: Tasks wait for the approval click
+			"mọi điểm còn mở) và Chia việc (mỗi việc có ước lượng giờ, ghi rõ bot hay người làm). Việc bot làm được bằng "
+			"tool: làm luôn nếu lượt này được phép, không thì thành các bước thật trong approval_steps của tin de_xuat, "
+			"không thành Task. Việc chỉ người làm được (xem rồi bật script, chạy thử với người dùng thật) thì nêu trong "
+			"Hướng xử lý.",  # CHG-030: the bot does the work, no Tasks
 		)
 		self.assertEqual(prompts.CATEGORY_HINT_TRIGGERS, (TRIGGER_TICKET_INSERT, TRIGGER_COMMENT_MENTION))
 		for trigger in prompts.CATEGORY_HINT_TRIGGERS:
@@ -1266,7 +1267,8 @@ class TestOwnDecisionsBlock(FrappeTestCase):
 	def test_rule_6_creates_no_task_before_approval(self):
 		rule = prompts.RULE_6_ACT
 		self.assertNotIn("tạo Task", rule.split("Task chỉ tạo")[0])
-		self.assertIn('Task chỉ tạo sau khi người ra lệnh bấm "Cho bot làm"', rule)  # CHG-019
+		# CHG-019, CHG-030
+		self.assertIn('Task chỉ tạo khi có người nhờ rõ, sau khi người ra lệnh bấm "Cho bot làm"', rule)
 		self.assertNotIn("\n", rule)
 
 	def test_task_approval_block_joins_after_own_decisions_only_when_asked(self):
@@ -1394,7 +1396,9 @@ class TestApprovalSteps(FrappeTestCase):
 	def test_task_approval_block_puts_each_task_in_the_steps(self):
 		block = prompts.TASK_APPROVAL_BLOCK
 		self.assertIn('Task chỉ được tạo sau khi người ra lệnh bấm "Cho bot làm"', block)
+		self.assertIn("Chỉ khi có người nhờ rõ tạo Task", block)  # CHG-030
 		self.assertIn("ghi mỗi Task (tiêu đề, giờ ước lượng) thành một bước trong approval_steps", block)
+		self.assertNotIn("Chia việc", block)
 		self.assertNotIn("Duyệt hướng xử lý", block)
 
 	def test_no_old_approval_sentence_left_in_any_prompt_text(self):
@@ -1440,6 +1444,37 @@ class TestAskSteps(FrappeTestCase):
 		self.assertNotIn(self.LINE, plain)
 		self.assertEqual(plain, prompts.build_reason_system("", ask_only=True, ask_steps=False)[0]["text"])
 		self.assertNotIn(self.LINE, prompts.build_reason_system("", ask_steps=True)[0]["text"])
+
+
+class TestBotDoesTheSteps(FrappeTestCase):
+	"""CHG-030: a step under "Cho bot làm" is a change the bot makes itself, never a Task; the run of the click knows its
+	limits and hands the steps it has no room for to the next click."""
+
+	def test_steps_are_changes_and_work_is_not_split_into_tasks(self):
+		block = prompts.OWN_DECISIONS_BLOCK
+		for phrase in (
+			"Mỗi bước là một thay đổi bạn tự làm trên hệ thống",
+			"Không tạo Task để chia việc",
+			"3 thì phân tích, chia thành các bước bạn tự làm được",
+		):
+			self.assertIn(phrase, block)
+		self.assertNotIn("chia Task", block)
+
+	def test_no_convention_asks_for_a_task(self):
+		self.assertTrue(prompts.CONVENTIONS.startswith("BA QUY ƯỚC BẮT BUỘC"))
+		self.assertNotIn("Task", prompts.CONVENTIONS)
+		self.assertIn("3. **Một phiếu một việc.**", prompts.CONVENTIONS)
+
+	def test_the_run_of_the_click_knows_its_limits(self):
+		def message(trigger, **extra):
+			return prompts.build_initial_message({"subject": "s"}, [], trigger, None, **extra)
+
+		line = prompts.approved_steps_text(8)
+		for phrase in ("tối đa 8 lượt gọi", "10 phút", "các bước còn lại vào approval_steps", "lượt cuối"):
+			self.assertIn(phrase, line)
+		self.assertIn(line, message(TRIGGER_COMMENT_MENTION, approved_turns=8))
+		self.assertNotIn(line, message(TRIGGER_COMMENT_MENTION))
+		self.assertNotIn(line, message(TRIGGER_TICKET_INSERT, approved_turns=8))
 
 
 class TestAskLess(FrappeTestCase):
@@ -1489,7 +1524,7 @@ class TestAskLess(FrappeTestCase):
 			"Các bước làm đúng điều họ chốt, không tự thu hẹp.",
 			"thêm một câu nêu hậu quả và một câu nêu cách khác người có thể nhắn lại để chọn; không hỏi.",
 			"Vướng mắc và điều cần biết thì nêu hết trong một lần.",
-			"quy định chung của phiếu như Chỉ đạo BGĐ hay Task trong 3 ngày) thì không nhắc lại.",
+			"quy định chung của phiếu như Chỉ đạo BGĐ) thì không nhắc lại.",
 			f"Bot đã hỏi {MAX_ASK_STREAK} lượt liền trên phiếu thì lượt này không hỏi",
 		):
 			self.assertIn(phrase, block)
@@ -1534,7 +1569,7 @@ class TestConciseActFirst(FrappeTestCase):
 		self.assertIn(f"tối đa {write_ticket.BA_NOTE_MAX_CHARS} ký tự", task)
 		self.assertIn("bot tự chọn mọi điểm còn mở", task)
 		self.assertNotIn("Câu hỏi mở", task)
-		self.assertIn("không viết thêm câu nhờ người tạo tay", task)
+		self.assertIn("không thành Task", task)  # CHG-030
 
 	def test_ticket_of_an_instructor_is_the_order_on_the_creation_run_only(self):
 		"""CHG-010: full facts and a tool → done without approval and reported; a missing fact → one question."""

@@ -222,9 +222,9 @@ def _kind_refusal(doctype: str, name, values: dict, ctx: ToolContext) -> dict | 
 	return _fail(reason, doctype) if reason else None
 
 
-def _forced_values(doctype: str, ctx: ToolContext) -> dict:
+def _forced_values(doctype: str, name, values: dict, ctx: ToolContext) -> dict:
 	"""Records that run code or call out are always saved switched off; a person switches them on."""
-	return {} if ctx.unrestricted else sensitive.SCRIPT_OFF_VALUES.get(doctype, {})
+	return {} if ctx.unrestricted else sensitive.off_values(doctype, name, values)
 
 
 def _is_draft(doc) -> bool:
@@ -539,7 +539,7 @@ def create_record(args: dict, ctx: ToolContext) -> dict:
 		return refusal
 
 	def save():
-		written = {**values, **_forced_values(doctype, ctx)}
+		written = {**values, **_forced_values(doctype, None, values, ctx)}
 		doc = frappe.get_doc({**written, "doctype": doctype}).insert()
 		after = snapshot(doc, _snapshot_fields(doctype, values))
 		return doc.name, None, _shown(doc, written), {"before": None, "after": after}
@@ -570,7 +570,7 @@ def update_record(args: dict, ctx: ToolContext) -> dict:
 		doc = frappe.get_doc(doctype, name)
 		if not _is_draft(doc):
 			frappe.throw("chứng từ đã submit hoặc đã hủy, không sửa qua công cụ")
-		written = {**values, **_forced_values(doctype, ctx)}
+		written = {**values, **_forced_values(doctype, name, values, ctx)}
 		value_before = _shown(doc, written)
 		before = snapshot(doc, _snapshot_fields(doctype, values))
 		before.update({field: _snapshot_value(doc.get(field)) for field in SNAPSHOT_LAST_WRITE})
@@ -814,7 +814,7 @@ _NAME = {"type": "string", "minLength": 1, "maxLength": NAME_MAX}
 _VALUES_NOTE = (
 	"values là object {tên trường: giá trị}; bảng con là mảng các object và thay toàn bộ các dòng cũ. "
 	"Không nhận mật khẩu, khóa API, docstatus. Không gán được System Manager, Administrator, "
-	"ERP AI Instructor, ERP AI Agent. Server Script, Client Script và Webhook luôn được lưu ở trạng thái tắt; bản đang chạy thì không sửa được."
+	"ERP AI Instructor, ERP AI Agent. Server Script, Client Script, Webhook và Report có câu truy vấn hay script luôn được lưu ở trạng thái tắt; bản đang chạy thì không sửa được."
 )
 
 TOOLS: list[ToolSpec] = [

@@ -34,7 +34,6 @@ REPORT_KEYS = {
 	"overdue",
 	"response_overdue",
 	"c_missing_ba_note",
-	"cd_missing_task",
 	"de_progress",
 	"bot_actions",
 	"cost_yesterday",
@@ -92,10 +91,6 @@ def _comment(ticket: str, owner: str, content: str, comment_type: str = "Comment
 	frappe.db.set_value("Comment", doc.name, "owner", owner, update_modified=False)
 
 
-def _task(ticket: str) -> None:
-	frappe.get_doc({"doctype": "Task", "subject": "ERPAI-TEST daily", "ai_ticket": ticket}).db_insert()
-
-
 def _log(creation: datetime, **values) -> None:
 	"""An ERP AI Log row inserted straight into the database with its `creation` set."""
 	doc = frappe.get_doc(
@@ -139,7 +134,6 @@ def _report_settings(test: FrappeTestCase) -> None:
 		field_due_date=DUE_FIELD,
 		due_reminder_hours=24,
 		ba_note_due_hours=24,
-		task_due_days=3,
 	)
 
 
@@ -185,14 +179,14 @@ class TestBuild(FrappeTestCase):
 		t["b_overdue_exact"] = _ticket(
 			"b_overdue_exact", start - timedelta(days=2), "B", first_responded_on=None, resolution_by=anchor
 		)
-		# 9. C created exactly task_due_days ago, no Task, no real BA note (wrong author / wrong start);
+		# 9. C created three days ago, no real BA note (wrong author / wrong start);
 		#    deadline one second after the anchor -> due soon
 		t["c_old_no_task"] = _ticket(
 			"c_old_no_task", anchor - timedelta(days=3), "C", resolution_by=anchor + timedelta(seconds=1)
 		)
 		_comment(t["c_old_no_task"], AGENT_USER, f"Ghi chú: {BA_NOTE_MARKER} chưa có")
 		_comment(t["c_old_no_task"], HUMAN_AGENT, f"{BA_NOTE_MARKER} của người")
-		# 10. C one second younger than task_due_days, with the bot's BA note: in neither missing list
+		# 10. C with the bot's BA note: not in the missing list
 		t["c_ba_note_young"] = _ticket(
 			"c_ba_note_young", anchor - timedelta(days=3) + timedelta(seconds=1), "C"
 		)
@@ -205,7 +199,6 @@ class TestBuild(FrappeTestCase):
 			resolution_by=anchor - timedelta(days=1),
 			**{DUE_FIELD: anchor + timedelta(hours=2)},
 		)
-		_task(t["d_task_due_field"])
 		# 12. E resolved exactly at the window start with a past deadline: done, not overdue (not open)
 		t["e_resolved"] = _ticket(
 			"e_resolved",
@@ -248,7 +241,6 @@ class TestBuild(FrappeTestCase):
 		self.assertEqual(_deadlines(result["overdue"], mine), {t["b_overdue_exact"]: anchor})
 		self.assertEqual(_names(result["response_overdue"], mine), [t["b_overdue_exact"]])
 		self.assertEqual(_names(result["c_missing_ba_note"], mine), [t["c_old_no_task"], t["c_new_start"]])
-		self.assertEqual(_names(result["cd_missing_task"], mine), [t["c_old_no_task"]])
 		self.assertEqual(
 			result["de_progress"],
 			{
@@ -256,13 +248,13 @@ class TestBuild(FrappeTestCase):
 				"E": {"done": 1, "in_progress": 0, "overdue": 0},
 			},
 		)
-		for key in ("due_soon", "overdue", "response_overdue", "c_missing_ba_note", "cd_missing_task"):
+		for key in ("due_soon", "overdue", "response_overdue", "c_missing_ba_note"):
 			for row in result[key]:
 				if row["name"] in mine:
 					self.assertIn("subject", row, key)
 
 	def test_missing_lists_match_due_checks(self):
-		# AC-58 "có trong báo cáo": one fixture, one moment; the report's four lists are the tickets the reminder job
+		# AC-58 "có trong báo cáo": one fixture, one moment; the report's three lists are the tickets the reminder job
 		# reminds (both read ops_data). C, D, E tickets only: the report lists the deadlines of every category while
 		# the job reminds D and E, and the job never checks the BA note of an excluded C (A-U5b-4).
 		anchor = ANCHOR_MATCH
@@ -284,8 +276,7 @@ class TestBuild(FrappeTestCase):
 			"c_24h": _ticket("c_24h", anchor - timedelta(hours=24), "C"),
 			"c_23h": _ticket("c_23h", anchor - timedelta(hours=23), "C"),
 			"c_noted_with_task": _ticket("c_noted_with_task", anchor - timedelta(days=4), "C"),
-			"d_72h": _ticket("d_72h", anchor - timedelta(days=3), "D"),
-			# excluded, one person in charge: due soon and past its Task mark, reminded by coded notices
+			# excluded, one person in charge: due soon, reminded by a coded notice
 			"d_excluded": _ticket(
 				"d_excluded",
 				anchor - timedelta(days=3),
@@ -295,7 +286,6 @@ class TestBuild(FrappeTestCase):
 			),
 		}
 		_comment(t["c_noted_with_task"], AGENT_USER, f"{BA_NOTE_MARKER}\nPhân tích nghiệp vụ")
-		_task(t["c_noted_with_task"])
 		assign_to.add({"assign_to": [person], "doctype": "HD Ticket", "name": t["d_excluded"]})
 		mine = set(t.values())
 
@@ -308,18 +298,16 @@ class TestBuild(FrappeTestCase):
 			"due_soon": "due_soon",
 			"overdue": "overdue",
 			"c_missing_ba_note": "ba_note_missing",
-			"cd_missing_task": "task_missing",
 		}
 		for key, kind in kinds.items():
 			with self.subTest(key=key):
 				self.assertEqual(
 					set(_names(report[key], mine)), {ticket for ticket, sent, _ in reminded if sent == kind}
 				)
-		# and none of the four lists is empty
+		# and none of the three lists is empty
 		self.assertEqual(set(_names(report["due_soon"], mine)), {t["d_due_soon"], t["d_excluded"]})
 		self.assertEqual(_names(report["overdue"], mine), [t["e_overdue"]])
 		self.assertEqual(_names(report["c_missing_ba_note"], mine), [t["c_24h"]])
-		self.assertEqual(set(_names(report["cd_missing_task"], mine)), {t["d_72h"], t["d_excluded"]})
 
 	def test_excluded_ticket_number_only_in_every_list(self):
 		anchor = ANCHOR_TWELVE
@@ -344,7 +332,6 @@ class TestBuild(FrappeTestCase):
 			"overdue": [overdue],
 			"response_overdue": [overdue, due_soon],
 			"c_missing_ba_note": [overdue, due_soon],
-			"cd_missing_task": [overdue, due_soon],
 		}
 
 		result = daily_report.build_daily_report(anchor)
@@ -382,7 +369,7 @@ class TestBuild(FrappeTestCase):
 
 	def test_hours_and_days_come_from_settings(self):
 		anchor = ANCHOR_HOURS
-		set_agent_settings(due_reminder_hours=2, ba_note_due_hours=48, task_due_days=1)
+		set_agent_settings(due_reminder_hours=2, ba_note_due_hours=48)
 		due_in_2h = _ticket(
 			"due_in_2h", anchor - timedelta(days=1), "A", resolution_by=anchor + timedelta(hours=2)
 		)
@@ -391,14 +378,12 @@ class TestBuild(FrappeTestCase):
 		)
 		c_47h = _ticket("c_47h", anchor - timedelta(hours=47), "C")
 		c_48h = _ticket("c_48h", anchor - timedelta(hours=48), "C")
-		d_1_day = _ticket("d_1_day", anchor - timedelta(days=1), "D")
-		mine = {due_in_2h, due_in_3h, c_47h, c_48h, d_1_day}
+		mine = {due_in_2h, due_in_3h, c_47h, c_48h}
 
 		result = daily_report.build_daily_report(anchor)
 
 		self.assertEqual(_names(result["due_soon"], mine), [due_in_2h])
 		self.assertEqual(_names(result["c_missing_ba_note"], mine), [c_48h])
-		self.assertEqual(_names(result["cd_missing_task"], mine), [c_48h, c_47h, d_1_day])
 
 	def test_no_due_field_uses_resolution_by(self):
 		anchor = ANCHOR_HOURS

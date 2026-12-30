@@ -19,8 +19,6 @@
   "closed_sample",
   "b_resolution_avg_hours",
   "b_resolution_sample",
-  "c_task_in_3_days_pct",
-  "c_task_sample",
   "stale_over_5_days",
   "stale_over_7_days"
  ],
@@ -55,7 +53,7 @@
   {
    "fieldname": "section_kpi",
    "fieldtype": "Section Break",
-   "label": "Sáu KPI của tuần"
+   "label": "Các KPI của tuần"
   },
   {
    "description": "KPI 1. Trung vị số phút từ lúc tạo tới phản hồi đầu tiên, trên các phiếu tạo trong tuần đã có phản hồi. Rỗng khi không phiếu nào tạo trong tuần có phản hồi, kể cả khi mẫu 0.",
@@ -118,18 +116,6 @@
    "label": "Mẫu KPI 4"
   },
   {
-   "description": "KPI 5. Tỷ lệ phiếu đầu mục C có ít nhất một Task liên kết tạo trong 72 giờ sau phiếu (đúng 72 giờ tính đạt); tập phiếu là phiếu tạo trong tuần lùi 3 ngày. Rỗng khi mẫu 0.",
-   "fieldname": "c_task_in_3_days_pct",
-   "fieldtype": "Percent",
-   "label": "Đầu mục C có Task trong 3 ngày (%)"
-  },
-  {
-   "description": "KPI 5. Số phiếu đầu mục C tạo trong tuần lùi 3 ngày.",
-   "fieldname": "c_task_sample",
-   "fieldtype": "Int",
-   "label": "Mẫu KPI 5"
-  },
-  {
    "description": "KPI 6. Số phiếu đang mở lúc hết tuần có tuổi quá 5 ngày (đúng 5 ngày không tính). Không có phiếu nào thì ghi 0.",
    "fieldname": "stale_over_5_days",
    "fieldtype": "Int",
@@ -143,7 +129,7 @@
   }
  ],
  "links": [],
- "modified": "2026-11-15 12:00:00.000000",
+ "modified": "2026-12-30 17:00:00.000000",
  "modified_by": "Administrator",
  "module": "ERP AI agent",
  "name": "ERP AI KPI Week",

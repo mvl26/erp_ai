@@ -1369,7 +1369,7 @@ msgstr ""
 
 #. Description of the 'Mục tiêu KPI' (Code) field in DocType 'ERP AI Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "JSON mục tiêu 6 KPI theo giai đoạn: mỗi KPI có gd2 và gd4 là số không âm. Sai cú pháp hoặc thiếu KPI thì không lưu được."
+msgid "JSON mục tiêu 5 KPI theo giai đoạn: mỗi KPI có gd2 và gd4 là số không âm. Sai cú pháp hoặc thiếu KPI thì không lưu được."
 msgstr ""
 
 #. Description of the 'Mẫu KPI 1' (Int) field in DocType 'ERP AI KPI Week'
@@ -1426,17 +1426,6 @@ msgstr ""
 #. DocType 'ERP AI KPI Week'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
 msgid "KPI 4. Trung bình số giờ lịch từ lúc tạo tới lúc đóng, trên các phiếu đầu mục B đóng trong tuần. Rỗng khi mẫu 0."
-msgstr ""
-
-#. Description of the 'Mẫu KPI 5' (Int) field in DocType 'ERP AI KPI Week'
-#: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
-msgid "KPI 5. Số phiếu đầu mục C tạo trong tuần lùi 3 ngày."
-msgstr ""
-
-#. Description of the 'Đầu mục C có Task trong 3 ngày (%)' (Percent) field in
-#. DocType 'ERP AI KPI Week'
-#: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
-msgid "KPI 5. Tỷ lệ phiếu đầu mục C có ít nhất một Task liên kết tạo trong 72 giờ sau phiếu (đúng 72 giờ tính đạt); tập phiếu là phiếu tạo trong tuần lùi 3 ngày. Rỗng khi mẫu 0."
 msgstr ""
 
 #. Description of the 'Tồn quá 5 ngày' (Int) field in DocType 'ERP AI KPI Week'
@@ -1989,11 +1978,6 @@ msgstr ""
 #. Label of the b_resolution_sample (Int) field in DocType 'ERP AI KPI Week'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
 msgid "Mẫu KPI 4"
-msgstr ""
-
-#. Label of the c_task_sample (Int) field in DocType 'ERP AI KPI Week'
-#: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
-msgid "Mẫu KPI 5"
 msgstr ""
 
 #. Description of the 'Mẫu tài khoản' (Table) field in DocType 'ERP AI Setting'
@@ -2767,7 +2751,7 @@ msgstr "System Manager"
 
 #. Label of the section_kpi (Section Break) field in DocType 'ERP AI KPI Week'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
-msgid "Sáu KPI của tuần"
+msgid "Các KPI của tuần"
 msgstr ""
 
 #. Description of the 'Số Task tối đa mỗi lần chạy' (Int) field in DocType 'ERP
@@ -2907,11 +2891,6 @@ msgstr ""
 msgid "Số lỗi liên tiếp của khóa này, về 0 khi gọi thành công. Hệ thống tự ghi sau mỗi lần gọi, không sửa được."
 msgstr ""
 
-#. Label of the task_due_days (Int) field in DocType 'ERP AI Setting'
-#: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Số ngày chờ Task"
-msgstr ""
-
 #. Description of the 'Số ngày chờ trước khi đóng phiếu F' (Int) field in
 #. DocType 'ERP AI Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
@@ -2921,12 +2900,6 @@ msgstr ""
 #. Label of the close_silent_f_days (Int) field in DocType 'ERP AI Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
 msgid "Số ngày chờ trước khi đóng phiếu F"
-msgstr ""
-
-#. Description of the 'Số ngày chờ Task' (Int) field in DocType 'ERP AI
-#. Setting'
-#: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Số ngày từ lúc tạo phiếu đầu mục C hoặc D mà chưa có Task liên kết thì phiếu được nêu trong báo cáo 08:00 và được nhắc, từ 1 đến 30 ngày."
 msgstr ""
 
 #. Description of the 'Thứ tự thử' (Int) field in DocType 'ERP AI Credential'
@@ -4054,12 +4027,6 @@ msgstr ""
 #. Description of the 'Đầu mục dự đoán' (Data) field in DocType 'ERP AI Log'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_log/erp_ai_log.json
 msgid "Đầu mục A đến F mà agent dự đoán cho phiếu, theo bảng đầu mục trong Setting. Để trống nếu không phân loại được. Hệ thống tự ghi khi agent chạy, không sửa được."
-msgstr ""
-
-#. Label of the c_task_in_3_days_pct (Percent) field in DocType 'ERP AI KPI
-#. Week'
-#: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
-msgid "Đầu mục C có Task trong 3 ngày (%)"
 msgstr ""
 
 #. Label of the predicted_category (Data) field in DocType 'ERP AI Log'

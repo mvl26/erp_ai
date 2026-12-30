@@ -1380,8 +1380,8 @@ msgstr "Miyano bot に質問"
 
 #. Description of the 'Mục tiêu KPI' (Code) field in DocType 'ERP AI Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "JSON mục tiêu 6 KPI theo giai đoạn: mỗi KPI có gd2 và gd4 là số không âm. Sai cú pháp hoặc thiếu KPI thì không lưu được."
-msgstr "フェーズ別の 6 つの KPI 目標の JSON です: 各 KPI に gd2 と gd4 を 0 以上の数値で指定します。構文エラーや KPI の不足がある場合は保存できません。"
+msgid "JSON mục tiêu 5 KPI theo giai đoạn: mỗi KPI có gd2 và gd4 là số không âm. Sai cú pháp hoặc thiếu KPI thì không lưu được."
+msgstr "フェーズ別の 5 つの KPI 目標の JSON です: 各 KPI に gd2 と gd4 を 0 以上の数値で指定します。構文エラーや KPI の不足がある場合は保存できません。"
 
 #. Description of the 'Mẫu KPI 1' (Int) field in DocType 'ERP AI KPI Week'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
@@ -1438,17 +1438,6 @@ msgstr "KPI 4。週内にクローズされたカテゴリ B のチケット数�
 #: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
 msgid "KPI 4. Trung bình số giờ lịch từ lúc tạo tới lúc đóng, trên các phiếu đầu mục B đóng trong tuần. Rỗng khi mẫu 0."
 msgstr "KPI 4。週内にクローズされたカテゴリ B のチケットについて、作成からクローズまでの暦時間の平均です。サンプルが 0 の場合は空欄です。"
-
-#. Description of the 'Mẫu KPI 5' (Int) field in DocType 'ERP AI KPI Week'
-#: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
-msgid "KPI 5. Số phiếu đầu mục C tạo trong tuần lùi 3 ngày."
-msgstr "KPI 5。3 日前にずらした週内に作成されたカテゴリ C のチケット数です。"
-
-#. Description of the 'Đầu mục C có Task trong 3 ngày (%)' (Percent) field in
-#. DocType 'ERP AI KPI Week'
-#: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
-msgid "KPI 5. Tỷ lệ phiếu đầu mục C có ít nhất một Task liên kết tạo trong 72 giờ sau phiếu (đúng 72 giờ tính đạt); tập phiếu là phiếu tạo trong tuần lùi 3 ngày. Rỗng khi mẫu 0."
-msgstr "KPI 5。チケット作成後 72 時間以内に、リンクされたタスクが 1 件以上作成されたカテゴリ C のチケットの割合です（ちょうど 72 時間は達成とみなします）。対象は 3 日前にずらした週内に作成されたチケットです。サンプルが 0 の場合は空欄です。"
 
 #. Description of the 'Tồn quá 5 ngày' (Int) field in DocType 'ERP AI KPI Week'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
@@ -2001,11 +1990,6 @@ msgstr "KPI 3 サンプル"
 #: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
 msgid "Mẫu KPI 4"
 msgstr "KPI 4 サンプル"
-
-#. Label of the c_task_sample (Int) field in DocType 'ERP AI KPI Week'
-#: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
-msgid "Mẫu KPI 5"
-msgstr "KPI 5 サンプル"
 
 #. Description of the 'Mẫu tài khoản' (Table) field in DocType 'ERP AI Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
@@ -2778,8 +2762,8 @@ msgstr "System Manager"
 
 #. Label of the section_kpi (Section Break) field in DocType 'ERP AI KPI Week'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
-msgid "Sáu KPI của tuần"
-msgstr "週の 6 つの KPI"
+msgid "Các KPI của tuần"
+msgstr "週の KPI"
 
 #. Description of the 'Số Task tối đa mỗi lần chạy' (Int) field in DocType 'ERP
 #. AI Setting'
@@ -2918,11 +2902,6 @@ msgstr "エラー数"
 msgid "Số lỗi liên tiếp của khóa này, về 0 khi gọi thành công. Hệ thống tự ghi sau mỗi lần gọi, không sửa được."
 msgstr "このキーの連続エラー数です。呼び出しに成功すると 0 に戻ります。呼び出しのたびにシステムが自動で記録し、編集できません。"
 
-#. Label of the task_due_days (Int) field in DocType 'ERP AI Setting'
-#: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Số ngày chờ Task"
-msgstr "タスクの待機日数"
-
 #. Description of the 'Số ngày chờ trước khi đóng phiếu F' (Int) field in
 #. DocType 'ERP AI Setting'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
@@ -2933,12 +2912,6 @@ msgstr "ボットがチケットを閉じる前に、F チケットの作成者�
 #: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
 msgid "Số ngày chờ trước khi đóng phiếu F"
 msgstr "F チケットを閉じるまでの待機日数"
-
-#. Description of the 'Số ngày chờ Task' (Int) field in DocType 'ERP AI
-#. Setting'
-#: erp_ai/erp_ai_agent/doctype/erp_ai_setting/erp_ai_setting.json
-msgid "Số ngày từ lúc tạo phiếu đầu mục C hoặc D mà chưa có Task liên kết thì phiếu được nêu trong báo cáo 08:00 và được nhắc, từ 1 đến 30 ngày."
-msgstr "カテゴリ C または D のチケット作成後、リンクされたタスクがないままこの日数が経過すると、チケットは 08:00 のレポートに記載され、リマインドされます (1〜30 日)。"
 
 #. Description of the 'Thứ tự thử' (Int) field in DocType 'ERP AI Credential'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_credential/erp_ai_credential.json
@@ -4066,12 +4039,6 @@ msgstr "カテゴリ"
 #: erp_ai/erp_ai_agent/doctype/erp_ai_log/erp_ai_log.json
 msgid "Đầu mục A đến F mà agent dự đoán cho phiếu, theo bảng đầu mục trong Setting. Để trống nếu không phân loại được. Hệ thống tự ghi khi agent chạy, không sửa được."
 msgstr "設定のカテゴリ表に基づいてエージェントがチケットに予測したカテゴリ（A〜F）です。分類できなかった場合は空欄です。エージェント実行時にシステムが自動で記録し、編集できません。"
-
-#. Label of the c_task_in_3_days_pct (Percent) field in DocType 'ERP AI KPI
-#. Week'
-#: erp_ai/erp_ai_agent/doctype/erp_ai_kpi_week/erp_ai_kpi_week.json
-msgid "Đầu mục C có Task trong 3 ngày (%)"
-msgstr "3 日以内にタスクがあるカテゴリ C (%)"
 
 #. Label of the predicted_category (Data) field in DocType 'ERP AI Log'
 #: erp_ai/erp_ai_agent/doctype/erp_ai_log/erp_ai_log.json

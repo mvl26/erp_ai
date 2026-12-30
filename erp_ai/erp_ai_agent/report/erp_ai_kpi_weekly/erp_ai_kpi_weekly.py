@@ -36,12 +36,6 @@ KPI_ROWS = {
 		"b_resolution_sample",
 		"giờ",
 	),
-	"c_task_in_3_days_pct": (
-		"Đầu mục C có Task trong 3 ngày",
-		"c_task_in_3_days_pct",
-		"c_task_sample",
-		"%",
-	),
 	"stale_over_5_days": ("Tồn quá 5 ngày", "stale_over_5_days", None, "phiếu"),
 }
 COLUMNS = (
@@ -55,7 +49,7 @@ COLUMNS = (
 
 
 def execute(filters=None):
-	"""Script Report: the six KPI of a week against the week before and the targets (AC-56, AC-20).
+	"""Script Report: the KPIs of a week against the week before and the targets (AC-56, AC-20).
 
 	Filter `week_start` is optional; empty means the newest week that has a row. A week without a row, and a
 	KPI whose sample was 0 (stored empty), show `NO_DATA_LABEL`. Targets come from `ERP AI Setting.kpi_targets`.

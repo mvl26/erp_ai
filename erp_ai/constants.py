@@ -194,7 +194,6 @@ KPI_IDS = (
 	"complete_fields_pct",
 	"closed_without_human_pct",
 	"b_resolution_hours",
-	"c_task_in_3_days_pct",
 	"stale_over_5_days",
 )
 TICKET_CONTENT_DOCTYPES = ("HD Ticket", "Comment", "Communication", "File")

@@ -1325,19 +1325,18 @@ Lấy từ bản chiến lược 31/10, đặt làm bộ giá trị mới của 
 |---|---|---|---|---|
 | A | IT | Việt (ERP core), Tiến (tracecore/app riêng) | High; Urgent nếu chặn nghiệp vụ kế toán/kho | 15 phút / 8 giờ làm việc |
 | B | IT | Việt | Medium; High nếu có hạn trong 24h | 15 phút / 4 giờ làm việc |
-| C | IT | Hiếu | Theo COO đặt; mặc định Medium | 1 giờ / BA note 24h, kế hoạch Task 3 ngày |
+| C | IT | Hiếu | Theo COO đặt; mặc định Medium | 1 giờ / BA note 24h |
 | D | Nhóm của bộ phận chủ dữ liệu | Trưởng bộ phận; IT là watcher | High nếu có Hạn hoàn thành | 1 giờ / theo Hạn hoàn thành |
 | E | HCNS / Kế toán / Mua hàng / Marketing | Lan / Hà / Thư / Chi | Theo COO đặt | 1 giờ / theo Hạn hoàn thành |
 | F | IT | `ai.agent` | Low | 5 phút / 1 giờ |
 
 Lưu bảng này vào `ERP AI Setting.dau_muc_mapping` (JSON) để Hiếu sửa không cần deploy.
 
-### 16.3 Bốn quy ước bắt buộc
+### 16.3 Ba quy ước bắt buộc
 
 1. **Tiền tố tiêu đề đọc trước nội dung.** `[HR]`, `[Kế toán]`, `[tracecore]`, `[GẬP]`. `[GẬP]` luôn thành Urgent.
 2. **`Nguồn phát sinh = Chỉ đạo BGĐ` thì không bao giờ tự đóng.** Luôn có người phụ trách là con người; agent chỉ làm trợ lý.
-3. **Phiếu đầu mục C, D phải có ít nhất 1 Task liên kết trong 3 ngày.**
-4. **Một phiếu một việc.** Phiếu gộp nhiều yêu cầu (#1764 "4 nội dung") thì agent đề xuất tách, người tạo xác nhận. Agent không tự tách.
+3. **Một phiếu một việc.** Phiếu gộp nhiều yêu cầu (#1764 "4 nội dung") thì agent đề xuất tách, người tạo xác nhận. Agent không tự tách.
 
 ### 16.4 Prompt phân loại (Haiku, không tool, trả JSON)
 

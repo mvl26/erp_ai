@@ -27,7 +27,7 @@ DOCTYPE_CONFIG = {
 		# CHG-015: default_assignee (+1); CHG-011: tag_assignees (+1); CHG-010: console_enabled (+1); FEAT-008: lessons_enabled,
 		# lessons_max_per_request, lessons_max_chars, lesson_teach_marker (+4); base 77
 		# CHG-028 hides three catalog fields (-3), CHG-029 adds document_enabled (+1)
-		"field_count": 84,
+		"field_count": 83,
 		"phrases": {
 			"enabled": ("Tắt", "4 đơn giá", "từ khóa kích hoạt"),
 			# FEAT-007 spec-addendum-3.md:88 (T64): from L2 up, ERP writes go through a proposal or a `Tự làm` row.
@@ -203,7 +203,6 @@ DOCTYPE_CONFIG = {
 			"d_ticket_watcher": ("đầu mục D", "Để trống"),
 			"due_reminder_hours": ("giờ", "từ 1 đến 168"),
 			"ba_note_due_hours": ("giờ", "từ 1 đến 168"),
-			"task_due_days": ("ngày", "từ 1 đến 30"),
 			"max_tasks_per_run": ("Task", "từ 1 đến 20"),
 			"kpi_targets": ("JSON", "gd2", "gd4", "không lưu được"),
 			"daily_report_sent_on": ("Hệ thống tự ghi", "không sửa được"),
@@ -678,7 +677,7 @@ DOCTYPE_CONFIG = {
 	# FEAT-007 design.md:254-270, 461-468: one row per ISO week, written by the weekly KPI job.
 	"ERP AI KPI Week": {
 		"folder": "erp_ai_kpi_week",
-		"field_count": 17,
+		"field_count": 15,
 		"phrases": {
 			"week_start": ("thứ Hai", "mỗi tuần một dòng", "KPI-", "tối đa 8 tuần"),
 			"week_end": ("Chủ nhật",),
@@ -705,8 +704,6 @@ DOCTYPE_CONFIG = {
 			"closed_sample": ("KPI 3", "xong trong tuần (Resolved hoặc Closed)"),
 			"b_resolution_avg_hours": ("KPI 4", "đầu mục B", "giờ lịch", "Rỗng khi mẫu 0"),
 			"b_resolution_sample": ("KPI 4", "đầu mục B"),
-			"c_task_in_3_days_pct": ("KPI 5", "đầu mục C", "72 giờ", "Rỗng khi mẫu 0"),
-			"c_task_sample": ("KPI 5", "đầu mục C"),
 			"stale_over_5_days": ("KPI 6", "quá 5 ngày", "đúng 5 ngày không tính"),
 			"stale_over_7_days": ("KPI 6", "quá 7 ngày", "đúng 7 ngày không tính"),
 		},
@@ -714,7 +711,7 @@ DOCTYPE_CONFIG = {
 		"read_only_fields": (),
 		"sections": (
 			("section_week", "Tuần và lúc tính", "week_start"),
-			("section_kpi", "Sáu KPI của tuần", "first_response_median_min"),
+			("section_kpi", "Các KPI của tuần", "first_response_median_min"),
 		),
 	},
 	# FEAT-007 design.md:272-274, 477: the monthly random review of tickets; the ticket list is locked.
@@ -1151,7 +1148,7 @@ SETTING_LAYOUT = (
 				"section_reminders",
 				(
 					("d_ticket_watcher", "due_reminder_hours", "ba_note_due_hours"),
-					("task_due_days", "max_tasks_per_run"),
+					("max_tasks_per_run",),
 				),
 			),
 			("section_kpi", (("kpi_targets",),)),
@@ -1579,7 +1576,6 @@ class TestDoctypeDescriptions(FrappeTestCase):
 				"d_ticket_watcher",
 				"due_reminder_hours",
 				"ba_note_due_hours",
-				"task_due_days",
 				"max_tasks_per_run",
 				"section_kpi",
 				"kpi_targets",

@@ -1766,6 +1766,10 @@ def _reason(
 				# CHG-010: on the creation run the instructor is the ticket's creator, so the ticket is the order.
 				ticket_is_order=trigger == TRIGGER_TICKET_INSERT and bool(context.instructor),
 				redo=context.redo_run,  # CHG-022
+				# CHG-030
+				approved_turns=(
+					settings.max_turns_per_run if context.approval_run and context.instructor else None
+				),
 			),
 		}
 	]

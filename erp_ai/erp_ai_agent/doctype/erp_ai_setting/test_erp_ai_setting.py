@@ -744,7 +744,6 @@ FEAT007_NEW_FIELD_DEFAULTS = {
 	"d_ticket_watcher": "",
 	"due_reminder_hours": 24,
 	"ba_note_due_hours": 24,
-	"task_due_days": 3,
 	"max_tasks_per_run": 10,
 	"kpi_targets": (
 		"{\n"
@@ -752,7 +751,6 @@ FEAT007_NEW_FIELD_DEFAULTS = {
 		'  "complete_fields_pct": {"gd2": 100, "gd4": 100},\n'
 		'  "closed_without_human_pct": {"gd2": 10, "gd4": 30},\n'
 		'  "b_resolution_hours": {"gd2": 4, "gd4": 1},\n'
-		'  "c_task_in_3_days_pct": {"gd2": 80, "gd4": 100},\n'
 		'  "stale_over_5_days": {"gd2": 10, "gd4": 4}\n'
 		"}"
 	),
@@ -768,11 +766,11 @@ FEAT007_NEW_FIELD_DEFAULTS = {
 }
 # The new Table fields: no Singles value, each has its own "starts empty" test below.
 FEAT007_NEW_TABLE_FIELDS = ("catalog_rules", "user_templates", "prompt_revisions")
-# design.md:153: FEAT-007 wave 0 adds 49 data fields to ERP AI Setting.
-FEAT007_NEW_FIELD_COUNT = 49
+# design.md:153: FEAT-007 wave 0 adds 49 data fields to ERP AI Setting; CHG-030 took one away.
+FEAT007_NEW_FIELD_COUNT = 48
 # FEAT-007 AC-26, D-2: the expected first-response minutes of categories A-F (routing_rules.expected_sla).
 RESPONSE_TARGET_MINUTES = {"A": 15, "B": 15, "C": 60, "D": 60, "E": 60, "F": 5}
-# FEAT-007 design.md:108: section_operations and its twelve fields, in form order, with their field types.
+# FEAT-007 design.md:108: section_operations and its eleven fields (CHG-030), in form order, with their field types.
 OPERATIONS_SECTION = {
 	"coo_report_recipients": "Small Text",
 	"daily_report_weekends": "Check",
@@ -781,7 +779,6 @@ OPERATIONS_SECTION = {
 	"d_ticket_watcher": "Link",
 	"due_reminder_hours": "Int",
 	"ba_note_due_hours": "Int",
-	"task_due_days": "Int",
 	"max_tasks_per_run": "Int",
 	"kpi_targets": "Code",
 	"daily_report_sent_on": "Date",
@@ -793,7 +790,6 @@ DEFAULT_KPI_TARGETS = {
 	"complete_fields_pct": {"gd2": 100, "gd4": 100},
 	"closed_without_human_pct": {"gd2": 10, "gd4": 30},
 	"b_resolution_hours": {"gd2": 4, "gd4": 1},
-	"c_task_in_3_days_pct": {"gd2": 80, "gd4": 100},
 	"stale_over_5_days": {"gd2": 10, "gd4": 4},
 }
 # FEAT-007 AC-31: the highest level per category A-F, in form order.
@@ -909,12 +905,12 @@ class TestFeat007Defaults(FrappeTestCase):
 		# watermarks are read-only; design.md:189-197: the KPI targets default.
 		meta = frappe.get_meta(SETTING_DOCTYPE)
 		# 2026-11-27: the operations block opens the tab "Báo cáo & cảnh báo", after the lessons that close the
-		# knowledge tab; its twelve fields keep their order across five labelled sections.
+		# knowledge tab; its eleven fields keep their order across five labelled sections.
 		order = _form_order(meta.fields)
 		self.assertIn("section_operations", order, "ERP AI Setting has no section_operations")
 		start = order.index("section_operations")
 		self.assertEqual(order[start - 1], "lesson_teach_marker")
-		block = order[start + 1 : start + 18]
+		block = order[start + 1 : start + 17]
 		self.assertEqual(
 			block,
 			[
@@ -927,7 +923,6 @@ class TestFeat007Defaults(FrappeTestCase):
 				"d_ticket_watcher",
 				"due_reminder_hours",
 				"ba_note_due_hours",
-				"task_due_days",
 				"max_tasks_per_run",
 				"section_kpi",
 				"kpi_targets",
@@ -971,7 +966,6 @@ FEAT007_INT_LIMITS = {
 	"review_sample_size": ("Số phiếu rà soát mỗi tháng phải từ 1 đến 50", 1, 50),
 	"due_reminder_hours": ("Số giờ báo trước hạn phải từ 1 đến 168", 1, 168),
 	"ba_note_due_hours": ("Số giờ chờ BA note phải từ 1 đến 168", 1, 168),
-	"task_due_days": ("Số ngày chờ Task phải từ 1 đến 30", 1, 30),
 	"max_tasks_per_run": ("Số Task tối đa mỗi lần chạy phải từ 1 đến 20", 1, 20),
 }
 
@@ -1331,7 +1325,6 @@ class TestCatalogRules(FrappeTestCase):
 				"complete_fields_pct",
 				"closed_without_human_pct",
 				"b_resolution_hours",
-				"c_task_in_3_days_pct",
 				"stale_over_5_days",
 			),
 		)
@@ -2288,7 +2281,7 @@ class TestOperationPeople(FrappeTestCase):
 KPI_ERROR_PREFIX = "Mục tiêu KPI: "
 KPI_ALLOWED = (
 	"first_response_minutes, complete_fields_pct, closed_without_human_pct, b_resolution_hours, "
-	"c_task_in_3_days_pct, stale_over_5_days"
+	"stale_over_5_days"
 )
 
 
@@ -2361,8 +2354,8 @@ class TestKpiTargets(FrappeTestCase):
 			(json.dumps(_kpi_targets(complete_fields_pct=[100, 100])), f"complete_fields_pct {stages}"),
 			(json.dumps(_kpi_targets(b_resolution_hours=4)), f"b_resolution_hours {stages}"),
 			(
-				json.dumps(_kpi_targets(c_task_in_3_days_pct={"gd4": 100})),
-				"c_task_in_3_days_pct.gd2 bị thiếu",
+				json.dumps(_kpi_targets(b_resolution_hours={"gd4": 1})),
+				"b_resolution_hours.gd2 bị thiếu",
 			),
 			(
 				json.dumps(_kpi_targets(closed_without_human_pct={"gd2": 10})),
@@ -2401,8 +2394,8 @@ class TestKpiTargets(FrappeTestCase):
 				f"first_response_minutes.gd4 {number}",
 			),
 			(
-				json.dumps(_kpi_targets(c_task_in_3_days_pct={"gd2": 80, "gd4": float("inf")})),
-				f"c_task_in_3_days_pct.gd4 {number}",
+				json.dumps(_kpi_targets(stale_over_5_days={"gd2": 10, "gd4": float("inf")})),
+				f"stale_over_5_days.gd4 {number}",
 			),
 			(
 				json.dumps(_kpi_targets(b_resolution_hours={"gd2": float("nan"), "gd4": 1})),

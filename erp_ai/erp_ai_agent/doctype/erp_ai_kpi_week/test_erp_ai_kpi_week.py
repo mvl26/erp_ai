@@ -34,8 +34,6 @@ FIELD_TYPES = {
 	"closed_sample": "Int",
 	"b_resolution_avg_hours": "Float",
 	"b_resolution_sample": "Int",
-	"c_task_in_3_days_pct": "Percent",
-	"c_task_sample": "Int",
 	"stale_over_5_days": "Int",
 	"stale_over_7_days": "Int",
 }

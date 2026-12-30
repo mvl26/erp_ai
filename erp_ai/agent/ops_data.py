@@ -110,13 +110,3 @@ def tickets_with_ba_note(names: list[str]) -> set[str]:
 		fields=["reference_name as ticket", "content"],
 	)
 	return {row.ticket for row in (*said, *comments) if (row.content or "").startswith(BA_NOTE_MARKER)}
-
-
-def tickets_with_task(names: list[str]) -> set[str]:
-	"""Tickets with at least one Task whose `ai_ticket` is the ticket."""
-	if not names:
-		return set()
-	return {
-		row.ai_ticket
-		for row in frappe.get_all("Task", filters={"ai_ticket": ["in", names]}, fields=["ai_ticket"])
-	}

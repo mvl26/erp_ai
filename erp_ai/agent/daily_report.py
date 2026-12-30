@@ -2,7 +2,7 @@
 
 Windows come from `anchor` (the cycle's 08:00): "new" means created in `[anchor - 24 h, anchor)`, "done" means
 resolved in that window. Every state is read when the job runs: "open" means created before `anchor` and
-`status_category` not "Resolved"; first response, BA notes and Tasks are read as they are at run time.
+`status_category` not "Resolved"; first response and BA notes are read as they are at run time.
 """
 
 from datetime import datetime, time, timedelta
@@ -79,7 +79,6 @@ LIST_SECTIONS = (
 	("overdue", "Quá mốc xử lý"),
 	("response_overdue", "Quá mốc phản hồi"),
 	("c_missing_ba_note", "Đầu mục C chưa có BA note"),
-	("cd_missing_task", "Đầu mục C/D chưa có Task"),
 )
 
 
@@ -108,12 +107,6 @@ def build_daily_report(anchor: datetime) -> dict:
 		if row.category == "C" and row.creation <= anchor - timedelta(hours=settings.ba_note_due_hours)
 	]
 	ba_noted = ops_data.tickets_with_ba_note([row.name for row in c_old])
-	cd_old = [
-		row
-		for row in open_rows
-		if row.category in ("C", "D") and row.creation <= anchor - timedelta(days=settings.task_due_days)
-	]
-	with_task = ops_data.tickets_with_task([row.name for row in cd_old])
 
 	return {
 		"new_by_category_priority": _count_by_category_priority(new),
@@ -129,7 +122,6 @@ def build_daily_report(anchor: datetime) -> dict:
 			if response_overdue(row.creation, row.first_responded_on, row.category, routing, anchor)
 		),
 		"c_missing_ba_note": _items(row for row in c_old if row.name not in ba_noted),
-		"cd_missing_task": _items(row for row in cd_old if row.name not in with_task),
 		"de_progress": _de_progress(start, anchor, open_rows, overdue, reverse_map),
 		**_bot_day(anchor),
 	}

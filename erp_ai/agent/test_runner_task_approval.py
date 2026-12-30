@@ -65,6 +65,18 @@ class TestApprovalRun(GuidanceTestBase):
 		self.assertNotIn("create_task", {tool["name"] for tool in call["tools"]})
 		self.assertIn("create_task", self.build.call_args.kwargs["instructor_tools"])
 
+	def test_only_the_approval_run_is_told_its_turn_limit(self):
+		# CHG-030: a cut run would leave the person without a word on what was done
+		set_agent_settings(max_turns_per_run=7)
+		for text, instructor, expected in (
+			(APPROVAL, INSTRUCTOR, 7),
+			(APPROVAL, None, None),  # typed by a person without the right: nothing to carry out
+			("Bot làm giúp", INSTRUCTOR, None),
+		):
+			with self.subTest(text=text, instructor=instructor):
+				self._comment_run(self._message(text, INSTRUCTOR), instructor)
+				self.assertEqual(self.build.call_args.kwargs["approved_turns"], expected)
+
 	def test_plain_message_run_carries_the_waiting_block_approval_run_does_not(self):
 		for text, expected in (("Bot làm giúp", True), (APPROVAL, False)):
 			with self.subTest(text=text):

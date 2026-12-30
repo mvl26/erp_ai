@@ -37,10 +37,6 @@ def _comment(ticket: str, owner: str, content: str) -> None:
 	frappe.db.set_value("Comment", doc.name, "owner", owner, update_modified=False)
 
 
-def _task(ticket: str) -> None:
-	frappe.get_doc({"doctype": "Task", "subject": "ERPAI-TEST ops", "ai_ticket": ticket}).db_insert()
-
-
 class TestCycles(FrappeTestCase):
 	def setUp(self):
 		keep_agent_settings(self)
@@ -208,17 +204,11 @@ class TestMilestoneHelpers(FrappeTestCase):
 		_comment(plain, AGENT_USER, f"Ghi chú: {ops_data.BA_NOTE_MARKER} chưa có")
 		# a ticket outside the asked names is never returned
 		_comment(other, AGENT_USER, f"{ops_data.BA_NOTE_MARKER}\nphiếu khác")
-		_task(noted)
-		_task(noted)
-		_task(other)
 		names = [noted, human_only, plain]
 
 		self.assertEqual(ops_data.tickets_with_ba_note([]), set())
-		self.assertEqual(ops_data.tickets_with_task([]), set())
 		self.assertEqual(ops_data.tickets_with_ba_note(names), {noted})
-		self.assertEqual(ops_data.tickets_with_task(names), {noted})
 		self.assertEqual(ops_data.tickets_with_ba_note([human_only, plain]), set())
-		self.assertEqual(ops_data.tickets_with_task([human_only, plain]), set())
 
 	def test_ba_note_message_counts(self):
 		# CHG-021: the BA note is a message of the bot in the panel; an old one is still a comment

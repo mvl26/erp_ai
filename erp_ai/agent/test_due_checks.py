@@ -33,7 +33,7 @@ TYPE_PREFIX = "ERPAI-TEST due "
 CATEGORY_MAPPING = {category: {"ticket_type": f"{TYPE_PREFIX}{category}"} for category in "ABCDEF"}
 # A real Datetime Custom Field erp_ai installs on HD Ticket (test_install pins it), as in test_daily_report.
 DUE_FIELD = "ai_updated_at"
-SUMMARY = "due_checks: due_soon=%d overdue=%d ba_note=%d task=%d errors=%d no_assignee=%d capped=%s"
+SUMMARY = "due_checks: due_soon=%d overdue=%d ba_note=%d errors=%d no_assignee=%d capped=%s"
 
 
 def _fake_ticket() -> str:
@@ -177,10 +177,6 @@ def _comment(ticket: str, owner: str, content: str) -> None:
 	frappe.db.set_value("Comment", doc.name, "owner", owner, update_modified=False)
 
 
-def _task(ticket: str) -> None:
-	frappe.get_doc({"doctype": "Task", "subject": "ERPAI-TEST due", "ai_ticket": ticket}).db_insert()
-
-
 def _sent_kinds(ticket: str) -> set[str]:
 	return {kind for _, kind, _ in due_checks.sent_keys([ticket])}
 
@@ -265,7 +261,6 @@ class DueChecksTestCase(FrappeTestCase):
 			field_due_date=DUE_FIELD,
 			due_reminder_hours=24,
 			ba_note_due_hours=24,
-			task_due_days=3,
 			excluded_teams="",
 			excluded_title_prefixes="",
 		)
@@ -293,7 +288,6 @@ class DueChecksTestCase(FrappeTestCase):
 			"due_soon": _ticket("D", NOW - timedelta(hours=1), **{DUE_FIELD: NOW + timedelta(hours=2)}),
 			"overdue": _ticket("E", NOW - timedelta(hours=2), resolution_by=NOW - timedelta(hours=1)),
 			"ba_note": _ticket("C", NOW - timedelta(hours=30)),
-			"task": _ticket("D", NOW - timedelta(days=4)),
 			"excluded": _ticket(
 				"D", NOW - timedelta(hours=3), agent_group=team, **{DUE_FIELD: NOW - timedelta(hours=2)}
 			),
@@ -311,10 +305,7 @@ class TestNames(FrappeTestCase):
 		self.assertEqual(due_checks.DUE_REMINDER_TOOL, "due_reminder")
 		self.assertEqual(due_checks.MILESTONE_REMINDER_TOOL, "milestone_reminder")
 		self.assertEqual((due_checks.KIND_DUE_SOON, due_checks.KIND_OVERDUE), ("due_soon", "overdue"))
-		self.assertEqual(
-			(due_checks.KIND_BA_NOTE_MISSING, due_checks.KIND_TASK_MISSING),
-			("ba_note_missing", "task_missing"),
-		)
+		self.assertEqual(due_checks.KIND_BA_NOTE_MISSING, "ba_note_missing")
 		self.assertEqual(due_checks.CANDIDATE_LIMIT, 200)
 		self.assertEqual(due_checks.LOCK_NAME, "erp_ai_due_checks")
 		self.assertEqual(
@@ -328,17 +319,12 @@ class TestNames(FrappeTestCase):
 			due_checks.BA_NOTE_TEXT,
 			"Nhắc mốc: phiếu đầu mục C đã quá {hours} giờ mà chưa có BA note. Người phụ trách: {people}.",
 		)
-		self.assertEqual(
-			due_checks.TASK_TEXT,
-			"Nhắc mốc: phiếu đã quá {days} ngày mà chưa có Task liên kết. Người phụ trách: {people}.",
-		)
 		self.assertEqual(due_checks.NO_ASSIGNEE_TEXT, "chưa có người phụ trách")
 		self.assertEqual(
 			due_checks.CODE_SUBJECT,
 			{
 				"due_soon": "Phiếu #{name}: còn dưới {hours} giờ tới hạn {deadline}",
 				"overdue": "Phiếu #{name}: đã quá hạn {deadline}",
-				"task_missing": "Phiếu #{name}: quá {days} ngày chưa có Task liên kết",
 			},
 		)
 
@@ -427,7 +413,7 @@ class TestDueReminder(DueChecksTestCase):
 		self.assertEqual(len(_said(ticket)), 2)
 		summaries = [args for args in get_logger.return_value.info.call_args_list if args[0][0] == SUMMARY]
 		self.assertEqual(
-			[args[0][1:] for args in summaries], [(1, 0, 0, 0, 0, 0, False), (0, 1, 0, 0, 0, 0, False)]
+			[args[0][1:] for args in summaries], [(1, 0, 0, 0, 0, False), (0, 1, 0, 0, 0, False)]
 		)
 
 	def test_deadline_moved_is_new_cycle(self):
@@ -601,7 +587,7 @@ class TestExcluded(DueChecksTestCase):
 		summaries = [
 			args[0][1:] for args in get_logger.return_value.info.call_args_list if args[0][0] == SUMMARY
 		]
-		self.assertEqual(summaries, [(0, 0, 0, 0, 0, 1, False)])
+		self.assertEqual(summaries, [(0, 0, 0, 0, 1, False)])
 
 		person = make_active_agent(self)
 		_assign(ticket, person)
@@ -652,26 +638,15 @@ class TestMilestones(DueChecksTestCase):
 			("milestone_reminder", MESSAGE_DOCTYPE, {"kind": "ba_note_missing", "assignees": []}),
 		)
 
-	def test_task_71h_72h_with_and_without(self):
-		# a C ticket at 72 h also misses its BA note (24 h): only its Task reminder is looked at here
-		for category in ("C", "D"):
-			with self.subTest(category=category):
-				young = _ticket(category, NOW - timedelta(hours=71, minutes=59))
-				due = _ticket(category, NOW - timedelta(hours=72))
-				with_task = _ticket(category, NOW - timedelta(hours=80))
-				_task(with_task)
+	def test_no_task_is_ever_asked_for(self):
+		# CHG-030: the bot does the work itself, so an old C or D ticket without a Task is not reminded for that
+		self.assertFalse(hasattr(due_checks, "KIND_TASK_MISSING"))
+		ticket = _ticket("D", NOW - timedelta(days=10))
 
-				self._run(NOW)
+		self._run(NOW)
 
-				self.assertNotIn("task_missing", _sent_kinds(young))
-				self.assertIn("task_missing", _sent_kinds(due))
-				self.assertNotIn("task_missing", _sent_kinds(with_task))
-				task_texts = [
-					row.content for row in _said(due) if row.content.startswith("Nhắc mốc: phiếu đã quá")
-				]
-				self.assertEqual(
-					task_texts, [due_checks.TASK_TEXT.format(days=3, people=due_checks.NO_ASSIGNEE_TEXT)]
-				)
+		self.assertEqual(_sent_kinds(ticket), set())
+		self.assertEqual(_said(ticket), [])
 
 	def test_human_comment_with_marker_not_ba_note(self):
 		ticket = _ticket("C", NOW - timedelta(hours=24))
@@ -681,30 +656,13 @@ class TestMilestones(DueChecksTestCase):
 
 		self.assertEqual(due_checks.sent_keys([ticket]), {(ticket, "ba_note_missing", "")})
 
-	def test_excluded_c_no_ba_note_check_task_by_code(self):
+	def test_excluded_c_has_no_milestone(self):
 		ticket = _ticket("C", NOW - timedelta(hours=72), agent_group=self._excluded_team())
-		person = make_active_agent(self)
-		_assign(ticket, person)
 
 		self._run(NOW)
 
 		self.assertEqual(_said(ticket), [])
-		self.assertEqual(due_checks.sent_keys([ticket]), {(ticket, "task_missing", "")})
-		notices = _notices(ticket)
-		self.assertEqual(
-			[(row.for_user, row.subject) for row in notices],
-			[(person, f"Phiếu #{ticket}: quá 3 ngày chưa có Task liên kết")],
-		)
-		entry = json.loads(_bot_rows(ticket)[0].actions)[0]
-		self.assertEqual(
-			(entry["tool"], entry["doctype"], entry["name"], entry["value_after"]),
-			(
-				"milestone_reminder",
-				"Notification Log",
-				notices[0].name,
-				{"kind": "task_missing", "assignees": [person], "by_code": True},
-			),
-		)
+		self.assertEqual(due_checks.sent_keys([ticket]), set())
 
 	def test_milestone_due_boundary(self):
 		cases = (
@@ -731,7 +689,7 @@ class TestIdempotent(DueChecksTestCase):
 
 		self.assertEqual(_effects(), first)
 		kinds = {kind for _, kind, _ in due_checks.sent_keys(list(tickets.values()))}
-		self.assertEqual(kinds, {"due_soon", "overdue", "ba_note_missing", "task_missing"})
+		self.assertEqual(kinds, {"due_soon", "overdue", "ba_note_missing"})
 		self.assertEqual(len(_notices(tickets["excluded"])), 1)
 
 		# two runs at once: this one read the keys of the batch before the other one wrote them; the read again
@@ -774,7 +732,7 @@ class TestIdempotent(DueChecksTestCase):
 		summaries = [
 			args[0][1:] for args in get_logger.return_value.info.call_args_list if args[0][0] == SUMMARY
 		]
-		self.assertEqual(summaries, [(2, 0, 0, 0, 1, 0, False)])
+		self.assertEqual(summaries, [(2, 0, 0, 1, 0, False)])
 
 		self._run(NOW + timedelta(minutes=15))
 

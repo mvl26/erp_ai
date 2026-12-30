@@ -989,7 +989,7 @@ TOOLS: list[ToolSpec] = [
 				f"và vẫn phải có '**{EVIDENCE_HEADER}:**' nêu vì sao chưa chắc. "
 				"kind=ba_note: chỉ phiếu đầu mục C, một lần mỗi phiếu, tối đa "
 				f"{BA_NOTE_MAX_CHARS} ký tự; đủ 4 mục **Mục tiêu:**, **Tính năng sẵn có:** (Có/Không, **Nguồn:**), "
-				"**Phương án:** (bot tự chọn điểm còn mở), **Chia việc:** (việc và giờ ước lượng) "
+				"**Phương án:** (bot tự chọn điểm còn mở), **Chia việc:** (việc, bot hay người làm, giờ ước lượng) "
 				"và dòng 'Độ tin cậy: NN%'; không có mục Câu hỏi mở. "
 				"Không tự liệt kê việc đã làm, đề xuất đang chờ hay việc hệ thống từ chối: "
 				"hệ thống tự thêm chúng vào tin. "
@@ -1020,7 +1020,7 @@ TOOLS: list[ToolSpec] = [
 		schema={
 			"name": "create_task",
 			"description": (
-				"Tạo một Task cho phiếu hiện tại; chỉ dùng khi có người ra lệnh. "
+				"Tạo một Task cho phiếu hiện tại; chỉ dùng khi có người nhờ rõ tạo Task, không dùng để chia việc bot tự làm. "
 				"Mỗi Task một việc, có ước lượng giờ; tiêu đề trùng Task đã có của phiếu bị từ chối; "
 				"tối đa theo cấu hình mỗi lần chạy."
 			),
